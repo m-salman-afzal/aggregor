@@ -226,9 +226,10 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const sessionListChanges = yield* sessionController.watchSessionListChangesForSessionsView;
       const viewedSessionIds = yield* sessionController.watchViewedSessionIdsForSessionsView;
 
+      // The counts read every stored session's status after each change, so they go untraced.
       yield* Effect.forkScoped(
         Stream.runForEach(sessionListChanges, (sessionListChange) =>
-          Effect.andThen(redrawChange(sessionListChange), updateWaitingCounts())
+          Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
         )
       );
       yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));

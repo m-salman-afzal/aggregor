@@ -19,8 +19,9 @@ How the extension uses Effect.
 - **Decision:** every command runs as a root span named by its command ID, and every function is an `Effect.fn`, so each
   call is a child span; inside a unit, every function is an `Effect.fn` const in its `make`. Finished spans and Effect
   logs go to the Aggregor App output channel, which VS Code also writes to disk. Lint bans `Effect.gen` and
-  `Effect.withSpan`. Tree items, badges and the spinner run untraced. The trace shows what ran and what failed, and a
-  test reads it from disk; per-row callbacks would flood it.
+  `Effect.withSpan`. Tree items, badges and the spinner run untraced, and so do the Sessions view's waiting counts after
+  each change, which read every stored session's status. The trace shows what ran and what failed, and a test reads it
+  from disk; per-row callbacks would flood it.
 
 ## `Result`, never `Option`; no `?.` or `??`
 

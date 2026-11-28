@@ -22,7 +22,9 @@ export const SESSION_COMMANDS = {
 
 export const SESSION_PAGES = {
   FIRST_PAGE_COUNT: 1,
-  PAGE_SIZE: 10
+  PAGE_SIZE: 10,
+  // Reading a project runs git, so a list reads only this many of its projects at once.
+  PROJECT_READ_CONCURRENCY: 8
 } as const;
 
 // An agent that stopped keeps its running mark this long, so one stopped by a shutdown, which ends VS Code too, keeps it.

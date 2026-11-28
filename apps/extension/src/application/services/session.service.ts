@@ -25,6 +25,7 @@ import {
   SessionPageDtoSchema,
   SessionPullRequestDtoSchema,
   SessionTaskDtoSchema,
+  SessionWaitingOnUserDtoSchema,
   WorkingTreeChoiceDtoSchema,
   WorktreeListItemDtoSchema
 } from "@/dtos/session.dto.ts";
@@ -839,24 +840,19 @@ export class SessionService extends Context.Service<SessionService>()(
       ) {
         if (lifecycle === SESSION_LIFECYCLES.ARCHIVED) return {};
         const projectWorktreesResult = yield* Effect.result(worktreeInfraService.listWorktrees(projectListItem.path));
-        const hasLeftovers = yield* worktreeService.hasProjectLeftovers(projectListItem);
-        const worktreesRootPath = yield* worktreeInfraService.findWorktreesRootPath(
-          projectListItem.settings.worktreeFolder
-        );
+        if (Result.isFailure(projectWorktreesResult)) return {};
+        const projectWorktrees = projectWorktreesResult.success;
 
-        return Result.match(projectWorktreesResult, {
-          onFailure: () => ({}),
-          onSuccess: (projectWorktrees) => ({
-            hasLeftovers,
-            worktrees: Array.map(projectWorktrees, (projectWorktree) =>
-              WorktreeListItemDtoSchema.make({
-                branchName: projectWorktree.branchName,
-                worktreePath: projectWorktree.worktreePath
-              })
-            ),
-            worktreesRootPath
-          })
-        });
+        return {
+          hasLeftovers: yield* worktreeService.hasProjectLeftovers(projectListItem, projectWorktrees),
+          worktrees: Array.map(projectWorktrees, (projectWorktree) =>
+            WorktreeListItemDtoSchema.make({
+              branchName: projectWorktree.branchName,
+              worktreePath: projectWorktree.worktreePath
+            })
+          ),
+          worktreesRootPath: yield* worktreeInfraService.findWorktreesRootPath(projectListItem.settings.worktreeFolder)
+        };
       });
 
       const loadSessionPages = Effect.fn("SessionService.loadSessionPages")(function* (
@@ -968,10 +964,13 @@ export class SessionService extends Context.Service<SessionService>()(
         function* (lifecycle: SessionLifecycleValueObject, request: ListProjectSessionsRequestDto) {
           const projectListItems = yield* projectService.listProjects;
 
-          return yield* Effect.forEach(projectListItems, (projectListItem) =>
-            Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
-              makeProjectSessions(projectListItem, lifecycle, shownPageCount)
-            )
+          return yield* Effect.forEach(
+            projectListItems,
+            (projectListItem) =>
+              Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
+                makeProjectSessions(projectListItem, lifecycle, shownPageCount)
+              ),
+            {concurrency: SESSION_PAGES.PROJECT_READ_CONCURRENCY}
           );
         }
       );
@@ -1052,15 +1051,23 @@ export class SessionService extends Context.Service<SessionService>()(
         yield* stopRunningAgents(listedSessions);
       });
 
+      const makeSessionWaitingOnUser = Effect.fn("SessionService.makeSessionWaitingOnUser")(function* (
+        waitingSession: SessionEntity
+      ) {
+        const sessionStatus = yield* findSessionStatus(waitingSession);
+
+        return SessionWaitingOnUserDtoSchema.make({
+          displayName: waitingSession.displayName,
+          isArchived: waitingSession.lifecycle === SESSION_LIFECYCLES.ARCHIVED,
+          status: sessionStatus.status
+        });
+      });
+
       const listSessionsWaitingOnUser = Effect.fn("SessionService.listSessionsWaitingOnUser")(function* () {
         const storedSessions = yield* sessionBaseService.findEntities({});
         const waitingSessions = yield* Effect.filter(storedSessions, isStoredSessionWaitingOnUser);
 
-        return yield* Effect.forEach(waitingSessions, (waitingSession) =>
-          Effect.flatMap(findSessionMoves(waitingSession, storedSessions), (sessionMoves) =>
-            makeSessionListItem(waitingSession, sessionMoves)
-          )
-        );
+        return yield* Effect.forEach(waitingSessions, makeSessionWaitingOnUser);
       });
 
       // An archived session's worktree is left over once its agent stops, which changes its project's cleanup dot.
@@ -1112,12 +1119,39 @@ export class SessionService extends Context.Service<SessionService>()(
         )
       );
 
+      const readListedProjectsKey = Effect.fn("SessionService.readListedProjectsKey")(function* () {
+        const projectListItems = yield* projectService.listProjects;
+
+        return Array.join(
+          Array.map(projectListItems, (projectListItem) => `${projectListItem.path}\n${projectListItem.name}`),
+          "\n"
+        );
+      });
+
+      // Showing another session's folder changes the workspace's folders but lists the same projects; a failed read passes.
+      const watchProjectListChanges = Effect.fn("SessionService.watchProjectListChanges")(function* () {
+        const listedProjectsKeyResults = Stream.concat(
+          Stream.fromEffect(Effect.result(readListedProjectsKey())),
+          Stream.mapEffect(workspaceInfraService.workspaceFolderChanges, () => Effect.result(readListedProjectsKey()))
+        );
+        const changedKeyResults = Stream.changesWith(
+          listedProjectsKeyResults,
+          (previousKeyResult, nextKeyResult) =>
+            Result.isSuccess(previousKeyResult) &&
+            Result.isSuccess(nextKeyResult) &&
+            previousKeyResult.success === nextKeyResult.success
+        );
+
+        return Stream.as(
+          Stream.merge(projectRepository.entityChanges, Stream.drop(changedKeyResults, 1)),
+          SessionListChangeDtoSchema.cases.ProjectListChanged.make({})
+        );
+      });
+
       const watchSessionListChanges = Effect.fn("SessionService.watchSessionListChanges")(function* () {
+        const projectListChanges = yield* watchProjectListChanges();
         const sessionListChangeSources: readonly Stream.Stream<SessionListChangeDto>[] = [
-          Stream.as(
-            Stream.merge(projectRepository.entityChanges, workspaceInfraService.workspaceFolderChanges),
-            SessionListChangeDtoSchema.cases.ProjectListChanged.make({})
-          ),
+          projectListChanges,
           Stream.map(sessionRepository.entityChanges, (sessionChange) =>
             sessionChange.kind === ENTITY_CHANGE_KINDS.UPDATED
               ? SessionListChangeDtoSchema.cases.SessionChanged.make({sessionId: sessionChange.entity.id})

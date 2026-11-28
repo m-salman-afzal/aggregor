@@ -92,6 +92,14 @@ export const ProjectSessionsDtoSchema = Schema.Struct({
 
 export type ProjectSessionsDto = typeof ProjectSessionsDtoSchema.Type;
 
+export const SessionWaitingOnUserDtoSchema = Schema.Struct({
+  displayName: Schema.String,
+  isArchived: Schema.Boolean,
+  status: SessionStatusValueObjectSchema
+});
+
+export type SessionWaitingOnUserDto = typeof SessionWaitingOnUserDtoSchema.Type;
+
 export const SessionListChangeDtoSchema = Schema.TaggedUnion({
   ProjectListChanged: {},
   ProjectSessionsChanged: {projectPath: ProjectPathValueObjectSchema},

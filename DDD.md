@@ -329,7 +329,8 @@ apps/extension/src/
     dtos/
       session.dto.ts                       SessionListItemDto, ProjectSessionsDto (a project's row with its sessions'
                                            rows, and its worktrees in the Sessions list), WorktreeListItemDto,
-                                           SessionListChangeDto, and a request DTO per session use case
+                                           SessionListChangeDto, SessionWaitingOnUserDto (a waiting session's name,
+                                           status and list, for the badge), and a request DTO per session use case
       sessionAlert.dto.ts                  SessionAlertDto, NotifyOnDesktopRequestDto
       agent.dto.ts                         AgentListItemDto: a row of the agent picker; SetDefaultAgentRequestDto
       project.dto.ts                       ProjectListItemDto with its ProjectSettingsDto, and a request DTO per
@@ -605,9 +606,10 @@ apps/extension/tests/
   `aggregorApp.skipAgentPicker`, the view reads itself through `VsCodeApi`, as it draws, rather than through a
   controller and a service, since no use case needs it.
 - The view redraws only what changed: `watchSessionListChanges` sends `ProjectListChanged` (every project),
-  `ProjectSessionsChanged` (one project's sessions) or `SessionChanged` (one session). The view sends the webview what
-  changed in the Sessions list, one session's row in either list, and the Archive whole for any change but a session's
-  own, since its project rows come and go with their archived sessions.
+  `ProjectSessionsChanged` (one project's sessions) or `SessionChanged` (one session). A change of the workspace's
+  folders is a `ProjectListChanged` only when it changed the projects listed. The view sends the webview what changed in
+  the Sessions list, one session's row in either list, and the Archive whole for any change but a session's own, since
+  its project rows come and go with their archived sessions.
 - Text, symbols and colours for a status are the view's: `STATUS_LABELS` and `STATUS_KIND_LABELS` in
   `@pkg/constants/src/sessionsView.constant.ts`, and the webview's status icons; the status itself is the backend's.
   Which actions a row's menu offers the webview picks from the row's DTO (`canMoveUp`, `isAgentRunning`, `isArchived`,

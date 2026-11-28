@@ -23,7 +23,12 @@ import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import type {WebviewView} from "vscode";
 
 import type {AgentListItemDto} from "@/dtos/agent.dto.ts";
-import type {ProjectSessionsDto, SessionListChangeDto, SessionListItemDto} from "@/dtos/session.dto.ts";
+import type {
+  ProjectSessionsDto,
+  SessionListChangeDto,
+  SessionListItemDto,
+  SessionWaitingOnUserDto
+} from "@/dtos/session.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
 import type {
   AgentRowData,
@@ -261,7 +266,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       );
 
       const countViewSessionsWaitingOnUser = Effect.fn("SessionsDrawingUtils.countViewSessionsWaitingOnUser")(
-        function* (sessionsWaitingOnUser: readonly SessionListItemDto[], isArchiveView: boolean) {
+        function* (sessionsWaitingOnUser: readonly SessionWaitingOnUserDto[], isArchiveView: boolean) {
           return Array.filter(
             sessionsWaitingOnUser,
             (sessionWaitingOnUser) => sessionWaitingOnUser.isArchived === isArchiveView

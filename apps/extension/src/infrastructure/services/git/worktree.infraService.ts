@@ -535,8 +535,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
 
       const readDiffStats = Effect.fn("WorktreeInfraService.readDiffStats")(
         function* (worktreePath: ProjectPathValueObject, baseBranchName: string) {
-          const trackedDiffStats = yield* readTrackedDiffStats(worktreePath, baseBranchName);
-          const newFileDiffStats = yield* readNewFileDiffStats(worktreePath);
+          const [trackedDiffStats, newFileDiffStats] = yield* Effect.all(
+            [readTrackedDiffStats(worktreePath, baseBranchName), readNewFileDiffStats(worktreePath)],
+            {concurrency: "unbounded"}
+          );
 
           const worktreeDiffStats: WorktreeDiffStats = {
             changedFileCount: trackedDiffStats.changedFileCount + newFileDiffStats.changedFileCount,

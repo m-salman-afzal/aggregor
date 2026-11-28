@@ -230,10 +230,10 @@ Where a session works: its project's root, or a git worktree of its own.
   worktree sessions count, since the project root's sessions share one working tree. No file list and no diff open from
   it.
 - **Solution:** `IWorktreeInfraService.readDiffStats` runs `git merge-base HEAD <base>`, `git diff --numstat` against
-  that commit, and `git ls-files --others --exclude-standard`, reading each new file to count its lines.
-  `SessionListItemDto.diffStats` carries the counts, read on each draw of the row, so they follow the agent's turns.
-  `createSessionWorktree` reads the project's branch before `git worktree add`; a base branch deleted later leaves the
-  row without counts.
+  that commit, and `git ls-files --others --exclude-standard`, reading each new file to count its lines; the tracked
+  files and the new files are read at the same time. `SessionListItemDto.diffStats` carries the counts, read on each
+  draw of the row, so they follow the agent's turns. `createSessionWorktree` reads the project's branch before
+  `git worktree add`; a base branch deleted later leaves the row without counts.
 - **Alternatives considered:** the added and deleted counts side by side, which took the width the branch needs; the
   cleanup's base, origin's default branch, which counted every unreleased commit on `dev` in a fresh worktree made from
   `dev` (79 files on a session that had changed none); the branch the project has checked out now, with no column, which
