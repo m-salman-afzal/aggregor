@@ -15,20 +15,21 @@
 - **Solution:** the next release's notes are `apps/extension/assets/whats-new/unreleased.md`, and `pnpm bump` refuses to
   start without one that has an item, before it picks a version or changes a file, then renames it to `<version>.md` in
   the bump commit, so every release has notes under its own version. In a notes file each `## Title` is a slide, the
-  text under it its description, and a `![alt](clip.webp)` line its clip in `assets/whats-new/clips/`.
-  `WhatsNewInfraService` reads the notes with a reader for that one format, and the seen version from
-  `~/.aggregor/whats-new-seen-version`; `WhatsNewService.listUnseenWhatsNewReleases` keeps the notes after the seen
-  version up to the installed one, with `AppVersionDomainService.isVersionOlder` and `sortVersionsNewestFirst`, and
-  `markWhatsNewSeen` writes the installed version. The Sessions view's first draw (`drawWhatsNewOnLoad`) sends
-  `WhatsNewShown` with the clips as webview URIs; `aggregorApp.showWhatsNew` sends every release's notes, or, with the
-  view hidden, focuses it and its first draw sends them; the dialog's closing runs `aggregorApp.markWhatsNewSeen`. The
-  carousel is shadcn's (`embla-carousel-react`) in `@pkg/ui`. A clip is an animated WebP shown in an `<img>`, since VS
-  Code 1.148's webviews fail to open WebM, VP8 or VP9, even one they record themselves, and have no H.264. **What's
-  New** lists `unreleased.md` first, as the next release, so an F5 build previews it, while a released version's dialog
-  never shows it. The release workflow fails without the version's notes, and puts them, without their title and clip
-  lines, above GitHub's generated ones. The `whats-new` skill (`.claude/skills/whats-new`) writes the notes and records
-  clips from the headless VS Code: its `record.ts` takes the window's frames over CDP, has the window's Chromium encode
-  each as a still WebP, and joins them into one animated WebP.
+  text under it its description, and a `![alt](clips/<name>.webp)` line its clip, linked from the notes file so a
+  Markdown preview of it shows the clip too. `WhatsNewInfraService` reads the notes with a reader for that one format,
+  and the seen version from `~/.aggregor/whats-new-seen-version`; `WhatsNewService.listUnseenWhatsNewReleases` keeps the
+  notes after the seen version up to the installed one, with `AppVersionDomainService.isVersionOlder` and
+  `sortVersionsNewestFirst`, and `markWhatsNewSeen` writes the installed version. The Sessions view's first draw
+  (`drawWhatsNewOnLoad`) sends `WhatsNewShown` with the clips as webview URIs; `aggregorApp.showWhatsNew` sends every
+  release's notes, or, with the view hidden, focuses it and its first draw sends them; the dialog's closing runs
+  `aggregorApp.markWhatsNewSeen`. The carousel is shadcn's (`embla-carousel-react`) in `@pkg/ui`. A clip is an animated
+  WebP shown in an `<img>`, since VS Code 1.148's webviews fail to open WebM, VP8 or VP9, even one they record
+  themselves, and have no H.264. **What's New** lists `unreleased.md` first, as the next release, so an F5 build
+  previews it, while a released version's dialog never shows it. The release workflow fails without the version's notes,
+  and puts them, without their title and clip lines, above GitHub's generated ones. The `whats-new` skill
+  (`.claude/skills/whats-new`) writes the notes and records clips from the headless VS Code: its `record.ts` takes the
+  window's frames over CDP, has the window's Chromium encode each as a still WebP, and joins them into one animated
+  WebP.
 - **Alternatives considered:** an editor tab, which has room for the clips but opens a second webview and takes the user
   away from the view; VS Code's walkthroughs, made for onboarding with no per-version control; the seen version in a
   database table, a migration for one value, or in VS Code's per-profile storage, which would show it again in each

@@ -48,11 +48,11 @@ export class WhatsNewInfraService extends Context.Service<WhatsNewInfraService>(
           () => undefined
         );
         const descriptionLines = Array.filter(bodyLines, (bodyLine) => !WHATS_NEW_MARKDOWN.CLIP_LINE.test(bodyLine));
-        const clipFileName = Result.isSuccess(clipMatch)
-          ? String.replace(WHATS_NEW_MARKDOWN.CLIP_LINE, "$<clipFileName>")(clipMatch.success)
+        const clipPath = Result.isSuccess(clipMatch)
+          ? String.replace(WHATS_NEW_MARKDOWN.CLIP_LINE, "$<clipPath>")(clipMatch.success)
           : "";
         const releaseNoteItem: ReleaseNoteItem = {
-          ...(clipFileName === "" ? {} : {clipFileName}),
+          ...(clipPath === "" ? {} : {clipPath}),
           description: Array.join(Array.filter(descriptionLines, String.isNonEmpty), " "),
           title
         };

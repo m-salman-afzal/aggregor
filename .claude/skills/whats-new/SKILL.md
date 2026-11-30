@@ -22,15 +22,16 @@ slide per item.
 
 One or two sentences, in the README's voice: what it is and where to find it.
 
-![What the clip shows](feature-name.webp)
+![What the clip shows](clips/feature-name.webp)
 ```
 
 - Write into `unreleased.md`, adding to what is already there; `pnpm bump` gives it the release's version. **What's
   New** in the Sessions list's … menu shows it first, as the next release, so an F5 build previews it.
 - Each `## Title` is one slide; the text under it, joined into one paragraph, is its description. Anything above the
   first `##` (the `#` title) is for people reading the file, and the dialog leaves it out.
-- A `![alt](file.webp)` line is the slide's clip, an animated WebP in `assets/whats-new/clips/`. A slide without one is
-  fine. VS Code's webviews can't play WebM or MP4 video, so a clip is an image that loops.
+- A `![alt](clips/<name>.webp)` line is the slide's clip, an animated WebP in `assets/whats-new/clips/`, linked from the
+  notes file so its Markdown preview shows the clip too. A slide without one is fine. VS Code's webviews can't play WebM
+  or MP4 video, so a clip is an image that loops.
 - Only user-facing changes get a slide, a handful per release; fixes and refactors stay out.
 - Keep the last 3 releases' notes and delete older ones with their clips, so the extension stays small.
 - The release workflow puts the notes, without the `#` title and the clip lines, at the top of the GitHub release.

@@ -19,9 +19,8 @@ export const WHATS_NEW_ERRORS = {
   SEEN_VERSION_NOT_SAVED: "Could not record that What's New was seen, so it may show again when a window starts."
 } as const;
 
-// The release notes ship in the extension: <version>.md each, the next release's in unreleased.md, and clips/.
+// The release notes ship in the extension: <version>.md each, and the next release's in unreleased.md.
 export const WHATS_NEW_FILES = {
-  CLIPS_FOLDER: "clips",
   NOTES_EXTENSION: ".md",
   NOTES_FOLDER: ["assets", "whats-new"],
   RELEASED_NOTES_FILE_NAME: /^\d+(?:\.\d+)*\.md$/u,
@@ -29,9 +28,9 @@ export const WHATS_NEW_FILES = {
   UNRELEASED_NOTES_FILE_NAME: "unreleased.md"
 } as const;
 
-// A note's `## Title` starts an item, its text is the description, and a `![alt](clip.webp)` line its clip.
+// A note's `## Title` starts an item, its text is the description, and a `![alt](clips/<name>.webp)` line its clip.
 export const WHATS_NEW_MARKDOWN = {
-  CLIP_LINE: /^!\[[^\]]*\]\((?<clipFileName>[^)\s]+)\)$/u,
+  CLIP_LINE: /^!\[[^\]]*\]\((?<clipPath>[^)\s]+)\)$/u,
   ITEM_HEADING: /^##[ \t]+/mu,
   LINE_BREAK: /\r?\n/u
 } as const;

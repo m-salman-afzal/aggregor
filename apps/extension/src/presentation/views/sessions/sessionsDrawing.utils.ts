@@ -393,9 +393,9 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         whatsNewItem: WhatsNewItemDto
       ) {
         const whatsNewItemRow: WhatsNewItemRowData = {
-          ...(whatsNewItem.clipFileName === undefined
+          ...(whatsNewItem.clipPath === undefined
             ? {}
-            : {clipUri: yield* sessionsPageUtils.makeClipWebviewUri(webviewView.webview, whatsNewItem.clipFileName)}),
+            : {clipUri: yield* sessionsPageUtils.makeClipWebviewUri(webviewView.webview, whatsNewItem.clipPath)}),
           description: whatsNewItem.description,
           title: whatsNewItem.title
         };

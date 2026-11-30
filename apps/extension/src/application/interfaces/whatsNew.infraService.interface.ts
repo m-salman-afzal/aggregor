@@ -5,7 +5,8 @@ import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import type {Effect} from "effect";
 
 export interface ReleaseNoteItem {
-  readonly clipFileName?: string;
+  // Relative to the notes' folder, as the Markdown links it, so a preview of the file shows it too.
+  readonly clipPath?: string;
   readonly description: string;
   readonly title: string;
 }
