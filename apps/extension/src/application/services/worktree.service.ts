@@ -64,10 +64,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
 
       const findLeftoverWorktrees = Effect.fn("WorktreeService.findLeftoverWorktrees")(function* (
         projectListItem: ProjectListItemDto,
-        runningSessionIds: ReadonlySet<EntityIdValueObject>
+        runningSessionIds: ReadonlySet<EntityIdValueObject>,
+        projectWorktrees: readonly GitWorktree[]
       ) {
         const usedWorktreePaths = yield* findUsedWorktreePaths(runningSessionIds);
-        const projectWorktrees = yield* worktreeInfraService.listWorktrees(projectListItem.path);
         const unusedWorktrees = Array.filter(
           projectWorktrees,
           (projectWorktree) => !usedWorktreePaths.has(projectWorktree.worktreePath)
@@ -92,9 +92,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
 
       const findProjectLeftovers = Effect.fn("WorktreeService.findProjectLeftovers")(function* (
         projectListItem: ProjectListItemDto,
-        runningSessionIds: ReadonlySet<EntityIdValueObject>
+        runningSessionIds: ReadonlySet<EntityIdValueObject>,
+        projectWorktrees: readonly GitWorktree[]
       ) {
-        const leftoverWorktrees = yield* findLeftoverWorktrees(projectListItem, runningSessionIds);
+        const leftoverWorktrees = yield* findLeftoverWorktrees(projectListItem, runningSessionIds, projectWorktrees);
         const leftoverWorktreePaths = new Set<string>(
           Array.map(leftoverWorktrees, (leftoverWorktree) => leftoverWorktree.worktreePath)
         );
@@ -111,10 +112,13 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
 
       // Reads local refs only, so drawing a project never waits on the network.
       const hasProjectLeftovers = Effect.fn("WorktreeService.hasProjectLeftovers")(function* (
-        projectListItem: ProjectListItemDto
+        projectListItem: ProjectListItemDto,
+        projectWorktrees: readonly GitWorktree[]
       ) {
         const runningSessionIds = yield* SubscriptionRef.get(tmuxInfraService.runningSessionIds);
-        const projectLeftoversResult = yield* Effect.result(findProjectLeftovers(projectListItem, runningSessionIds));
+        const projectLeftoversResult = yield* Effect.result(
+          findProjectLeftovers(projectListItem, runningSessionIds, projectWorktrees)
+        );
 
         return Result.match(projectLeftoversResult, {
           onFailure: () => false,
@@ -155,7 +159,8 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
         yield* worktreeInfraService.pruneRemote(projectListItem.path);
         const runningSessionIds = yield* tmuxInfraService.refreshRunningSessionIds;
-        const projectLeftovers = yield* findProjectLeftovers(projectListItem, runningSessionIds);
+        const projectWorktrees = yield* worktreeInfraService.listWorktrees(projectListItem.path);
+        const projectLeftovers = yield* findProjectLeftovers(projectListItem, runningSessionIds, projectWorktrees);
         const baseBranchName = projectListItem.settings.cleanUpBaseBranch;
 
         return ProjectLeftoversDtoSchema.make({
@@ -231,7 +236,8 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         function* (request: CleanUpProjectLeftoversRequestDto) {
           const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
           const runningSessionIds = yield* tmuxInfraService.refreshRunningSessionIds;
-          const projectLeftovers = yield* findProjectLeftovers(projectListItem, runningSessionIds);
+          const projectWorktrees = yield* worktreeInfraService.listWorktrees(projectListItem.path);
+          const projectLeftovers = yield* findProjectLeftovers(projectListItem, runningSessionIds, projectWorktrees);
           const chosenWorktrees = Array.filter(projectLeftovers.leftoverWorktrees, (leftoverWorktree) =>
             request.worktreePaths.includes(leftoverWorktree.worktreePath)
           );

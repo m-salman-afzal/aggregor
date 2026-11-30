@@ -66,7 +66,7 @@ export class ShellCommandInfraService extends Context.Service<ShellCommandInfraS
                 path.join(searchFolder, `${command}${commandExtension}`)
               )
             );
-        const runnableResults = yield* Effect.forEach(candidatePaths, isRunnableFile);
+        const runnableResults = yield* Effect.forEach(candidatePaths, isRunnableFile, {concurrency: "unbounded"});
 
         return runnableResults.includes(true);
       });
@@ -75,8 +75,10 @@ export class ShellCommandInfraService extends Context.Service<ShellCommandInfraS
         commands: readonly string[]
       ) {
         const commandSearch = yield* readCommandSearch();
-        const installedCommands = yield* Effect.filter(Array.dedupe(commands), (command) =>
-          isCommandInstalled(command, commandSearch)
+        const installedCommands = yield* Effect.filter(
+          Array.dedupe(commands),
+          (command) => isCommandInstalled(command, commandSearch),
+          {concurrency: "unbounded"}
         );
 
         return new Set(installedCommands);

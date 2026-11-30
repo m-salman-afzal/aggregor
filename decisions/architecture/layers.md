@@ -31,13 +31,14 @@ DDD.md's layers: what each holds and how they talk.
     `ProjectSessionsChanged` (a session placed, that is added or moved, or removed) or `SessionChanged` (any other
     write, or its tab opening or closing), and the view redraws only that: the whole tree, one project, or one row and
     its badge.
-  - Each list reaches the view whole from one use case: `listProjectsWithSessions` and
-    `listProjectsWithArchivedSessions` return a `ProjectSessionsDto` per project, its `ProjectListItemDto` with its
-    sessions' `SessionListItemDto`s; `getProjectSessions` returns one project's (its row, worktrees and cleanup dot
-    included) and `getSessionListItem` one row. A session's row has the status the user sees
-    (`SessionStatusValueObject`, picked from the stored `AgentStatusValueObject` by `getSessionStatus`), its kind and
-    progress only while the turn runs, its message unless the agent is gone, its agent's icon and its project's name.
-    `SessionService` assembles them, and the view adds only each agent icon's webview URI, which VS Code alone can make.
+  - Each part reaches the view whole from one use case: `listProjectsWithArchivedSessions` returns a
+    `ProjectSessionsDto` per project, its `ProjectListItemDto` with its archived sessions' `SessionListItemDto`s;
+    `getProjectSessions` returns one project's (its row, worktrees and cleanup dot included), `listProjects` the listed
+    projects the Sessions list draws first, and `getSessionListItem` one row. A session's row has the status the user
+    sees (`SessionStatusValueObject`, picked from the stored `AgentStatusValueObject` by `getSessionStatus`), its kind
+    and progress only while the turn runs, its message unless the agent is gone, its agent's icon and its project's
+    name. `SessionService` assembles them, and the view adds only each agent icon's webview URI, which VS Code alone can
+    make.
   - No window keeps a copy: every read is a query, and each repository's `entityChanges` reads only the rows written
     since its last check (see the `data_version` entry). The spinner reads the working sessions each frame while the
     view is visible.

@@ -6,8 +6,8 @@ Archiving sessions, and stopping or keeping their agents.
 
 - **Problem:** the Archive view needs its own lists, and a view needs to tell an archived session from another, but
   presentation can't import the domain's `SESSION_LIFECYCLES`.
-- **Decision:** `listProjectsWithArchivedSessions` in `session.service.ts`, beside `listProjectsWithSessions`, which
-  lists only the ongoing sessions; `isArchived` on `SessionListItemDto`; and a controller function per read. Each list
+- **Decision:** `listProjectsWithArchivedSessions` in `session.service.ts`, beside `getProjectSessions`, which reads
+  only a project's ongoing sessions; `isArchived` on `SessionListItemDto`; and a controller function per read. Each list
   asks for what it shows, and the lifecycle stays the backend's.
 - **Alternatives considered:** a lifecycle field in the list requests, which the views would fill with a value the
   domain owns; the session list item's lifecycle value object, which the views would compare with that same value.

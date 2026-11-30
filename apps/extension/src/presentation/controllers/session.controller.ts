@@ -178,14 +178,6 @@ export class SessionController extends Context.Service<SessionController>()(
         }
       );
 
-      const listProjectsWithSessionsForSessionsView = Effect.fn(
-        "SessionController.listProjectsWithSessionsForSessionsView"
-      )(function* (shownPageCounts: Readonly<Record<string, number>>) {
-        const request = yield* vscodeUtils.decodeVsCodeArgument(ListProjectSessionsRequestDtoSchema, {shownPageCounts});
-
-        return yield* sessionService.listProjectsWithSessions(request);
-      });
-
       const listProjectsWithArchivedSessionsForSessionsView = Effect.fn(
         "SessionController.listProjectsWithArchivedSessionsForSessionsView"
       )(function* (shownPageCounts: Readonly<Record<string, number>>) {
@@ -319,7 +311,6 @@ export class SessionController extends Context.Service<SessionController>()(
         getProjectSessionsForSessionsView,
         getSessionListItemForSessionsView,
         listProjectsWithArchivedSessionsForSessionsView,
-        listProjectsWithSessionsForSessionsView,
         listSessionsWaitingOnUserForSessionsView: listSessionsWaitingOnUserForSessionsView(),
         moveChosenSessionDown,
         moveChosenSessionUp,

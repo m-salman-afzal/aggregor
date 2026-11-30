@@ -25,6 +25,7 @@ import {
   SessionPageDtoSchema,
   SessionPullRequestDtoSchema,
   SessionTaskDtoSchema,
+  SessionWaitingOnUserDtoSchema,
   WorkingTreeChoiceDtoSchema,
   WorktreeListItemDtoSchema
 } from "@/dtos/session.dto.ts";
@@ -33,6 +34,7 @@ import {IProjectRepository} from "@/entities/project/project.repository.interfac
 import {IReviewCommentRepository} from "@/entities/reviewComment/reviewComment.repository.interface.ts";
 import {ISessionRepository} from "@/entities/session/session.repository.interface.ts";
 import {IGitHubCliInfraService} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import {IProgressInfraService} from "@/interfaces/progress.infraService.interface.ts";
 import {ISettingsConfig} from "@/interfaces/settings.config.interface.ts";
 import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
 import {ITmuxInfraService} from "@/interfaces/tmux.infraService.interface.ts";
@@ -82,6 +84,7 @@ import type {ReviewCommentEntity} from "@/entities/reviewComment/reviewComment.e
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
 import type {PullRequestLookup} from "@/interfaces/gitHubCli.infraService.interface.ts";
 import type {SessionTabRequest} from "@/interfaces/terminal.infraService.interface.ts";
+import type {GitWorktree, IWorktreeInfraServiceErrors} from "@/interfaces/worktree.infraService.interface.ts";
 import type {AgentTaskValueObject} from "@/valueObjects/agentTask.valueObject.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
@@ -129,6 +132,7 @@ export class SessionService extends Context.Service<SessionService>()(
       const reviewCommentRepository = yield* IReviewCommentRepository;
       const sessionRepository = yield* ISessionRepository;
       const gitHubCliInfraService = yield* IGitHubCliInfraService;
+      const progressInfraService = yield* IProgressInfraService;
       const settingsConfig = yield* ISettingsConfig;
       const terminalInfraService = yield* ITerminalInfraService;
       const tmuxInfraService = yield* ITmuxInfraService;
@@ -181,13 +185,13 @@ export class SessionService extends Context.Service<SessionService>()(
           : Result.succeed(chosenBaseBranchName);
       });
 
-      const createSessionWorktree = Effect.fn("SessionService.createSessionWorktree")(function* (
+      const createProjectWorktree = Effect.fn("SessionService.createProjectWorktree")(function* (
         worktreeDraft: SessionWorktreeDraft,
         chosenBaseBranchName: string | undefined
       ) {
         const worktreeName = yield* worktreeDomainService.getWorktreeName(worktreeDraft.sessionName);
-        const baseBranchNameResult = yield* findBaseBranchName(worktreeDraft.project.path, chosenBaseBranchName);
-        const sessionWorktree = yield* worktreeInfraService.createWorktree({
+
+        return yield* worktreeInfraService.createWorktree({
           branchName: yield* worktreeDomainService.getWorktreeBranchName(worktreeName),
           projectPath: worktreeDraft.project.path,
           startPoint: chosenBaseBranchName === undefined ? GIT_COMMAND.HEAD_START_POINT : chosenBaseBranchName,
@@ -198,11 +202,48 @@ export class SessionService extends Context.Service<SessionService>()(
           ),
           worktreesFolderPath: worktreeDraft.project.settings.worktreeFolder
         });
-        yield* worktreeInfraService.copyIncludedFiles({
-          filePatterns: worktreeDraft.project.settings.filesToCopy,
-          projectPath: worktreeDraft.project.path,
-          worktreePath: sessionWorktree.worktreePath
+      });
+
+      // A session starts without its files to copy when they can't be listed.
+      const copyListedFiles = Effect.fn("SessionService.copyListedFiles")(function* (
+        project: ProjectEntity,
+        sessionWorktree: GitWorktree,
+        includedFilePathsResult: Result.Result<
+          readonly string[],
+          IWorktreeInfraServiceErrors["IncludedFilesListFailedError"]
+        >
+      ) {
+        yield* Result.match(includedFilePathsResult, {
+          onFailure: (includedFilesListFailed) =>
+            Effect.logWarning("Could not list the files to copy into the worktree", includedFilesListFailed),
+          onSuccess: (includedFilePaths) =>
+            worktreeInfraService.copyIncludedFiles({
+              includedFilePaths,
+              projectPath: project.path,
+              worktreePath: sessionWorktree.worktreePath
+            })
         });
+      });
+
+      // The files are listed while git makes the worktree; as a Result, so a failed listing can't end git midway.
+      const createSessionWorktree = Effect.fn("SessionService.createSessionWorktree")(function* (
+        worktreeDraft: SessionWorktreeDraft,
+        chosenBaseBranchName: string | undefined
+      ) {
+        const baseBranchNameResult = yield* findBaseBranchName(worktreeDraft.project.path, chosenBaseBranchName);
+        const [sessionWorktree, includedFilePathsResult] = yield* Effect.all(
+          [
+            createProjectWorktree(worktreeDraft, chosenBaseBranchName),
+            Effect.result(
+              worktreeInfraService.listIncludedFiles({
+                filePatterns: worktreeDraft.project.settings.filesToCopy,
+                projectPath: worktreeDraft.project.path
+              })
+            )
+          ],
+          {concurrency: "unbounded"}
+        );
+        yield* copyListedFiles(worktreeDraft.project, sessionWorktree, includedFilePathsResult);
 
         const sessionWorkingTree: SessionWorkingTree = {
           baseBranchName: Result.getOrUndefined(baseBranchNameResult),
@@ -421,7 +462,8 @@ export class SessionService extends Context.Service<SessionService>()(
 
           yield* launchNewSession(addedSession, sessionWorkingTree.setupScript);
         },
-        Effect.catchTag("ProjectNotListedError", () => Effect.void)
+        Effect.catchTag("ProjectNotListedError", () => Effect.void),
+        (effect) => progressInfraService.runWithSessionsViewProgress(effect)
       );
 
       const openSession = Effect.fn("SessionService.openSession")(
@@ -798,24 +840,19 @@ export class SessionService extends Context.Service<SessionService>()(
       ) {
         if (lifecycle === SESSION_LIFECYCLES.ARCHIVED) return {};
         const projectWorktreesResult = yield* Effect.result(worktreeInfraService.listWorktrees(projectListItem.path));
-        const hasLeftovers = yield* worktreeService.hasProjectLeftovers(projectListItem);
-        const worktreesRootPath = yield* worktreeInfraService.findWorktreesRootPath(
-          projectListItem.settings.worktreeFolder
-        );
+        if (Result.isFailure(projectWorktreesResult)) return {};
+        const projectWorktrees = projectWorktreesResult.success;
 
-        return Result.match(projectWorktreesResult, {
-          onFailure: () => ({}),
-          onSuccess: (projectWorktrees) => ({
-            hasLeftovers,
-            worktrees: Array.map(projectWorktrees, (projectWorktree) =>
-              WorktreeListItemDtoSchema.make({
-                branchName: projectWorktree.branchName,
-                worktreePath: projectWorktree.worktreePath
-              })
-            ),
-            worktreesRootPath
-          })
-        });
+        return {
+          hasLeftovers: yield* worktreeService.hasProjectLeftovers(projectListItem, projectWorktrees),
+          worktrees: Array.map(projectWorktrees, (projectWorktree) =>
+            WorktreeListItemDtoSchema.make({
+              branchName: projectWorktree.branchName,
+              worktreePath: projectWorktree.worktreePath
+            })
+          ),
+          worktreesRootPath: yield* worktreeInfraService.findWorktreesRootPath(projectListItem.settings.worktreeFolder)
+        };
       });
 
       const loadSessionPages = Effect.fn("SessionService.loadSessionPages")(function* (
@@ -923,18 +960,6 @@ export class SessionService extends Context.Service<SessionService>()(
         return shownPageCount === undefined ? SESSION_PAGES.FIRST_PAGE_COUNT : shownPageCount;
       });
 
-      const listProjectsWithLifecycleSessions = Effect.fn("SessionService.listProjectsWithLifecycleSessions")(
-        function* (lifecycle: SessionLifecycleValueObject, request: ListProjectSessionsRequestDto) {
-          const projectListItems = yield* projectService.listProjects;
-
-          return yield* Effect.forEach(projectListItems, (projectListItem) =>
-            Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
-              makeProjectSessions(projectListItem, lifecycle, shownPageCount)
-            )
-          );
-        }
-      );
-
       const getProjectSessions = Effect.fn("SessionService.getProjectSessions")(function* (
         request: GetProjectSessionsRequestDto
       ) {
@@ -943,18 +968,17 @@ export class SessionService extends Context.Service<SessionService>()(
         return yield* makeProjectSessions(projectListItem, SESSION_LIFECYCLES.ONGOING, request.shownPageCount);
       });
 
-      const listProjectsWithSessions = Effect.fn("SessionService.listProjectsWithSessions")(function* (
-        request: ListProjectSessionsRequestDto
-      ) {
-        return yield* listProjectsWithLifecycleSessions(SESSION_LIFECYCLES.ONGOING, request);
-      });
-
       const listProjectsWithArchivedSessions = Effect.fn("SessionService.listProjectsWithArchivedSessions")(function* (
         request: ListProjectSessionsRequestDto
       ) {
-        const projectsWithArchivedSessions = yield* listProjectsWithLifecycleSessions(
-          SESSION_LIFECYCLES.ARCHIVED,
-          request
+        const projectListItems = yield* projectService.listProjects;
+        const projectsWithArchivedSessions = yield* Effect.forEach(
+          projectListItems,
+          (projectListItem) =>
+            Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
+              makeProjectSessions(projectListItem, SESSION_LIFECYCLES.ARCHIVED, shownPageCount)
+            ),
+          {concurrency: SESSION_PAGES.PROJECT_READ_CONCURRENCY}
         );
 
         return Array.filter(
@@ -1011,15 +1035,23 @@ export class SessionService extends Context.Service<SessionService>()(
         yield* stopRunningAgents(listedSessions);
       });
 
+      const makeSessionWaitingOnUser = Effect.fn("SessionService.makeSessionWaitingOnUser")(function* (
+        waitingSession: SessionEntity
+      ) {
+        const sessionStatus = yield* findSessionStatus(waitingSession);
+
+        return SessionWaitingOnUserDtoSchema.make({
+          displayName: waitingSession.displayName,
+          isArchived: waitingSession.lifecycle === SESSION_LIFECYCLES.ARCHIVED,
+          status: sessionStatus.status
+        });
+      });
+
       const listSessionsWaitingOnUser = Effect.fn("SessionService.listSessionsWaitingOnUser")(function* () {
         const storedSessions = yield* sessionBaseService.findEntities({});
         const waitingSessions = yield* Effect.filter(storedSessions, isStoredSessionWaitingOnUser);
 
-        return yield* Effect.forEach(waitingSessions, (waitingSession) =>
-          Effect.flatMap(findSessionMoves(waitingSession, storedSessions), (sessionMoves) =>
-            makeSessionListItem(waitingSession, sessionMoves)
-          )
-        );
+        return yield* Effect.forEach(waitingSessions, makeSessionWaitingOnUser);
       });
 
       // An archived session's worktree is left over once its agent stops, which changes its project's cleanup dot.
@@ -1071,12 +1103,39 @@ export class SessionService extends Context.Service<SessionService>()(
         )
       );
 
+      const readListedProjectsKey = Effect.fn("SessionService.readListedProjectsKey")(function* () {
+        const projectListItems = yield* projectService.listProjects;
+
+        return Array.join(
+          Array.map(projectListItems, (projectListItem) => `${projectListItem.path}\n${projectListItem.name}`),
+          "\n"
+        );
+      });
+
+      // Showing another session's folder changes the workspace's folders but lists the same projects; a failed read passes.
+      const watchProjectListChanges = Effect.fn("SessionService.watchProjectListChanges")(function* () {
+        const listedProjectsKeyResults = Stream.concat(
+          Stream.fromEffect(Effect.result(readListedProjectsKey())),
+          Stream.mapEffect(workspaceInfraService.workspaceFolderChanges, () => Effect.result(readListedProjectsKey()))
+        );
+        const changedKeyResults = Stream.changesWith(
+          listedProjectsKeyResults,
+          (previousKeyResult, nextKeyResult) =>
+            Result.isSuccess(previousKeyResult) &&
+            Result.isSuccess(nextKeyResult) &&
+            previousKeyResult.success === nextKeyResult.success
+        );
+
+        return Stream.as(
+          Stream.merge(projectRepository.entityChanges, Stream.drop(changedKeyResults, 1)),
+          SessionListChangeDtoSchema.cases.ProjectListChanged.make({})
+        );
+      });
+
       const watchSessionListChanges = Effect.fn("SessionService.watchSessionListChanges")(function* () {
+        const projectListChanges = yield* watchProjectListChanges();
         const sessionListChangeSources: readonly Stream.Stream<SessionListChangeDto>[] = [
-          Stream.as(
-            Stream.merge(projectRepository.entityChanges, workspaceInfraService.workspaceFolderChanges),
-            SessionListChangeDtoSchema.cases.ProjectListChanged.make({})
-          ),
+          projectListChanges,
           Stream.map(sessionRepository.entityChanges, (sessionChange) =>
             sessionChange.kind === ENTITY_CHANGE_KINDS.UPDATED
               ? SessionListChangeDtoSchema.cases.SessionChanged.make({sessionId: sessionChange.entity.id})
@@ -1307,7 +1366,6 @@ export class SessionService extends Context.Service<SessionService>()(
         getProjectSessions,
         getSessionListItem,
         listProjectsWithArchivedSessions,
-        listProjectsWithSessions,
         listSessionsWaitingOnUser: listSessionsWaitingOnUser(),
         moveSessionDown,
         moveSessionUp,

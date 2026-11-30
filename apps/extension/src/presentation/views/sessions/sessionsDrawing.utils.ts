@@ -1,6 +1,7 @@
 import {Array, Context, Effect, Layer, Match, Ref, Result, Schema, Stream} from "effect";
 
 import {AgentController} from "@/controllers/agent.controller.ts";
+import {ProjectController} from "@/controllers/project.controller.ts";
 import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
@@ -23,7 +24,13 @@ import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import type {WebviewView} from "vscode";
 
 import type {AgentListItemDto} from "@/dtos/agent.dto.ts";
-import type {ProjectSessionsDto, SessionListChangeDto, SessionListItemDto} from "@/dtos/session.dto.ts";
+import type {ProjectListItemDto} from "@/dtos/project.dto.ts";
+import type {
+  ProjectSessionsDto,
+  SessionListChangeDto,
+  SessionListItemDto,
+  SessionWaitingOnUserDto
+} from "@/dtos/session.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
 import type {
   AgentRowData,
@@ -47,6 +54,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
   {
     make: Effect.fn("SessionsDrawingUtils.make")(function* () {
       const agentController = yield* AgentController;
+      const projectController = yield* ProjectController;
       const pullRequestController = yield* PullRequestController;
       const sessionController = yield* SessionController;
       const sessionImportController = yield* SessionImportController;
@@ -103,6 +111,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         projectSessions: ProjectSessionsDto
       ) {
         const projectRow: ProjectRowData = {
+          areSessionsLoading: false,
           ...(projectSessions.hasLeftovers === undefined ? {} : {hasLeftovers: projectSessions.hasLeftovers}),
           ...(projectSessions.worktrees === undefined ? {} : {worktrees: projectSessions.worktrees}),
           ...(projectSessions.worktreesRootPath === undefined
@@ -118,23 +127,24 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         return projectRow;
       });
 
+      const makeLoadingProjectRow = Effect.fn("SessionsDrawingUtils.makeLoadingProjectRow")(function* (
+        projectListItem: ProjectListItemDto
+      ) {
+        const loadingProjectRow: ProjectRowData = {
+          areSessionsLoading: true,
+          projectListItem,
+          sessionPage: {hiddenSessionCount: 0, hiddenWaitingCount: 0, totalSessionCount: 0},
+          sessionRows: []
+        };
+
+        return loadingProjectRow;
+      });
+
       const findShownPageCount = Effect.fn("SessionsDrawingUtils.findShownPageCount")(function* (projectPath: string) {
         const shownPageCounts = yield* Ref.get(shownSessionPages);
         const shownPageCount = shownPageCounts[SESSION_LISTS.SESSIONS][projectPath];
 
         return shownPageCount === undefined ? SESSION_PAGES.FIRST_PAGE_COUNT : shownPageCount;
-      });
-
-      const drawAllProjects = Effect.fn("SessionsDrawingUtils.drawAllProjects")(function* () {
-        const shownPageCounts = yield* Ref.get(shownSessionPages);
-        const projectsWithSessions = yield* sessionController.listProjectsWithSessionsForSessionsView(
-          shownPageCounts[SESSION_LISTS.SESSIONS]
-        );
-        const projectRows = yield* Effect.forEach(projectsWithSessions, (projectSessions) =>
-          makeProjectRow(projectSessions)
-        );
-
-        yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN, projectRows});
       });
 
       const drawArchive = Effect.fn("SessionsDrawingUtils.drawArchive")(function* () {
@@ -162,6 +172,19 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         },
         Effect.catchTag("ProjectNotListedError", () => Effect.void)
       );
+
+      const drawAllProjects = Effect.fn("SessionsDrawingUtils.drawAllProjects")(function* () {
+        const projectListItems = yield* projectController.listProjectsForSessionsView;
+        const projectRows = yield* Effect.forEach(projectListItems, (projectListItem) =>
+          makeLoadingProjectRow(projectListItem)
+        );
+
+        yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_LIST_DRAWN, projectRows});
+        yield* Effect.forEach(projectListItems, (projectListItem) => drawProject(projectListItem.path), {
+          concurrency: SESSION_PAGES.PROJECT_READ_CONCURRENCY,
+          discard: true
+        });
+      });
 
       const drawMoreSessions = Effect.fn("SessionsDrawingUtils.drawMoreSessions")(function* (moreSessionsRequest: {
         readonly listId: SessionListId;
@@ -261,7 +284,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       );
 
       const countViewSessionsWaitingOnUser = Effect.fn("SessionsDrawingUtils.countViewSessionsWaitingOnUser")(
-        function* (sessionsWaitingOnUser: readonly SessionListItemDto[], isArchiveView: boolean) {
+        function* (sessionsWaitingOnUser: readonly SessionWaitingOnUserDto[], isArchiveView: boolean) {
           return Array.filter(
             sessionsWaitingOnUser,
             (sessionWaitingOnUser) => sessionWaitingOnUser.isArchived === isArchiveView
@@ -345,17 +368,22 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         });
       });
 
-      // The look first, so the rows draw in it.
+      // The look first, so the rows draw in it; the rest draws together, each part as it is read.
       const drawEverything = Effect.fn("SessionsDrawingUtils.drawEverything")(function* () {
         yield* drawAppearance();
-        yield* drawAgents();
-        yield* drawAllProjects();
-        yield* drawArchive();
-        yield* drawViewedSession();
-        yield* Effect.ignore(drawWaitingCounts(), {
-          log: "Debug",
-          message: "Could not draw the Sessions view's counts"
-        });
+        yield* Effect.all(
+          [
+            drawAgents(),
+            drawAllProjects(),
+            drawArchive(),
+            drawViewedSession(),
+            Effect.ignore(drawWaitingCounts(), {
+              log: "Debug",
+              message: "Could not draw the Sessions view's counts"
+            })
+          ],
+          {concurrency: "unbounded", discard: true}
+        );
       });
 
       return {
@@ -380,6 +408,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
   public static readonly layer = Layer.effect(this, this.make()).pipe(
     Layer.provide([
       AgentController.layer,
+      ProjectController.layer,
       PullRequestController.layer,
       SessionController.layer,
       SessionImportController.layer,

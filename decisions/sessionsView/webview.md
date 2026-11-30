@@ -338,3 +338,80 @@ The Sessions view drawn in a webview of our own.
 - **Alternatives considered:** the shell under its project's header, which has no place for a worktree's shell; counting
   the folder's archived sessions too, 14 on a busy project, most of them out of sight; counting only the sessions whose
   agent runs, while a stopped session still opens the same shell.
+
+## A redraw reads only what its change could alter, and a list reads 8 projects at a time
+
+- **Problem:** in 72 minutes of one window's trace the view redrew 128 times and spent 25 s doing it, 17 s of that in
+  git's diff stats. Showing a session in another folder swaps the workspace's folder, which counted as a change of the
+  project list: 9 of the 10 redraws of every project and the whole Archive followed such a swap, 0.6 to 1.9 s each, with
+  the list unchanged. A list read its projects one after another, a row its tracked changes and then its new files, and
+  a project's draw listed its worktrees twice, once for the dropdown and once for its cleanup dot. The badge's count
+  built the whole row of each waiting session, its diff stats and pull request included, to read its name and status.
+- **Decision:** a change of the workspace's folders redraws every project only when the projects listed changed. A list
+  reads up to 8 of its projects at a time, each project's rows still in order, so at most 16 git processes run at once:
+  the Sessions list posts each project as its reads finish, after its headers (see the next entry), and the Archive
+  still waits for all of its projects and posts them in one message. A row's two diff reads run together. A project's
+  draw lists its worktrees once, and a project outside git skips the cleanup dot's check. The badge reads each waiting
+  session's name, status and list alone. Each row's draw still reads its diff from git.
+- **Solution:** `SessionService.watchProjectListChanges` reads the listed projects' paths and names at each change of
+  the workspace's folders, starting with the list as it stands, and passes the change on when they differ from the last
+  read (`Stream.changesWith`); a read that fails passes, so the draw reports it. A project row's write always passes.
+  `SessionsDrawingUtils.drawAllProjects` draws each project with `SESSION_PAGES.PROJECT_READ_CONCURRENCY`, as
+  `SessionService.listProjectsWithArchivedSessions` reads the Archive's, `IWorktreeInfraService.readDiffStats` with
+  `Effect.all`, `WorktreeService.hasProjectLeftovers` takes the worktrees `findProjectWorktrees` listed, and
+  `listSessionsWaitingOnUser` returns `SessionWaitingOnUserDto`s (see `alerts.md`). A worktree made outside Aggregor, or
+  a cleanup dot that changed in git alone, now shows at its project's next draw, no longer at the next swap.
+- **Alternatives considered:** keeping each worktree's diff stats and refreshing them behind the draw, as pull requests
+  are, which ends git in a row's draw but is a second cache with its own queue and background job, left until the rows'
+  draws themselves are the cost. No bound on the projects read at once, a git chain per project however many are listed.
+  Reading a project's rows together too, which multiplies with the projects. Gathering a burst of changes into one
+  redraw, which adds a wait to every redraw. Telling in the infrastructure whether the workspace's folders changed,
+  which a swap always does: which folders are projects is the application's to know.
+
+## The view draws its parts as each is read, and loaders hold the places still being read
+
+- **Problem:** the view drew nothing until every project was read: on a real start it stayed blank for 2.2 s after the
+  webview was ready. The first draw read the agents first, 1.04 s of checks for each agent's CLI, then every project
+  with its git reads, 1.08 s, and posted all the projects in one message.
+- **Decision:** the first draw sends the look first, so rows draw in it, and then reads the agents, the project list,
+  the Archive, the session in front and the badge's counts together. Drawing the whole Sessions list posts the listed
+  projects' headers from the database at once, then each project's rows as its git reads finish, 8 at a time. Until the
+  list arrives VS Code's progress bar runs on the view (see "VS Code's progress bar runs on the view until its first
+  draw ends"), and a project still being read draws its real header with two skeleton rows where its sessions go, and no
+  count, so nothing says it has no sessions. Each bar of those rows fades in only after 150 ms, so a quick load never
+  flashes one, and pulses only where motion is welcome. A whole-list redraw keeps the rows of the projects the view
+  already shows until each one's own draw arrives, so it shows no loaders. Stopping a project's agents, or every agent
+  in the list, waits until the sessions it covers are read, since it asks first only for the running agents it knows.
+- **Solution:** `SessionsDrawingUtils.drawEverything` runs its parts with `Effect.all` (unbounded) after
+  `drawAppearance`. `drawAllProjects` takes the listed projects from `ProjectController.listProjectsForSessionsView`
+  (`ProjectService.listProjects`, no git), posts `ProjectListDrawn` with a row per project whose `areSessionsLoading` is
+  true, then runs `drawProject` for each, which posts its `ProjectDrawn`. The store's `ProjectListDrawn` reducer keeps
+  the incoming order, keeps a project's drawn row with its new list item, and drops a project no longer listed.
+  `Skeleton` is shadcn's, in `@pkg/ui`, on `bg-lift-1`, with its delayed fade-in and its pulse (behind `motion-ok`) in
+  `theme.css`; `SessionRowSkeleton` sits beside `ProjectSessionRows`, which draws two for a project still being read. A
+  project being read hides Stop Agents from its menu, and the list hides Stop All Agents while any project is being
+  read; a new session in a project being read opens the dialog, since its worktree choices aren't known yet.
+- **Alternatives considered:** showing every session's stored name and status first and adding the git parts afterwards,
+  which shifts the rows as the parts arrive and needs a second listing in the service; a spinner, which says something
+  is loading but not what will be where; VS Code's progress bar in place of the skeleton rows, which shows nothing of
+  the list to come.
+
+## VS Code's progress bar runs on the view until its first draw ends
+
+- **Problem:** on a cold start the view stayed blank for 0.8 to 1.2 s after its pane appeared, with nothing to say it
+  was loading. VS Code keeps a webview's page hidden until the page's `load` event, or 200 ms after it writes the HTML,
+  and `load` waits for the page's stylesheet and script, so nothing in the page can show before React runs.
+- **Decision:** the view shows VS Code's own progress bar, the one New Session runs, from the moment VS Code asks for
+  the view's page until the first draw has sent every project's rows. The bar sits in the view's pane, outside the page,
+  so it shows while the page is still hidden and loading: on a cold start it starts about 0.25 s before the page asks to
+  be drawn. The page draws nothing until the project list arrives, and the skeleton rows then hold each project's place.
+  Switching back to the view loads the page again without the bar, since VS Code asks for the page only once.
+- **Solution:** `SessionsView.attachWebviewView` closes a latch and forks `VscodeUtils.runWithProgressIndicator` on the
+  view's id, which waits for the latch. `drawWholePage`, which answers the page's `Ready`, opens it however the draw
+  ends, and `detachWebviewView` opens it too. `Sessions` returns nothing until the list is drawn.
+- **Alternatives considered:** a skeleton of the whole list before the project list arrives. As a React component (built
+  first) it never showed: the page was hidden until the script ran, and the list arrived within the skeleton's 150 ms
+  wait. As static markup in the page's HTML, with the built page loading its stylesheet and script only after `load` so
+  that VS Code showed the page at once (built second), it showed about 50 ms after the page started, but its three
+  made-up projects gave way to the real headers and their skeleton rows a moment later: two skeletons in a row, with the
+  layout shifting between them. The bar only from the page's `Ready`, which leaves out the time the page takes to load.
