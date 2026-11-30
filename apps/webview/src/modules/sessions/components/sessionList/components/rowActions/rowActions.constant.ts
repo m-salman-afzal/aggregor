@@ -18,6 +18,9 @@ export const ACTION_BUTTON =
 
 export const ACTION_ICON = "size-4";
 
+// It draws the eye while an update waits; with less motion asked for, the ring stays without the pulse.
+export const PULSING_ACTION_BUTTON = "text-brand ring-2 ring-brand/60 motion-ok:animate-pulse";
+
 export const ATTENTION_DOT = "absolute top-1 right-1 size-1.5 rounded-full bg-destructive";
 
 export const TURN_RUNNING_STATUSES: readonly SessionListItemDto["status"][] = ["working", "blocked"];

@@ -1,6 +1,7 @@
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowBigUpDashIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   BroomIcon,
@@ -18,6 +19,7 @@ import {
   PlusIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   SquareTerminalIcon,
   Trash2Icon,
   UnlinkIcon
@@ -32,6 +34,7 @@ import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW} from "@pkg/constants/src/sessionsView.constant.ts";
 import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
+import {WHATS_NEW_COMMANDS, WHATS_NEW_LABELS} from "@pkg/constants/src/whatsNew.constant.ts";
 
 import type {RowAction} from "@/modules/sessions/sessions.type.ts";
 
@@ -148,6 +151,12 @@ export const ROW_ACTIONS = {
     icon: PlusIcon,
     label: "New Session…"
   },
+  OPEN_APP_UPDATE: {
+    commandId: WHATS_NEW_COMMANDS.OPEN_APP_UPDATE,
+    icon: ArrowBigUpDashIcon,
+    isPulsing: true,
+    label: WHATS_NEW_LABELS.UPDATE_AVAILABLE
+  },
   OPEN_PROJECT_TERMINAL: {
     commandId: TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
     icon: SquareTerminalIcon,
@@ -178,6 +187,7 @@ export const ROW_ACTIONS = {
   REMOVE_SESSION: {commandId: SESSION_COMMANDS.REMOVE, icon: Trash2Icon, isDestructive: true, label: "Remove"},
   RENAME_BRANCH: {commandId: SESSION_COMMANDS.RENAME_BRANCH, icon: GitBranchIcon, label: "Rename Branch…"},
   RENAME_SESSION: {commandId: SESSION_COMMANDS.RENAME, icon: PencilIcon, label: "Rename"},
+  SHOW_WHATS_NEW: {commandId: WHATS_NEW_COMMANDS.SHOW, icon: SparklesIcon, label: WHATS_NEW_LABELS.MENU},
   STOP_AGENT: {commandId: SESSION_COMMANDS.STOP_AGENT, icon: CircleStopIcon, label: "Stop Agent"},
   STOP_ARCHIVED_AGENTS: {
     commandId: SESSION_COMMANDS.STOP_ARCHIVED_AGENTS,
@@ -215,7 +225,10 @@ export const LIST_INLINE_ACTIONS = {
 
 export const LIST_ACTION_GROUPS = {
   [SESSION_LISTS.ARCHIVE]: [[ROW_ACTIONS.STOP_ARCHIVED_AGENTS]],
-  [SESSION_LISTS.SESSIONS]: [[ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING]]
+  [SESSION_LISTS.SESSIONS]: [
+    [ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING],
+    [ROW_ACTIONS.SHOW_WHATS_NEW]
+  ]
 } as const;
 
 export const SESSIONS_ACTION_GROUPS_WITH_AGENT_SKILL = [

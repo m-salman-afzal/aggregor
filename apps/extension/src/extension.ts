@@ -14,6 +14,7 @@ import {SessionImportController} from "@/controllers/sessionImport.controller.ts
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
 import {SettingsController} from "@/controllers/settings.controller.ts";
 import {SkillController} from "@/controllers/skill.controller.ts";
+import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {ApplicationLayer} from "@/di/app.layer.ts";
 import {TraceLogLayer} from "@/logger/traceLog.layer.ts";
@@ -45,6 +46,7 @@ const PresentationLayer = Layer.mergeAll(
   SessionProcessController.layer,
   SettingsController.layer,
   SkillController.layer,
+  WhatsNewController.layer,
   WorktreeController.layer,
   SessionsView.layer,
   SessionAlertsView.layer,

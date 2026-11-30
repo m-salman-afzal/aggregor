@@ -191,7 +191,8 @@ packages/
                                            git, agent, agentApi, process, project, reviewComment, session,
                                            sessionAlert, sessionsView, settings, skill (and the agent skill's skills
                                            CLI command lines), terminal, tmux, vscode (VS Code's own command
-                                           ids and settings), workspace
+                                           ids and settings), whatsNew (the notes' files and format, and the
+                                           Marketplace query), workspace
   errors/src/taggedErrors.utils.ts         TaggedErrors: a file's errors as the keys of one class, each keeping its
                                            own tag and type, built when the file loads
   lint/src/                                the repo's lint setup: base/ per file type, layers/ the DDD layering
@@ -274,8 +275,8 @@ apps/extension/src/
       agentTask.domainService.ts           getAgentTaskKind: what an agent's task is, from its id
       reviewComment.domainService.ts       findReviewCommentsInFolder, formatReviewPrompt: which review comments a
                                            folder holds, and how they read in an agent's prompt
-      skill.domainService.ts               isSkillVersionOlder: whether an installed skill's version is older than
-                                           the app's
+      appVersion.domainService.ts          isVersionOlder, findNewestVersion, sortVersionsNewestFirst: how
+                                           Aggregor's and its skill's versions compare
   application/
     services/
       base.service.ts                      BaseService.makeForRepository(repository): addEntity, findEntityById,
@@ -340,6 +341,11 @@ apps/extension/src/
                                            installAgentSkill and updateAgentSkill (the skills CLI in the setup
                                            terminal; NpxUnavailableError), isAgentSkillInstalled,
                                            checkAgentSkillVersion, watchAgentSkillInstalls
+      whatsNew.service.ts                  listUnseenWhatsNewReleases (the notes after the seen version up to the
+                                           installed one; a first install only records it), listWhatsNewReleases,
+                                           markWhatsNewSeen, requestWhatsNew, watchWhatsNewRequests;
+                                           startAvailableVersionCheck (hourly), readAvailableVersion,
+                                           watchAvailableVersion, openAppUpdate
     dtos/
       session.dto.ts                       SessionListItemDto, ProjectSessionsDto (a project's row with its sessions'
                                            rows, and its worktrees in the Sessions list), WorktreeListItemDto,
@@ -366,6 +372,8 @@ apps/extension/src/
                                            WatchSessionProcessesRequestDto
       skill.dto.ts                         SkillListDto (SkillListItemDto, SkillGroupDto: a project's skills),
                                            OpenSkillRequestDto, AgentSkillVersionDto
+      whatsNew.dto.ts                      WhatsNewReleaseDto (WhatsNewItemDto: a slide's title, description and
+                                           clip)
       reviewComment.dto.ts                 ReviewCommentDto, ReviewCommentChangeDto, and a request DTO per review
                                            comment use case
     interfaces/                            each with the errors and types its signatures name
@@ -429,8 +437,12 @@ apps/extension/src/
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
       skill.infraService.interface.ts      listGlobalSkillFolders, listProjectSkillFolders, openSkillFile,
-                                           readInstalledSkillVersion, readAppVersion; SkillFolder,
-                                           SkillFileNotOpenedError, SkillNotInstalledError
+                                           readInstalledSkillVersion; SkillFolder, SkillFileNotOpenedError,
+                                           SkillNotInstalledError
+      appVersion.infraService.interface.ts readInstalledVersion, listPublishedVersions, openAppExtensionPage;
+                                           PublishedVersionsNotReadError
+      whatsNew.infraService.interface.ts   listReleaseNotes, readSeenVersion, saveSeenVersion; ReleaseNotes,
+                                           SeenVersionNotFoundError, SeenVersionNotSavedError
   infrastructure/
     database/models/                       a Drizzle table per file (SessionTableModel...); base.model.ts:
                                            BASE_COLUMNS, the shared columns
@@ -453,8 +465,10 @@ apps/extension/src/
       os/shellCommand.infraService.ts      ShellCommandInfraService: looks commands up on PATH
       os/skill.infraService.ts             SkillInfraService: reads the agents' skill folders (each folder once),
                                            each skill's folder name, real path and files (without node_modules or
-                                           .git), and an installed skill's frontmatter version and the extension's;
-                                           opens a skill's file in an editor tab through VsCodeApi
+                                           .git), and an installed skill's frontmatter version; opens a skill's
+                                           file in an editor tab through VsCodeApi
+      os/whatsNew.infraService.ts          WhatsNewInfraService: reads the release notes in assets/whats-new and
+                                           the seen version in ~/.aggregor/whats-new-seen-version, and writes it
       process/                             ProcessInfraService (process.infraService.ts): psProcess.utils.ts lists
                                            every process with one ps call, linuxProcess.utils.ts picks a pane's
                                            cgroup, processTree.utils.ts a root's descendants
@@ -479,7 +493,9 @@ apps/extension/src/
                                            terminal shows
       vscode/                              UserInputPromptInfraService, WorkspaceInfraService (also syncs the
                                            shown project's .vscode/settings.json with Aggregor's workspace file),
-                                           GitInfraService, ProgressInfraService
+                                           GitInfraService, ProgressInfraService, AppVersionInfraService (the
+                                           installed version, the Marketplace's published ones over HttpClient,
+                                           and Aggregor's page in the Extensions view)
       vscode/terminal/                     TerminalInfraService: session tabs, each a tmux client attached to its
                                            agent, the window's one Aggregor terminal, a tmux client attached to a
                                            folder's shell, and the setup terminal that installs tools;
@@ -524,30 +540,31 @@ apps/extension/src/
   presentation/
     middlewares/registerCommand.middleware.ts
                                            RegisterCommandMiddleware: registerCommand (with the command's request
-                                           schema, which it decodes the argument with) and
-                                           registerCommandWithoutRequest; root span per command; shows the failure's
+                                           schema, which it decodes the argument with; Schema.Void for none); root span per command; shows the failure's
                                            message, and logs a crash. Its
                                            table of every registered command: listRegisteredCommands (each id with its
                                            request's JSON Schema) and runCommandWithoutNotification, the agent API's
                                            run, which hands the failure's message back instead of showing it
     controllers/                           session, sessionImport, sessionProcess, agent, sessionAlert, project,
                                            folderShell, worktree, pullRequest, requiredTools, commitMessage,
-                                           reviewComment, settings, skill: each
+                                           reviewComment, settings, skill, whatsNew: each
                                            registers its commands with their request DTOs' schemas, and each command
                                            calls one service with its decoded request; the views' reads, which
                                            decode their own input. app: Open Settings, which goes straight to
                                            @pkg/vscode
     errorMessages/                         session, sessionImport, project, folderShell, worktree, pullRequest,
-                                           requiredTools, commitMessage, reviewComment, settings, skill: a failed
-                                           command's
+                                           requiredTools, commitMessage, reviewComment, settings, skill, whatsNew:
+                                           a failed command's
                                            message, and the setting that fixes it; app: none, for commands that
                                            cannot fail
     views/sessions/                        SessionsView (sessions.view.ts): the webview view provider, the webview's
                                            messages and the commands it asks for; sessionsDrawing.utils.ts what it
                                            sends apps/webview (the Sessions and Archive lists' rows and their
                                            changes, the Skills list when the webview asks, the installed agents, the view's badge, each list's count of
-                                           sessions waiting on the user, the look); sessionsPage.utils.ts the page (its HTML and content security
-                                           policy) and the agent icons' webview URIs; sessions.view.type.ts the
+                                           sessions waiting on the user, the look, What's New on the first draw or
+                                           when asked, and whether a newer Aggregor is published);
+                                           sessionsPage.utils.ts the page (its HTML and content security policy),
+                                           the agent icons' and the What's New clips' webview URIs; sessions.view.type.ts the
                                            messages both ways, which apps/webview imports
     views/sessionAlerts/                   SessionAlertsView: shows each alert in the focused window or hands it to
                                            the system, and handles the session links desktop notifications open
@@ -624,12 +641,12 @@ apps/extension/tests/
 ## Presentation
 
 - A controller registers its own commands in its `make`, each with `RegisterCommandMiddleware`'s `registerCommand`, its
-  request DTO's schema and its error message's function (`registerCommandWithoutRequest` for a command that takes no
-  request), so its layer is all a command needs. A command runs through `registerCommand`, which decodes what VS Code
-  passed into the request DTO, to its controller, which calls one service with it. A failure the service returns goes to
-  the command's error message, and the middleware shows it (`CommandErrorMessage`); the error message's type covers
-  every failure its services return, so a new one fails to compile until it has a message. A command that only drives VS
-  Code and reads no data, Open Settings, has no service: `AppController` calls `VscodeUtils`' helper.
+  request DTO's schema and its error message's function (`Schema.Void` for a command that takes no request), so its
+  layer is all a command needs. A command runs through `registerCommand`, which decodes what VS Code passed into the
+  request DTO, to its controller, which calls one service with it. A failure the service returns goes to the command's
+  error message, and the middleware shows it (`CommandErrorMessage`); the error message's type covers every failure its
+  services return, so a new one fails to compile until it has a message. A command that only drives VS Code and reads no
+  data, Open Settings, has no service: `AppController` calls `VscodeUtils`' helper.
 - A view registers VS Code's providers and draws what its controllers return. It assembles nothing: each part arrives
   whole from one use case (`getProjectSessions` returns a project's row with its sessions' rows, `listProjects` the
   listed projects the Sessions list posts first), and the view adds only what VS Code alone can make, such as an agent

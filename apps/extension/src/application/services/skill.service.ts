@@ -1,7 +1,8 @@
 import {Array, Context, Effect, Layer, Order, Record, Result, String} from "effect";
 
-import {SkillDomainService} from "@/domainServices/skill.domainService.ts";
+import {AppVersionDomainService} from "@/domainServices/appVersion.domainService.ts";
 import {IAgentRepository} from "@/entities/agent/agent.repository.interface.ts";
+import {IAppVersionInfraService} from "@/interfaces/appVersion.infraService.interface.ts";
 import {IShellCommandInfraService} from "@/interfaces/shellCommand.infraService.interface.ts";
 import {ISkillInfraService} from "@/interfaces/skill.infraService.interface.ts";
 import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
@@ -25,7 +26,8 @@ export class SkillService extends Context.Service<SkillService>()(
       const skillInfraService = yield* ISkillInfraService;
       const projectService = yield* ProjectService;
       const agentRepository = yield* IAgentRepository;
-      const skillDomainService = yield* SkillDomainService;
+      const appVersionDomainService = yield* AppVersionDomainService;
+      const appVersionInfraService = yield* IAppVersionInfraService;
       const shellCommandInfraService = yield* IShellCommandInfraService;
       const terminalInfraService = yield* ITerminalInfraService;
       const skillNameOrder = Order.mapInput(Order.String, (skillListItem: SkillListItemDto) =>
@@ -121,9 +123,9 @@ export class SkillService extends Context.Service<SkillService>()(
       // Only an installed skill is compared, since a window never installs it unasked.
       const checkAgentSkillVersion = Effect.fn("SkillService.checkAgentSkillVersion")(function* () {
         const skillVersion = yield* readAgentSkillVersion();
-        const appVersion = yield* skillInfraService.readAppVersion;
+        const appVersion = yield* appVersionInfraService.readInstalledVersion;
         const isOutdated = Result.isSuccess(skillVersion)
-          ? yield* skillDomainService.isSkillVersionOlder(skillVersion.success, appVersion)
+          ? yield* appVersionDomainService.isVersionOlder(skillVersion.success, appVersion)
           : false;
         yield* Effect.annotateCurrentSpan({appVersion, isOutdated});
         const agentSkillVersion: AgentSkillVersionDto = {appVersion, isOutdated};

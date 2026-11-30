@@ -34,6 +34,18 @@ export interface AgentRowData {
   readonly iconUri: string;
 }
 
+export interface WhatsNewItemRowData {
+  readonly clipUri?: string;
+  readonly description: string;
+  readonly title: string;
+}
+
+export interface WhatsNewReleaseRowData {
+  readonly isUnreleased: boolean;
+  readonly items: readonly WhatsNewItemRowData[];
+  readonly version: string;
+}
+
 export type SessionListId = (typeof SESSION_LISTS)[keyof typeof SESSION_LISTS];
 
 export type OpenDropdownSessionIds = SubscriptionRef.SubscriptionRef<readonly string[]>;
@@ -52,6 +64,7 @@ export type SessionsViewMessage =
       readonly isWorkspaceTrustEnabled: boolean;
       readonly skipAgentPicker: boolean;
     }
+  | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.APP_UPDATE_DRAWN; readonly availableVersion: string}
   | {
       readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.APPEARANCE_DRAWN;
       readonly accentColor: string;
@@ -84,6 +97,10 @@ export type SessionsViewMessage =
       readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.WAITING_COUNTS_DRAWN;
       readonly archiveWaitingCount: number;
       readonly sessionsWaitingCount: number;
+    }
+  | {
+      readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.WHATS_NEW_SHOWN;
+      readonly whatsNewReleases: readonly WhatsNewReleaseRowData[];
     };
 
 export type SessionsWebviewMessage =

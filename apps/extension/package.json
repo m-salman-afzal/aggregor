@@ -498,6 +498,12 @@
     },
     "commands": [
       {
+        "title": "What's New",
+        "category": "Aggregor",
+        "command": "aggregorApp.showWhatsNew",
+        "icon": "$(sparkle)"
+      },
+      {
         "title": "Generate auto commit message with AI",
         "command": "aggregorApp.generateCommitMessage",
         "shortTitle": "Auto commit message",

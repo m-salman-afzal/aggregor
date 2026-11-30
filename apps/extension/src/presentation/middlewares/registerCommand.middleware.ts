@@ -43,6 +43,7 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const registeredCommands = yield* Ref.make<ReadonlyMap<string, RegisteredCommand>>(new Map());
+      const noRequestSchema: Schema.ConstraintDecoder<unknown> = Schema.Void;
 
       const showCommandError = Effect.fn("RegisterCommandMiddleware.showCommandError")(function* <CommandError>(
         commandId: string,
@@ -156,6 +157,7 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
         yield* registerVsCodeCommand(commandRegistration);
       });
 
+      // Schema.Void takes no request: it ignores any argument, such as the focused row VS Code hands a title button.
       const registerCommand = Effect.fn("RegisterCommandMiddleware.registerCommand")(function* <
         RequestSchema extends Schema.ConstraintDecoder<unknown>,
         CommandError extends {readonly _tag: string; readonly message: string},
@@ -165,7 +167,10 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
           readonly requestSchema: RequestSchema;
         } & CommandRegistration<RequestSchema["Type"], CommandError, R>
       ) {
-        const requestJsonSchema = yield* makeRequestJsonSchema(commandRegistration.requestSchema);
+        const requestJsonSchema =
+          commandRegistration.requestSchema === noRequestSchema
+            ? undefined
+            : yield* makeRequestJsonSchema(commandRegistration.requestSchema);
 
         yield* addCommand(
           {
@@ -180,22 +185,6 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
           requestJsonSchema
         );
       });
-
-      // VS Code hands a title button's command the focused row, so a command that takes no request ignores it.
-      const registerCommandWithoutRequest = Effect.fn("RegisterCommandMiddleware.registerCommandWithoutRequest")(
-        function* <CommandError extends {readonly _tag: string; readonly message: string}, R>(
-          commandRegistration: CommandRegistration<void, CommandError, R>
-        ) {
-          yield* addCommand(
-            {
-              commandId: commandRegistration.commandId,
-              controller: () => commandRegistration.controller(),
-              getCommandErrorMessage: commandRegistration.getCommandErrorMessage
-            },
-            undefined
-          );
-        }
-      );
 
       const listRegisteredCommands = Effect.fn("RegisterCommandMiddleware.listRegisteredCommands")(function* () {
         const commandsById = yield* Ref.get(registeredCommands);
@@ -220,7 +209,6 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
       return {
         listRegisteredCommands: listRegisteredCommands(),
         registerCommand,
-        registerCommandWithoutRequest,
         runCommandWithoutNotification
       };
     })

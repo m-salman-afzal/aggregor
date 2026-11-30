@@ -21,6 +21,7 @@ export interface RowAction {
   readonly hasAttentionDot?: boolean;
   readonly icon: LucideIcon;
   readonly isDestructive?: boolean;
+  readonly isPulsing?: boolean;
   readonly label: string;
   readonly sharedRowLabel?: string;
 }

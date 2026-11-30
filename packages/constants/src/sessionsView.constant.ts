@@ -8,6 +8,7 @@ import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {AGENT_SKILL_COMMANDS, SKILL_COMMANDS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
 import {VS_CODE_COMMANDS} from "@pkg/constants/src/vscode.constant.ts";
+import {WHATS_NEW_COMMANDS} from "@pkg/constants/src/whatsNew.constant.ts";
 
 export const SESSIONS_VIEW = {
   ID: "aggregorApp.sessions"
@@ -26,6 +27,7 @@ export const SESSIONS_WEBVIEW = {
 
 export const SESSIONS_VIEW_MESSAGE_TAGS = {
   AGENTS_DRAWN: "AgentsDrawn",
+  APP_UPDATE_DRAWN: "AppUpdateDrawn",
   APPEARANCE_DRAWN: "AppearanceDrawn",
   ARCHIVE_DRAWN: "ArchiveDrawn",
   BRANCHES_DRAWN: "BranchesDrawn",
@@ -38,7 +40,8 @@ export const SESSIONS_VIEW_MESSAGE_TAGS = {
   SESSION_PROCESSES_DRAWN: "SessionProcessesDrawn",
   SKILLS_DRAWN: "SkillsDrawn",
   VIEWED_SESSION_CHANGED: "ViewedSessionChanged",
-  WAITING_COUNTS_DRAWN: "WaitingCountsDrawn"
+  WAITING_COUNTS_DRAWN: "WaitingCountsDrawn",
+  WHATS_NEW_SHOWN: "WhatsNewShown"
 } as const;
 
 export const SESSIONS_WEBVIEW_MESSAGE_TAGS = {
@@ -94,6 +97,9 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
   TERMINAL_COMMANDS.OPEN_SESSION_FOLDER_TERMINAL,
   VS_CODE_COMMANDS.MANAGE_WORKSPACE_TRUST,
+  WHATS_NEW_COMMANDS.MARK_SEEN,
+  WHATS_NEW_COMMANDS.OPEN_APP_UPDATE,
+  WHATS_NEW_COMMANDS.SHOW,
   WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS
 ] as const;
 

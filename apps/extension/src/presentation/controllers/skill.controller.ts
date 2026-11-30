@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {OpenSkillRequestDtoSchema} from "@/dtos/skill.dto.ts";
 import {SkillErrorMessage} from "@/errorMessages/skill.errorMessage.ts";
@@ -56,15 +56,17 @@ export class SkillController extends Context.Service<SkillController>()(
         getCommandErrorMessage: skillErrorMessage.getSkillCommandErrorMessage,
         requestSchema: OpenSkillRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: AGENT_SKILL_COMMANDS.INSTALL,
         controller: installAgentSkillWhenAsked,
-        getCommandErrorMessage: skillErrorMessage.getAgentSkillCommandErrorMessage
+        getCommandErrorMessage: skillErrorMessage.getAgentSkillCommandErrorMessage,
+        requestSchema: Schema.Void
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: AGENT_SKILL_COMMANDS.UPDATE,
         controller: updateAgentSkillWhenAsked,
-        getCommandErrorMessage: skillErrorMessage.getAgentSkillCommandErrorMessage
+        getCommandErrorMessage: skillErrorMessage.getAgentSkillCommandErrorMessage,
+        requestSchema: Schema.Void
       });
 
       return {

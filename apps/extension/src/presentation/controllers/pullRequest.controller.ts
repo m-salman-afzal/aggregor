@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {
   LinkSessionPullRequestRequestDtoSchema,
@@ -75,10 +75,11 @@ export class PullRequestController extends Context.Service<PullRequestController
         getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
         requestSchema: LinkSessionPullRequestRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: GITHUB_CLI_COMMANDS.SIGN_IN,
         controller: signInToGitHubCliFromNotice,
-        getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage
+        getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,

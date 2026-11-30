@@ -28,6 +28,8 @@ which worktree it works in and its pull request.
   and configure projects, change settings and set VS Code up the way Aggregor is meant to look, over a local socket only
   you can reach. Install it from the Sessions view, or with
   `npx skills add m-salman-afzal/aggregor --skill aggregor -g`; Aggregor offers each update.
+- **What's New.** Each update opens a short carousel of what it brought, with a clip for each new thing, and a pulsing
+  button in the Sessions list's header says when a newer version is published.
 - **Commit messages.** A Source Control button writes the commit message for the staged diff, then commits and pushes
   it; a setting turns each of the two off.
 

@@ -6,6 +6,7 @@ import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
 import {SkillController} from "@/controllers/skill.controller.ts";
+import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
@@ -13,6 +14,7 @@ import {SETTINGS_SECTION} from "@pkg/constants/src/app.constant.ts";
 import {SESSION_PAGES} from "@pkg/constants/src/session.constant.ts";
 import {
   SESSION_LISTS,
+  SESSIONS_VIEW,
   SESSIONS_VIEW_MESSAGE_TAGS,
   SESSIONS_VIEW_SETTINGS,
   STATUS_LABELS,
@@ -33,13 +35,16 @@ import type {
   SessionWaitingOnUserDto
 } from "@/dtos/session.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
+import type {WhatsNewItemDto, WhatsNewReleaseDto} from "@/dtos/whatsNew.dto.ts";
 import type {
   AgentRowData,
   ProjectRowData,
   SessionListId,
   SessionRowData,
   SessionsViewMessage,
-  ShownSessionPages
+  ShownSessionPages,
+  WhatsNewItemRowData,
+  WhatsNewReleaseRowData
 } from "@/views/sessions/sessions.view.type.ts";
 
 class SessionsDrawingUtilsErrors extends TaggedErrors({
@@ -60,12 +65,15 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       const sessionController = yield* SessionController;
       const sessionImportController = yield* SessionImportController;
       const skillController = yield* SkillController;
+      const whatsNewController = yield* WhatsNewController;
       const worktreeController = yield* WorktreeController;
       const sessionsPageUtils = yield* SessionsPageUtils;
       const vsCodeApi = yield* VsCodeApi;
       const webviewNotShown: Result.Result<WebviewView, SessionsDrawingUtilsErrors["WebviewNotShownError"]> =
         Result.fail(SessionsDrawingUtilsErrors.WebviewNotShownError.make());
       const webviewViewReference = yield* Ref.make(webviewNotShown);
+      // Set while VS Code opens the view for What's New, which its first draw then shows.
+      const isWhatsNewRequested = yield* Ref.make(false);
       // Kept for the window's life, so a list keeps the pages it showed when VS Code shows the view again.
       const shownSessionPages: ShownSessionPages = yield* Ref.make({
         [SESSION_LISTS.ARCHIVE]: {},
@@ -380,6 +388,78 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         });
       });
 
+      const makeWhatsNewItemRow = Effect.fn("SessionsDrawingUtils.makeWhatsNewItemRow")(function* (
+        webviewView: WebviewView,
+        whatsNewItem: WhatsNewItemDto
+      ) {
+        const whatsNewItemRow: WhatsNewItemRowData = {
+          ...(whatsNewItem.clipFileName === undefined
+            ? {}
+            : {clipUri: yield* sessionsPageUtils.makeClipWebviewUri(webviewView.webview, whatsNewItem.clipFileName)}),
+          description: whatsNewItem.description,
+          title: whatsNewItem.title
+        };
+
+        return whatsNewItemRow;
+      });
+
+      const makeWhatsNewReleaseRow = Effect.fn("SessionsDrawingUtils.makeWhatsNewReleaseRow")(function* (
+        whatsNewRelease: WhatsNewReleaseDto
+      ) {
+        const webviewView = yield* findShownWebviewView();
+        const whatsNewReleaseRow: WhatsNewReleaseRowData = {
+          isUnreleased: whatsNewRelease.isUnreleased,
+          items: yield* Effect.forEach(whatsNewRelease.items, (whatsNewItem) =>
+            makeWhatsNewItemRow(webviewView, whatsNewItem)
+          ),
+          version: whatsNewRelease.version
+        };
+
+        return whatsNewReleaseRow;
+      });
+
+      const drawWhatsNewReleases = Effect.fn("SessionsDrawingUtils.drawWhatsNewReleases")(function* (
+        whatsNewReleases: readonly WhatsNewReleaseDto[]
+      ) {
+        if (whatsNewReleases.length === 0) return;
+        const whatsNewReleaseRows = yield* Effect.forEach(whatsNewReleases, (whatsNewRelease) =>
+          makeWhatsNewReleaseRow(whatsNewRelease)
+        );
+
+        yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.WHATS_NEW_SHOWN, whatsNewReleases: whatsNewReleaseRows});
+      });
+
+      const drawAllWhatsNew = Effect.fn("SessionsDrawingUtils.drawAllWhatsNew")(function* () {
+        const whatsNewReleases = yield* whatsNewController.listWhatsNewReleasesForSessionsView;
+        yield* drawWhatsNewReleases(whatsNewReleases);
+      });
+
+      // A hidden view can't show the dialog, so VS Code opens it and its first draw shows What's New.
+      const showWhatsNew = Effect.fn("SessionsDrawingUtils.showWhatsNew")(
+        function* () {
+          yield* drawAllWhatsNew();
+        },
+        Effect.catchTag("WebviewNotShownError", () =>
+          Effect.andThen(
+            Ref.set(isWhatsNewRequested, true),
+            Effect.promise(() => vsCodeApi.commands.executeCommand(`${SESSIONS_VIEW.ID}.focus`))
+          )
+        )
+      );
+
+      const drawWhatsNewOnLoad = Effect.fn("SessionsDrawingUtils.drawWhatsNewOnLoad")(function* () {
+        const wasRequested = yield* Ref.getAndSet(isWhatsNewRequested, false);
+        if (wasRequested) return yield* drawAllWhatsNew();
+        const unseenReleases = yield* whatsNewController.listUnseenWhatsNewReleasesForSessionsView;
+
+        return yield* drawWhatsNewReleases(unseenReleases);
+      });
+
+      const drawAppUpdate = Effect.fn("SessionsDrawingUtils.drawAppUpdate")(function* () {
+        const availableVersion = yield* whatsNewController.readAvailableVersionForSessionsView;
+        yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.APP_UPDATE_DRAWN, availableVersion});
+      });
+
       // The look first, so the rows draw in it; the rest draws together, each part as it is read.
       const drawEverything = Effect.fn("SessionsDrawingUtils.drawEverything")(function* () {
         yield* drawAppearance();
@@ -389,6 +469,8 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
             drawAllProjects(),
             drawArchive(),
             drawViewedSession(),
+            drawAppUpdate(),
+            Effect.ignore(drawWhatsNewOnLoad(), {log: "Warn", message: "Could not show What's New"}),
             Effect.ignore(drawWaitingCounts(), {
               log: "Debug",
               message: "Could not draw the Sessions view's counts"
@@ -402,6 +484,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         clearShownWebviewView: clearShownWebviewView(),
         drawAgents: drawAgents(),
         drawAppearance: drawAppearance(),
+        drawAppUpdate: drawAppUpdate(),
         drawBranches,
         drawChange,
         drawEverything: drawEverything(),
@@ -413,7 +496,8 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         drawSkills: drawSkills(),
         drawViewedSession: drawViewedSession(),
         drawWaitingCounts: drawWaitingCounts(),
-        setShownWebviewView
+        setShownWebviewView,
+        showWhatsNew: showWhatsNew()
       };
     })
   }
@@ -426,6 +510,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       SessionController.layer,
       SessionImportController.layer,
       SkillController.layer,
+      WhatsNewController.layer,
       WorktreeController.layer,
       SessionsPageUtils.layer
     ])

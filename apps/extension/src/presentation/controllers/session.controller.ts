@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {
   ArchiveProjectSessionsRequestDtoSchema,
@@ -212,10 +212,11 @@ export class SessionController extends Context.Service<SessionController>()(
         getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
         requestSchema: ArchiveSessionRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.ARCHIVE_ONGOING,
         controller: archiveAllOngoingSessions,
-        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage
+        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.ARCHIVE_PROJECT_SESSIONS,
@@ -277,10 +278,11 @@ export class SessionController extends Context.Service<SessionController>()(
         getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
         requestSchema: StopSessionAgentRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.STOP_ARCHIVED_AGENTS,
         controller: stopAllArchivedSessionAgents,
-        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage
+        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.STOP_ARCHIVED_PROJECT_AGENTS,
@@ -288,10 +290,11 @@ export class SessionController extends Context.Service<SessionController>()(
         getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
         requestSchema: StopArchivedProjectSessionAgentsRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.STOP_ONGOING_AGENTS,
         controller: stopAllOngoingSessionAgents,
-        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage
+        getCommandErrorMessage: sessionErrorMessage.getSessionCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: SESSION_COMMANDS.STOP_PROJECT_AGENTS,

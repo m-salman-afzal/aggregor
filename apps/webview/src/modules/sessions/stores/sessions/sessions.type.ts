@@ -7,7 +7,8 @@ import type {
   AgentRowData,
   CommandRequest,
   ProjectRowData,
-  SessionsViewMessage
+  SessionsViewMessage,
+  WhatsNewReleaseRowData
 } from "@/views/sessions/sessions.view.type.ts";
 
 export type HostMessagesByTag = {[HostMessage in SessionsViewMessage as HostMessage["_tag"]]: HostMessage};
@@ -17,6 +18,8 @@ export interface SessionsData {
   readonly agentRows: readonly AgentRowData[];
   readonly appearance: {readonly accentColor: string; readonly fontSize: number} | undefined;
   readonly archiveProjectRows: readonly ProjectRowData[];
+  // "" while the installed Aggregor is the newest published one.
+  readonly availableAppVersion: string;
   readonly collapsedListIds: ReadonlySet<SessionListId>;
   readonly collapsedProjectKeys: ReadonlySet<string>;
   readonly isAgentSkillInstalled: boolean | undefined;
@@ -34,11 +37,13 @@ export interface SessionsData {
   readonly userInput: undefined | UserInput;
   readonly viewedSessionId: string | undefined;
   readonly waitingCounts: Readonly<Record<SessionListId, number>>;
+  readonly whatsNewReleases: readonly WhatsNewReleaseRowData[];
 }
 
 export interface SessionsState extends SessionsData {
   readonly answerWithText: (enteredText: string) => void;
   readonly closeUserInput: () => void;
+  readonly closeWhatsNew: () => void;
   readonly confirmQuestion: () => void;
   readonly deleteChosenLeftovers: (chosenLeftovers: ChosenLeftovers) => void;
   readonly hideWorktreeTrustHint: () => void;

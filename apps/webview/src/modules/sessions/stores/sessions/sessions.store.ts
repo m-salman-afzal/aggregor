@@ -19,6 +19,7 @@ import {
 } from "@/modules/sessions/stores/sessions/sessions.utils.ts";
 import {SESSION_LISTS} from "@pkg/constants/src/sessionsView.constant.ts";
 import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
+import {WHATS_NEW_COMMANDS} from "@pkg/constants/src/whatsNew.constant.ts";
 
 import type {ProjectSettingsDto} from "@/dtos/project.dto.ts";
 import type {ImportedSessionDto} from "@/dtos/sessionImport.dto.ts";
@@ -36,6 +37,7 @@ let sessionsData: SessionsData = {
   agentRows: [],
   appearance: undefined,
   archiveProjectRows: [],
+  availableAppVersion: "",
   collapsedListIds: new Set(savedWebviewState.collapsedListIds),
   collapsedProjectKeys: new Set(savedWebviewState.collapsedProjectKeys),
   isAgentSkillInstalled: undefined,
@@ -52,7 +54,8 @@ let sessionsData: SessionsData = {
   styleNonce: readStyleNonce(),
   userInput: undefined,
   viewedSessionId: savedWebviewState.viewedSessionId,
-  waitingCounts: {[SESSION_LISTS.ARCHIVE]: 0, [SESSION_LISTS.SESSIONS]: 0}
+  waitingCounts: {[SESSION_LISTS.ARCHIVE]: 0, [SESSION_LISTS.SESSIONS]: 0},
+  whatsNewReleases: []
 };
 
 let watchedSessionIds: readonly string[] = [];
@@ -203,7 +206,7 @@ const subscribeToSessionsData = (stateListener: () => void) => {
 // Asked once per view: after Not now or a dismissal, only the Sessions menu offers it.
 const offerAgentSkill = () => {
   if (sessionsData.isAgentSkillInstalled !== false || sessionsData.isAgentSkillOffered) return;
-  if (sessionsData.userInput !== undefined) return;
+  if (sessionsData.userInput !== undefined || sessionsData.whatsNewReleases.length > 0) return;
   setSessionsData({
     ...sessionsData,
     isAgentSkillOffered: true,
@@ -226,6 +229,13 @@ const offerAgentSkill = () => {
   });
 };
 
+// Any way the dialog closes counts as seen, so it shows once per version.
+const closeWhatsNew = () => {
+  setSessionsData({...sessionsData, whatsNewReleases: []});
+  runCommandOnHost(WHATS_NEW_COMMANDS.MARK_SEEN);
+  offerAgentSkill();
+};
+
 // The store listens from its first import, before the view mounts, so no message is missed and no effect has to wait.
 listenToHost((sessionsViewMessage) => {
   setSessionsData(applyHostMessage(sessionsData, sessionsViewMessage));
@@ -239,6 +249,7 @@ export const useSessionsStore = <Selected>(props: UseSessionsStoreProps<Selected
       ...sessionsData,
       answerWithText,
       closeUserInput,
+      closeWhatsNew,
       confirmQuestion,
       deleteChosenLeftovers,
       hideWorktreeTrustHint,
