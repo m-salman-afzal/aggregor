@@ -119,6 +119,17 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
 - **Cleaned up:** Node removes it when the serving window's runtime closes; one a crash leaves behind is removed by the
   next window that starts.
 
+## `whats-new-seen-version`
+
+- **Holds:** the Aggregor version whose What's New the user last saw, as one line of text, such as `0.0.26`.
+- **Written by:** `WhatsNewInfraService.saveSeenVersion`, with the installed version, when the What's New dialog closes
+  in any way, and on a first install, when the Sessions view first draws and no file exists yet.
+- **Read by:** `WhatsNewService.listUnseenWhatsNewReleases`, on the Sessions view's first draw in each window, to pick
+  the release notes after it up to the installed version.
+- **Why:** a file in the Aggregor folder is shared by every window and VS Code profile, so the dialog shows once per
+  version; one value needs no table or migration.
+- **Cleaned up:** never; deleting it counts as a first install, which shows nothing and writes it again.
+
 ## `worktrees/`
 
 - **Holds:** a folder per project, `<project folder name>-<the project id's last 6 characters>`, and in it a git

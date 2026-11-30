@@ -1,7 +1,7 @@
 import {homedir} from "node:os";
 
 import {NodeServices} from "@effect/platform-node";
-import {Array, Context, Effect, Layer, Record, Result, Schema, String} from "effect";
+import {Array, Context, Effect, Layer, Record, Result, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 
@@ -17,8 +17,6 @@ interface AgentSkillsFolderPath {
   readonly agentId: string;
   readonly skillsFolderPath: string;
 }
-
-const AppPackageJsonSchema = Schema.Struct({version: Schema.String});
 
 export class SkillInfraService extends Context.Service<SkillInfraService>()(
   "aggregor-app/infrastructure/services/os/skill.infraService/SkillInfraService",
@@ -197,15 +195,6 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         });
       });
 
-      const readAppVersion = Effect.fn("SkillInfraService.readAppVersion")(function* () {
-        const appExtension = vsCodeApi.extensions.getExtension(vsCodeApi.extensionId);
-        const appPackageJson = yield* Schema.decodeUnknownEffect(AppPackageJsonSchema)(
-          appExtension === undefined ? {} : appExtension.packageJSON
-        );
-
-        return appPackageJson.version;
-      }, Effect.orDie);
-
       const readSkillFileVersion = Effect.fn("SkillInfraService.readSkillFileVersion")(function* (
         skillFilePath: string
       ) {
@@ -243,7 +232,6 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         listGlobalSkillFolders,
         listProjectSkillFolders,
         openSkillFile,
-        readAppVersion: readAppVersion(),
         readInstalledSkillVersion
       };
     })

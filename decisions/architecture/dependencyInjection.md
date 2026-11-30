@@ -79,11 +79,10 @@ Which layer is given what, the units that yield it, the levels they merge into, 
     `makeForTable`, which binds an entity table; each returns the base functions, each named `BaseService.…` or
     `BaseRepository.…` like any other function of its class. A service or repository yields the class at the top of its
     `make`, calls it there, and its layer provides the base class's layer.
-  - `RegisterCommandMiddleware` has `registerCommand` and `registerCommandWithoutRequest`, which a controller calls, and
-    its command table's `listRegisteredCommands` and `runCommandWithoutNotification`, which `AgentApiView` calls; a
-    controller or the view yields it and its layer provides it, one layer value, so the runtime builds one table. A
-    span's name is written in its function, so a command handler's spans stay its controller's although the middleware
-    runs it.
+  - `RegisterCommandMiddleware` has `registerCommand`, which a controller calls, and its command table's
+    `listRegisteredCommands` and `runCommandWithoutNotification`, which `AgentApiView` calls; a controller or the view
+    yields it and its layer provides it, one layer value, so the runtime builds one table. A span's name is written in
+    its function, so a command handler's spans stay its controller's although the middleware runs it.
   - `BackgroundJobs`, `Database` and `TraceLog` are the classes of the layer files that held functions; `DatabaseLayer`
     and `TraceLogLayer` are still exported, built from their class's members, and the trace log's formatters are
     closures inside `TraceLog`'s `make`.

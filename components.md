@@ -261,6 +261,16 @@ heading there. Update this file in the same commit as a change that adds, remove
 - **Alternatives:** "The skills CLI installs the agent skill from the repo…" in `decisions/agentApi.md`: Aggregor
   writing the skill and linking Claude Code's folder itself.
 
+### Visual Studio Marketplace
+
+- **What it is:** Microsoft's extension gallery, which VS Code installs Aggregor and its updates from.
+- **What we use:** its public `extensionquery` endpoint, posted once at start and then hourly for Aggregor's published
+  versions (`infrastructure/services/vscode/appVersion.infraService.ts`), and VS Code's `extension.open` command for
+  Aggregor's page when the update button is clicked.
+- **Why:** "A pulsing button in the Sessions list's header…" in `decisions/whatsNew.md`: it is the source VS Code
+  updates from, so the button never points at a version VS Code can't install yet.
+- **Alternatives:** GitHub's latest release.
+
 ### GitHub Pull Requests extension
 
 - **What it is:** GitHub's VS Code extension for pull requests (`GitHub.vscode-pull-request-github`), when the user has
@@ -412,6 +422,14 @@ the theme and the base components.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: VS Code's codicons font.
 
+### Embla Carousel
+
+- **What it is:** a small carousel library for React (`embla-carousel-react`).
+- **What we use:** 8.6.0, under shadcn's `carousel.tsx` in `@pkg/ui`, for the What's New dialog's slides: swiping, the
+  arrow keys and moving to a slide by its dot.
+- **Why:** "Each update opens a What's New dialog…" in `decisions/whatsNew.md`: shadcn's carousel, which wraps it.
+- **Alternatives:** a slide component of our own.
+
 ## Building and checking
 
 ### Node.js
@@ -561,6 +579,8 @@ the theme and the base components.
   hooks in `.claude/settings.json` stop it when a turn or session ends.
 - **Why:** a check never opens a window on the user's screen, and nothing it starts outlives the turn.
 - **Alternatives:** "Verify changes in a headless VS Code": a visible window, and Xvfb, turned down to stay on Wayland.
+  The `whats-new` skill's `record.ts` records the What's New clips from the same window: Chromium's screencast over CDP,
+  each frame encoded as a still WebP by the window's own canvas, joined into an animated WebP, with no ffmpeg.
 
 ### Small packages
 
@@ -608,8 +628,9 @@ the theme and the base components.
 
 - **What it is:** a version bump tool.
 - **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
-  `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), commits
-  `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.
+  `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), refuses to start without
+  What's New notes in `apps/extension/assets/whats-new/unreleased.md` and renames them to `‹version›.md` in its commit,
+  commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.
 - **Why:** not recorded; "`bumpp` for version bumps" records what `pnpm bump` does.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: changesets, release-please, or `pnpm version`.

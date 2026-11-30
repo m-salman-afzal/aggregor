@@ -108,6 +108,8 @@ Agents and settings:
   icon, or hides one with `null`; it replaces the whole value, so start from the settings read.
 - `aggregorApp.openSettings` shows Aggregor's settings to the user; `aggregorApp.installRequiredTools` installs a
   missing tmux or `gh` in a terminal.
+- What's new in Aggregor: `aggregorApp.showWhatsNew` opens the What's New dialog in the Sessions view;
+  `aggregorApp.openAppUpdate` opens Aggregor's page in the Extensions view, where VS Code installs a newer version.
 
 ## VS Code's look
 

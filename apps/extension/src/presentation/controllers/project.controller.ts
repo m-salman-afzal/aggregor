@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {
   AddProjectFolderRequestDtoSchema,
@@ -66,10 +66,11 @@ export class ProjectController extends Context.Service<ProjectController>()(
         return yield* projectService.listProjects;
       });
 
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: PROJECT_COMMANDS.ADD,
         controller: addProjectsAskingForFolders,
-        getCommandErrorMessage: projectErrorMessage.getProjectCommandErrorMessage
+        getCommandErrorMessage: projectErrorMessage.getProjectCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: PROJECT_COMMANDS.ADD_FOLDER,

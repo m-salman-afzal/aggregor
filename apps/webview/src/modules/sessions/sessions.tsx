@@ -1,6 +1,7 @@
 import {SessionList} from "@/modules/sessions/components/sessionList/sessionList.tsx";
 import {SkillList} from "@/modules/sessions/components/skillList/skillList.tsx";
 import {UserInputDialog} from "@/modules/sessions/components/userInputDialog/userInputDialog.tsx";
+import {WhatsNewDialog} from "@/modules/sessions/components/whatsNewDialog/whatsNewDialog.tsx";
 import {useSessions} from "@/modules/sessions/sessions.hook.ts";
 import {SESSION_LISTS} from "@pkg/constants/src/sessionsView.constant.ts";
 
@@ -15,6 +16,7 @@ export const Sessions = () => {
       <SessionList listId={SESSION_LISTS.ARCHIVE} />
       <SkillList />
       <UserInputDialog />
+      <WhatsNewDialog />
     </main>
   );
 };

@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {
   AddReviewCommentRequestDtoSchema,
@@ -98,10 +98,11 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
         getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
         requestSchema: MoveReviewCommentRequestDtoSchema
       });
-      yield* registerCommandMiddleware.registerCommandWithoutRequest({
+      yield* registerCommandMiddleware.registerCommand({
         commandId: REVIEW_COMMENT_COMMANDS.SEND,
         controller: sendPendingReviewComments,
-        getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage
+        getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
+        requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
         commandId: REVIEW_COMMENT_COMMANDS.SEND_TO_SESSION,

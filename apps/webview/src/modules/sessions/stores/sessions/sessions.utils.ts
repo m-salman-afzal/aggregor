@@ -77,6 +77,10 @@ const hostMessageReducers: {
     isWorkspaceTrustEnabled: agentsDrawn.isWorkspaceTrustEnabled,
     skipAgentPicker: agentsDrawn.skipAgentPicker
   }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.APP_UPDATE_DRAWN]: (sessionsData, appUpdateDrawn) => ({
+    ...sessionsData,
+    availableAppVersion: appUpdateDrawn.availableVersion
+  }),
   [SESSIONS_VIEW_MESSAGE_TAGS.APPEARANCE_DRAWN]: (sessionsData, appearanceDrawn) => ({
     ...sessionsData,
     appearance: {accentColor: appearanceDrawn.accentColor, fontSize: appearanceDrawn.fontSize}
@@ -136,6 +140,10 @@ const hostMessageReducers: {
       [SESSION_LISTS.ARCHIVE]: waitingCountsDrawn.archiveWaitingCount,
       [SESSION_LISTS.SESSIONS]: waitingCountsDrawn.sessionsWaitingCount
     }
+  }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.WHATS_NEW_SHOWN]: (sessionsData, whatsNewShown) => ({
+    ...sessionsData,
+    whatsNewReleases: whatsNewShown.whatsNewReleases
   })
 };
 

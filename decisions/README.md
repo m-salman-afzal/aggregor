@@ -64,6 +64,8 @@ Alternatives considered with why it was dropped. Leave a field out rather than g
 - [agentApi.md](agentApi.md): The HTTP API on `api.sock` that agent CLIs manage Aggregor through, its skill, the
   settings command it adds, and VS Code's preferred look.
 - [settings.md](settings.md): Aggregor's settings in VS Code's Settings editor.
+- [whatsNew.md](whatsNew.md): The What's New dialog each update opens, its release notes and clips, and the button that
+  says a newer Aggregor is published.
 - [tracing.md](tracing.md): Span names, the trace log, and the skill that reads it.
 - [backgroundJobs.md](backgroundJobs.md): Every timer, poll, watcher and lasting process Aggregor runs, and what reaches
   the network, as one table kept current.

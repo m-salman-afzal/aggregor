@@ -3,6 +3,7 @@ import {Array, Context, Effect, Latch, Layer, Match, Schema, Stream, Subscriptio
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
 import {SkillController} from "@/controllers/skill.controller.ts";
+import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
@@ -54,6 +55,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const sessionController = yield* SessionController;
       const sessionProcessController = yield* SessionProcessController;
       const skillController = yield* SkillController;
+      const whatsNewController = yield* WhatsNewController;
       const sessionsDrawingUtils = yield* SessionsDrawingUtils;
       const sessionsPageUtils = yield* SessionsPageUtils;
       const vsCodeApi = yield* VsCodeApi;
@@ -117,6 +119,13 @@ export class SessionsView extends Context.Service<SessionsView>()(
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void),
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view's agents", drawError))
+      );
+
+      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate")(
+        function* () {
+          yield* sessionsDrawingUtils.drawAppUpdate;
+        },
+        Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
       const showProgressUntilPageDrawn = Effect.fn("SessionsView.showProgressUntilPageDrawn")(function* () {
@@ -258,6 +267,10 @@ export class SessionsView extends Context.Service<SessionsView>()(
 
       yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));
       yield* Effect.forkScoped(Stream.runForEach(agentSkillInstalls, () => redrawAgents()));
+      const whatsNewRequests = yield* whatsNewController.watchWhatsNewRequestsForSessionsView;
+      const availableVersions = yield* whatsNewController.watchAvailableVersionForSessionsView;
+      yield* Effect.forkScoped(Stream.runForEach(whatsNewRequests, () => sessionsDrawingUtils.showWhatsNew));
+      yield* Effect.forkScoped(Stream.runForEach(availableVersions, () => redrawAppUpdate()));
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 
@@ -270,6 +283,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
       SessionController.layer,
       SessionProcessController.layer,
       SkillController.layer,
+      WhatsNewController.layer,
       SessionsDrawingUtils.layer,
       SessionsPageUtils.layer
     ])

@@ -32,7 +32,6 @@ export class ISkillInfraService extends Context.Service<
     readonly openSkillFile: (
       skillFilePath: string
     ) => Effect.Effect<void, ISkillInfraServiceErrors["SkillFileNotOpenedError"]>;
-    readonly readAppVersion: Effect.Effect<string>;
     // The version in the skill's frontmatter, or "" when it has none.
     readonly readInstalledSkillVersion: (
       skillName: string,

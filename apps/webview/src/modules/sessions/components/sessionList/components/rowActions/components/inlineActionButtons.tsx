@@ -3,7 +3,8 @@ import {cn} from "cn";
 import {
   ACTION_BUTTON,
   ACTION_ICON,
-  ATTENTION_DOT
+  ATTENTION_DOT,
+  PULSING_ACTION_BUTTON
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {Button} from "@pkg/ui/src/components/base/button.tsx";
 
@@ -18,7 +19,7 @@ export const InlineActionButtons = (props: InlineActionButtonsProps) =>
   props.inlineActions.map((rowAction) => (
     <Button
       aria-label={rowAction.label}
-      className={cn(ACTION_BUTTON, "relative")}
+      className={cn(ACTION_BUTTON, "relative", rowAction.isPulsing === true && PULSING_ACTION_BUTTON)}
       key={rowAction.commandId}
       onClick={() => {
         props.onRunAction(rowAction);

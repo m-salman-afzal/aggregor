@@ -57,17 +57,20 @@ the agent how to call it.
 - **Problem:** the skill must say which commands exist and what each takes, and a hand-written list drifts from the
   code. Each controller decoded its own argument, so the request a command takes was known only inside its controller.
 - **Decision:** `registerCommand` takes the command's request schema, its request DTO's, and decodes VS Code's argument
-  with it, so a controller function gets its decoded request; `registerCommandWithoutRequest` registers a command that
-  takes none, and ignores the row VS Code hands a title button. `GET /commands` lists every registered command with its
-  request's JSON Schema, which the skill tells the agent to read first, so the skill never lists commands itself.
-- **Solution:** both take an object: `{commandId, requestSchema, controller, getCommandErrorMessage}`, and the same
-  without `requestSchema`. `Schema.toJsonSchemaDocument` writes each schema as a draft 2020-12 JSON Schema with its
-  `$defs`. Generate Commit Message decodes Source Control's argument, so its schema is that argument's
-  (`{rootUri?: {fsPath}}`). The Sessions view's reads keep decoding their own input. Limit: the JSON Schema is the JSON
-  form, which allows `null` for an optional field, while the request decodes as VS Code passes it, so `null` there is an
-  invalid argument; leave the field out instead.
+  with it, so a controller function gets its decoded request; a command that takes none passes `Schema.Void`, which
+  ignores any argument, such as the row VS Code hands a title button, and lists no schema. `GET /commands` lists every
+  registered command with its request's JSON Schema, which the skill tells the agent to read first, so the skill never
+  lists commands itself.
+- **Solution:** it takes one object, `{commandId, requestSchema, controller, getCommandErrorMessage}`.
+  `Schema.toJsonSchemaDocument` writes each schema as a draft 2020-12 JSON Schema with its `$defs`. Generate Commit
+  Message decodes Source Control's argument, so its schema is that argument's (`{rootUri?: {fsPath}}`). The Sessions
+  view's reads keep decoding their own input. Limit: the JSON Schema is the JSON form, which allows `null` for an
+  optional field, while the request decodes as VS Code passes it, so `null` there is an invalid argument; leave the
+  field out instead.
 - **Alternatives considered:** a hand-written list of commands and arguments in the skill; each controller decoding its
-  own argument with `VscodeUtils`'s `decodeVsCodeArgument`, as before, which kept the schemas out of reach.
+  own argument with `VscodeUtils`'s `decodeVsCodeArgument`, as before, which kept the schemas out of reach; a second
+  `registerCommandWithoutRequest` for commands without a request, which repeated `registerCommand` for what
+  `Schema.Void` says.
 
 ## Read routes return the Sessions view's lists
 
@@ -155,13 +158,13 @@ the agent how to call it.
   `SkillService.installAgentSkill` and `updateAgentSkill`, which open the setup terminal, in the home folder where no
   project's `devEngines` stops npx, with the CLI's command line, or fail with `NpxUnavailableError`. The skill counts as
   installed while one of the agents' global skill folders (their `skillFolders.global` in `aggregorApp.agents`) holds
-  `aggregor/SKILL.md`; `SkillInfraService.readInstalledSkillVersion` reads its version, `readAppVersion` the
-  extension's, and `SkillDomainService.isSkillVersionOlder` compares them. `SkillNoticesView` checks once as it starts
-  and shows the notice; `isAgentSkillInstalled` rides on the Sessions view's `AgentsDrawn` message, drawn again each
-  time a setup terminal closes. The webview keeps whether it asked in its own saved state, as it does the worktree trust
-  hint. `SessionAgentUtils` and `FolderShellUtils` pass `-e AGGREGOR_API_SOCKET=<socket>` to `tmux new-session`, from
-  `AgentApiSocketUtils.getAgentApiSocketPath`, which the server listens on too. An agent or shell started before the
-  change has no variable until it starts again.
+  `aggregor/SKILL.md`; `SkillInfraService.readInstalledSkillVersion` reads its version,
+  `AppVersionInfraService.readInstalledVersion` the extension's, and `AppVersionDomainService.isVersionOlder` compares
+  them. `SkillNoticesView` checks once as it starts and shows the notice; `isAgentSkillInstalled` rides on the Sessions
+  view's `AgentsDrawn` message, drawn again each time a setup terminal closes. The webview keeps whether it asked in its
+  own saved state, as it does the worktree trust hint. `SessionAgentUtils` and `FolderShellUtils` pass
+  `-e AGGREGOR_API_SOCKET=<socket>` to `tmux new-session`, from `AgentApiSocketUtils.getAgentApiSocketPath`, which the
+  server listens on too. An agent or shell started before the change has no variable until it starts again.
 - **Alternatives considered:** the extension writing `~/.agents/skills/aggregor/SKILL.md` and linking Claude Code's
   folder to it, from the text in a constant whose command ids and routes came from their constants: code per agent's
   folders that the skills CLI already has, and no listing on skills.sh; a copy in each folder, which OpenCode, reading

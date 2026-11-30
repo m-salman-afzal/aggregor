@@ -5,12 +5,12 @@ import {SecureRandom} from "effect/crypto";
 import {SettingsConfig} from "@/config/settings.config.ts";
 import {BackgroundJobs} from "@/di/backgroundJobs.layer.ts";
 import {AgentTaskDomainService} from "@/domainServices/agentTask.domainService.ts";
+import {AppVersionDomainService} from "@/domainServices/appVersion.domainService.ts";
 import {EntityIdDomainService} from "@/domainServices/entityId.domainService.ts";
 import {FolderShellDomainService} from "@/domainServices/folderShell.domainService.ts";
 import {PaginationDomainService} from "@/domainServices/pagination.domainService.ts";
 import {ReviewCommentDomainService} from "@/domainServices/reviewComment.domainService.ts";
 import {SessionDomainService} from "@/domainServices/session.domainService.ts";
-import {SkillDomainService} from "@/domainServices/skill.domainService.ts";
 import {SortOrderDomainService} from "@/domainServices/sortOrder.domainService.ts";
 import {WorktreeDomainService} from "@/domainServices/worktree.domainService.ts";
 import {AgentHistoryInfraService} from "@/infraServices/agentHistory/agentHistory.infraService.ts";
@@ -21,8 +21,10 @@ import {AgentApiServerInfraService} from "@/infraServices/http/agentApiServer.in
 import {DesktopNotificationInfraService} from "@/infraServices/os/desktopNotification.infraService.ts";
 import {ShellCommandInfraService} from "@/infraServices/os/shellCommand.infraService.ts";
 import {SkillInfraService} from "@/infraServices/os/skill.infraService.ts";
+import {WhatsNewInfraService} from "@/infraServices/os/whatsNew.infraService.ts";
 import {ProcessInfraService} from "@/infraServices/process/process.infraService.ts";
 import {TmuxInfraService} from "@/infraServices/tmux/tmux.infraService.ts";
+import {AppVersionInfraService} from "@/infraServices/vscode/appVersion.infraService.ts";
 import {GitInfraService} from "@/infraServices/vscode/git.infraService.ts";
 import {ProgressInfraService} from "@/infraServices/vscode/progress.infraService.ts";
 import {TerminalInfraService} from "@/infraServices/vscode/terminal/terminal.infraService.ts";
@@ -45,6 +47,7 @@ import {SessionImportService} from "@/services/sessionImport.service.ts";
 import {SessionProcessService} from "@/services/sessionProcess.service.ts";
 import {SettingsService} from "@/services/settings.service.ts";
 import {SkillService} from "@/services/skill.service.ts";
+import {WhatsNewService} from "@/services/whatsNew.service.ts";
 import {WorkspaceService} from "@/services/workspace.service.ts";
 import {WorktreeService} from "@/services/worktree.service.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
@@ -55,12 +58,12 @@ import type {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 const DomainLayer = Layer.mergeAll(
   AgentTaskDomainService.layer,
+  AppVersionDomainService.layer,
   EntityIdDomainService.layer,
   FolderShellDomainService.layer,
   PaginationDomainService.layer,
   ReviewCommentDomainService.layer,
   SessionDomainService.layer,
-  SkillDomainService.layer,
   SortOrderDomainService.layer,
   WorktreeDomainService.layer
 ).pipe(Layer.withSpan("Domain"), Layer.provide(SecureRandom.layerWebCrypto));
@@ -69,6 +72,7 @@ const InfrastructureLayer = Layer.mergeAll(
   AgentApiServerInfraService.layer,
   AgentHistoryInfraService.layer,
   AgentRepository.layer,
+  AppVersionInfraService.layer,
   CommitCliInfraService.layer,
   DesktopNotificationInfraService.layer,
   GitHubCliInfraService.layer,
@@ -84,6 +88,7 @@ const InfrastructureLayer = Layer.mergeAll(
   TerminalInfraService.layer,
   TmuxInfraService.layer,
   UserInputPromptInfraService.layer,
+  WhatsNewInfraService.layer,
   WorkspaceInfraService.layer,
   WorktreeInfraService.layer
 ).pipe(Layer.withSpan("Infrastructure"), Layer.provide([DomainLayer, VscodeUtils.layer])) satisfies Layer.Layer<
@@ -106,6 +111,7 @@ const ApplicationServicesLayer = Layer.mergeAll(
   SessionProcessService.layer,
   SettingsService.layer,
   SkillService.layer,
+  WhatsNewService.layer,
   WorkspaceService.layer,
   WorktreeService.layer,
   BackgroundJobs.layer
