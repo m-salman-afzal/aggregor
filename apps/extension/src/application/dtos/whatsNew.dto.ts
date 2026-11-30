@@ -1,7 +1,7 @@
 import {Schema} from "effect";
 
 export const WhatsNewItemDtoSchema = Schema.Struct({
-  clipFileName: Schema.optionalKey(Schema.String),
+  clipPath: Schema.optionalKey(Schema.String),
   description: Schema.String,
   title: Schema.String
 });

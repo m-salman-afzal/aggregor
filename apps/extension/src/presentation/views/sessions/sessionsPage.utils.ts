@@ -52,14 +52,9 @@ export class SessionsPageUtils extends Context.Service<SessionsPageUtils>()(
 
       const makeClipWebviewUri = Effect.fn("SessionsPageUtils.makeClipWebviewUri")(function* (
         webview: Webview,
-        clipFileName: string
+        clipPath: string
       ) {
-        const clipFileUri = vsCodeApi.Uri.joinPath(
-          vsCodeApi.extensionUri,
-          ...WHATS_NEW_FILES.NOTES_FOLDER,
-          WHATS_NEW_FILES.CLIPS_FOLDER,
-          clipFileName
-        );
+        const clipFileUri = vsCodeApi.Uri.joinPath(vsCodeApi.extensionUri, ...WHATS_NEW_FILES.NOTES_FOLDER, clipPath);
 
         return webview.asWebviewUri(clipFileUri).toString();
       });
