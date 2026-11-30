@@ -1,6 +1,7 @@
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowBigUpDashIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   BroomIcon,
@@ -12,11 +13,13 @@ import {
   GitBranchIcon,
   GitPullRequestIcon,
   ImportIcon,
+  ListPlusIcon,
   LinkIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   SquareTerminalIcon,
   Trash2Icon,
   UnlinkIcon
@@ -29,7 +32,9 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW} from "@pkg/constants/src/sessionsView.constant.ts";
+import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
+import {WHATS_NEW_COMMANDS, WHATS_NEW_LABELS} from "@pkg/constants/src/whatsNew.constant.ts";
 
 import type {RowAction} from "@/modules/sessions/sessions.type.ts";
 
@@ -106,6 +111,11 @@ export const ROW_ACTIONS = {
   },
   COPY_SESSION_ID: {commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID, icon: CopyIcon, label: "Copy Session ID"},
   IMPORT_SESSIONS: {commandId: SESSION_COMMANDS.IMPORT, icon: ImportIcon, label: SESSION_IMPORT_LABELS.MENU},
+  INSTALL_AGENT_SKILL: {
+    commandId: AGENT_SKILL_COMMANDS.INSTALL,
+    icon: ListPlusIcon,
+    label: AGENT_SKILL_LABELS.INSTALL_MENU
+  },
   LINK_PULL_REQUEST: {
     commandId: GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
     icon: LinkIcon,
@@ -141,6 +151,12 @@ export const ROW_ACTIONS = {
     icon: PlusIcon,
     label: "New Session…"
   },
+  OPEN_APP_UPDATE: {
+    commandId: WHATS_NEW_COMMANDS.OPEN_APP_UPDATE,
+    icon: ArrowBigUpDashIcon,
+    isPulsing: true,
+    label: WHATS_NEW_LABELS.UPDATE_AVAILABLE
+  },
   OPEN_PROJECT_TERMINAL: {
     commandId: TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
     icon: SquareTerminalIcon,
@@ -171,6 +187,7 @@ export const ROW_ACTIONS = {
   REMOVE_SESSION: {commandId: SESSION_COMMANDS.REMOVE, icon: Trash2Icon, isDestructive: true, label: "Remove"},
   RENAME_BRANCH: {commandId: SESSION_COMMANDS.RENAME_BRANCH, icon: GitBranchIcon, label: "Rename Branch…"},
   RENAME_SESSION: {commandId: SESSION_COMMANDS.RENAME, icon: PencilIcon, label: "Rename"},
+  SHOW_WHATS_NEW: {commandId: WHATS_NEW_COMMANDS.SHOW, icon: SparklesIcon, label: WHATS_NEW_LABELS.MENU},
   STOP_AGENT: {commandId: SESSION_COMMANDS.STOP_AGENT, icon: CircleStopIcon, label: "Stop Agent"},
   STOP_ARCHIVED_AGENTS: {
     commandId: SESSION_COMMANDS.STOP_ARCHIVED_AGENTS,
@@ -208,5 +225,18 @@ export const LIST_INLINE_ACTIONS = {
 
 export const LIST_ACTION_GROUPS = {
   [SESSION_LISTS.ARCHIVE]: [[ROW_ACTIONS.STOP_ARCHIVED_AGENTS]],
-  [SESSION_LISTS.SESSIONS]: [[ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING]]
+  [SESSION_LISTS.SESSIONS]: [
+    [ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING],
+    [ROW_ACTIONS.SHOW_WHATS_NEW]
+  ]
 } as const;
+
+export const SESSIONS_ACTION_GROUPS_WITH_AGENT_SKILL = [
+  ...LIST_ACTION_GROUPS[SESSION_LISTS.SESSIONS],
+  [ROW_ACTIONS.INSTALL_AGENT_SKILL]
+] as const;
+
+// A panel clips what it holds while it moves, so focus rings inside it are drawn inset.
+export const COLLAPSIBLE_PANEL =
+  "h-(--collapsible-panel-height) overflow-hidden data-ending-style:h-0 data-starting-style:h-0 " +
+  "motion-ok:transition-[height] motion-ok:duration-200 motion-ok:ease-out";

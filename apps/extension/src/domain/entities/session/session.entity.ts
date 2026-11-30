@@ -32,7 +32,7 @@ export class SessionEntity extends BaseEntity.extend<SessionEntity>("Session")({
   statusKind: Schema.optional(StatusKindValueObjectSchema),
   statusMessage: Schema.optional(Schema.String),
   statusProgress: Schema.optional(Schema.Int),
-  tasks: Schema.fromJsonString(Schema.Array(AgentTaskValueObjectSchema)),
+  tasks: AgentTaskValueObjectSchema.pipe(Schema.Array, Schema.fromJsonString),
   terminalTitle: Schema.optional(Schema.String),
   viewedAt: Schema.optional(Schema.DateTimeUtcFromString),
   worktreePath: Schema.optional(ProjectPathValueObjectSchema)

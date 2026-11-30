@@ -13,6 +13,21 @@ const replaceProjectRow = (projectRows: readonly ProjectRowData[], changedProjec
     projectRow.projectListItem.path === changedProjectRow.projectListItem.path ? changedProjectRow : projectRow
   );
 
+// A project drawn before keeps its sessions until its own redraw, so a whole-list redraw doesn't flash its loaders.
+const keepDrawnProjectRows = (
+  drawnProjectRows: readonly ProjectRowData[],
+  listedProjectRows: readonly ProjectRowData[]
+) =>
+  listedProjectRows.map((listedProjectRow) => {
+    const drawnProjectRow = drawnProjectRows.find(
+      (projectRow) => projectRow.projectListItem.path === listedProjectRow.projectListItem.path
+    );
+
+    return drawnProjectRow === undefined
+      ? listedProjectRow
+      : {...drawnProjectRow, projectListItem: listedProjectRow.projectListItem};
+  });
+
 const fillLeftovers = (userInput: undefined | UserInput, leftovers: ProjectLeftoversDto) =>
   userInput?._tag === USER_INPUT_TAGS.CLEAN_UP && userInput.projectPath === leftovers.projectPath
     ? {...userInput, leftovers}
@@ -58,8 +73,13 @@ const hostMessageReducers: {
   [SESSIONS_VIEW_MESSAGE_TAGS.AGENTS_DRAWN]: (sessionsData, agentsDrawn) => ({
     ...sessionsData,
     agentRows: agentsDrawn.agentRows,
+    isAgentSkillInstalled: agentsDrawn.isAgentSkillInstalled,
     isWorkspaceTrustEnabled: agentsDrawn.isWorkspaceTrustEnabled,
     skipAgentPicker: agentsDrawn.skipAgentPicker
+  }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.APP_UPDATE_DRAWN]: (sessionsData, appUpdateDrawn) => ({
+    ...sessionsData,
+    availableAppVersion: appUpdateDrawn.availableVersion
   }),
   [SESSIONS_VIEW_MESSAGE_TAGS.APPEARANCE_DRAWN]: (sessionsData, appearanceDrawn) => ({
     ...sessionsData,
@@ -85,10 +105,10 @@ const hostMessageReducers: {
     ...sessionsData,
     projectRows: replaceProjectRow(sessionsData.projectRows, projectDrawn.projectRow)
   }),
-  [SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN]: (sessionsData, projectsDrawn) => ({
+  [SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_LIST_DRAWN]: (sessionsData, projectListDrawn) => ({
     ...sessionsData,
     isDrawn: true,
-    projectRows: projectsDrawn.projectRows
+    projectRows: keepDrawnProjectRows(sessionsData.projectRows, projectListDrawn.projectRows)
   }),
   [SESSIONS_VIEW_MESSAGE_TAGS.PULL_REQUESTS_DRAWN]: (sessionsData, pullRequestsDrawn) => ({
     ...sessionsData,
@@ -106,6 +126,10 @@ const hostMessageReducers: {
       [sessionProcessesDrawn.sessionProcesses.sessionId, sessionProcessesDrawn.sessionProcesses]
     ])
   }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.SKILLS_DRAWN]: (sessionsData, skillsDrawn) => ({
+    ...sessionsData,
+    skillList: skillsDrawn.skillList
+  }),
   [SESSIONS_VIEW_MESSAGE_TAGS.VIEWED_SESSION_CHANGED]: (sessionsData, viewedSessionChanged) => ({
     ...sessionsData,
     viewedSessionId: viewedSessionChanged.sessionId
@@ -116,6 +140,10 @@ const hostMessageReducers: {
       [SESSION_LISTS.ARCHIVE]: waitingCountsDrawn.archiveWaitingCount,
       [SESSION_LISTS.SESSIONS]: waitingCountsDrawn.sessionsWaitingCount
     }
+  }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.WHATS_NEW_SHOWN]: (sessionsData, whatsNewShown) => ({
+    ...sessionsData,
+    whatsNewReleases: whatsNewShown.whatsNewReleases
   })
 };
 

@@ -52,9 +52,10 @@ Which CLIs a session can run, and how a session picks one.
   - The project row's "New Claude Session" became "New Session"; New Session's dialog shows the agent beside the project
     and the working tree (see `sessions/worktrees.md`).
   - The picker lists the agents whose command is on `PATH` (plus `PATHEXT` on Windows), looked up in the extension host
-    each time through `IShellCommandInfraService.listInstalledCommands`, so a new install shows without a reload. Each
-    row is an `AgentListItemDto` from `listAgents`: icon, name, the command as the description, the default first and
-    marked. The view sends the list to the webview when it draws, and again when an agent setting changes.
+    each time through `IShellCommandInfraService.listInstalledCommands`, so a new install shows without a reload. It
+    checks every command in every `PATH` folder at once, since the Sessions view asks on each draw. Each row is an
+    `AgentListItemDto` from `listAgents`: icon, name, the command as the description, the default first and marked. The
+    view sends the list to the webview when it draws, and again when an agent setting changes.
   - A row's **Set as Default** button runs `setDefaultAgent`, which saves `aggregorApp.defaultAgent` to user settings
     through `ISettingsConfig.saveDefaultAgentId`, and picks that agent.
   - The webview picks: one agent installed, or `aggregorApp.skipAgentPicker` on with the default installed, starts the
@@ -65,4 +66,5 @@ Which CLIs a session can run, and how a session picks one.
 
 - **Alternatives considered:** `AgentRepository.findAll` leaving out uninstalled agents, which mixes what is configured
   with what is on this machine. The use case picking, with the picker shown through a port, built first (see "The
-  webview asks the user" in sessionsView/menus.md). Error messages without a way to the setting.
+  webview asks the user" in sessionsView/menus.md). Error messages without a way to the setting. Checking one command
+  and one `PATH` folder after another (built first), which took about a second for the five agents on a cold start.

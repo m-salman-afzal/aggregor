@@ -21,6 +21,7 @@ export interface RowAction {
   readonly hasAttentionDot?: boolean;
   readonly icon: LucideIcon;
   readonly isDestructive?: boolean;
+  readonly isPulsing?: boolean;
   readonly label: string;
   readonly sharedRowLabel?: string;
 }
@@ -65,6 +66,7 @@ export type UserInput =
   | {
       readonly _tag: typeof USER_INPUT_TAGS.QUESTION;
       readonly answers: readonly UserInputAnswer[];
+      readonly cancelLabel?: string;
       readonly onConfirm: () => void;
       readonly title: string;
     }

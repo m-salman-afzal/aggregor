@@ -1,7 +1,7 @@
 {
   "name": "aggregor-app",
   "displayName": "Aggregor App",
-  "version": "0.0.25",
+  "version": "0.0.26",
   "private": true,
   "description": "Combines multiple coding agents.",
   "categories": [
@@ -101,7 +101,16 @@
                 "env": {
                   "CLAUDE_CODE_TMUX_TRUECOLOR": "1"
                 },
-                "icon": "assets/agents/claude.svg"
+                "icon": "assets/agents/claude.svg",
+                "skillFolders": {
+                  "global": [
+                    "~/.claude/skills",
+                    "~/.claude/skills/synced"
+                  ],
+                  "project": [
+                    ".claude/skills"
+                  ]
+                }
               },
               "codex": {
                 "name": "Codex",
@@ -119,7 +128,17 @@
                   "tui.terminal_title=[\"thread-title\"]",
                   "${agentSessionId}"
                 ],
-                "icon": "assets/agents/codex.svg"
+                "icon": "assets/agents/codex.svg",
+                "skillFolders": {
+                  "global": [
+                    "~/.agents/skills",
+                    "~/.codex/skills"
+                  ],
+                  "project": [
+                    ".agents/skills",
+                    ".codex/skills"
+                  ]
+                }
               },
               "agy": {
                 "name": "Antigravity",
@@ -127,7 +146,19 @@
                 "resumeArgs": [
                   "-c"
                 ],
-                "icon": "assets/agents/antigravity.svg"
+                "icon": "assets/agents/antigravity.svg",
+                "skillFolders": {
+                  "global": [
+                    "~/.gemini/config/skills",
+                    "~/.gemini/antigravity-cli/skills",
+                    "~/.gemini/skills",
+                    "~/.agents/skills"
+                  ],
+                  "project": [
+                    ".agents/skills",
+                    ".agent/skills"
+                  ]
+                }
               },
               "opencode": {
                 "name": "OpenCode",
@@ -139,7 +170,19 @@
                   "--session",
                   "ses_${sessionId}"
                 ],
-                "icon": "assets/agents/opencode.svg"
+                "icon": "assets/agents/opencode.svg",
+                "skillFolders": {
+                  "global": [
+                    "~/.config/opencode/skills",
+                    "~/.claude/skills",
+                    "~/.agents/skills"
+                  ],
+                  "project": [
+                    ".opencode/skills",
+                    ".claude/skills",
+                    ".agents/skills"
+                  ]
+                }
               },
               "copilot": {
                 "name": "GitHub Copilot",
@@ -151,7 +194,18 @@
                   "--session-id",
                   "${sessionId}"
                 ],
-                "icon": "assets/agents/copilot.svg"
+                "icon": "assets/agents/copilot.svg",
+                "skillFolders": {
+                  "global": [
+                    "~/.copilot/skills",
+                    "~/.agents/skills"
+                  ],
+                  "project": [
+                    ".github/skills",
+                    ".agents/skills",
+                    ".claude/skills"
+                  ]
+                }
               }
             },
             "additionalProperties": {
@@ -197,6 +251,27 @@
                   "type": "string",
                   "pattern": "\\.(?:[pP][nN][gG]|[sS][vV][gG])$",
                   "description": "The path of an SVG or PNG file, absolute or inside the extension. Defaults to Aggregor's logo."
+                },
+                "skillFolders": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "global": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Folders the agent reads its own skills from, absolute or under ~/."
+                    },
+                    "project": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Folders inside a project the agent reads that project's skills from."
+                    }
+                  },
+                  "description": "Where the agent reads skills, for the Skills list and its agent icons."
                 }
               }
             },
@@ -423,6 +498,12 @@
     },
     "commands": [
       {
+        "title": "What's New",
+        "category": "Aggregor",
+        "command": "aggregorApp.showWhatsNew",
+        "icon": "$(sparkle)"
+      },
+      {
         "title": "Generate auto commit message with AI",
         "command": "aggregorApp.generateCommitMessage",
         "shortTitle": "Auto commit message",
@@ -478,6 +559,6 @@
   ],
   "icon": "assets/aggregorMarketplaceIcon.png",
   "engines": {
-    "vscode": "^1.147.0"
+    "vscode": "^1.148.0"
   }
 }

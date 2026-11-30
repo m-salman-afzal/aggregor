@@ -1,7 +1,9 @@
-import {Array, Context, Effect, Layer, Match, Schema, Stream, SubscriptionRef} from "effect";
+import {Array, Context, Effect, Latch, Layer, Match, Schema, Stream, SubscriptionRef} from "effect";
 
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
+import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
@@ -17,6 +19,7 @@ import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
+import type {Scope} from "effect";
 import type {WebviewView} from "vscode";
 
 import type {SessionListChangeDto} from "@/dtos/session.dto.ts";
@@ -32,6 +35,7 @@ const SessionsWebviewMessageSchema = Schema.TaggedUnion({
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_IMPORTABLE_SESSIONS]: {projectPath: Schema.String},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_LEFTOVERS]: {projectPath: Schema.String},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_PULL_REQUESTS]: {sessionId: Schema.String},
+  [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_SKILLS]: {},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.READY]: {},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND]: {
     commandArgument: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
@@ -50,11 +54,14 @@ export class SessionsView extends Context.Service<SessionsView>()(
     make: Effect.fn("SessionsView.make")(function* () {
       const sessionController = yield* SessionController;
       const sessionProcessController = yield* SessionProcessController;
+      const skillController = yield* SkillController;
+      const whatsNewController = yield* WhatsNewController;
       const sessionsDrawingUtils = yield* SessionsDrawingUtils;
       const sessionsPageUtils = yield* SessionsPageUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const openDropdownSessionIds: OpenDropdownSessionIds = yield* SubscriptionRef.make<readonly string[]>([]);
+      const pageDrawnLatch = yield* Latch.make(true);
 
       const redrawChange = Effect.fn("SessionsView.redrawChange")(
         function* (sessionListChange: SessionListChangeDto) {
@@ -114,6 +121,27 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view's agents", drawError))
       );
 
+      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate")(
+        function* () {
+          yield* sessionsDrawingUtils.drawAppUpdate;
+        },
+        Effect.catchTag("WebviewNotShownError", () => Effect.void)
+      );
+
+      const showProgressUntilPageDrawn = Effect.fn("SessionsView.showProgressUntilPageDrawn")(function* () {
+        yield* Latch.close(pageDrawnLatch);
+        yield* Effect.forkScoped(
+          vscodeUtils.runWithProgressIndicator({location: {viewId: SESSIONS_VIEW.ID}}, Latch.await(pageDrawnLatch))
+        );
+      });
+
+      const drawWholePage = Effect.fn("SessionsView.drawWholePage")(
+        function* () {
+          yield* sessionsDrawingUtils.drawEverything;
+        },
+        Effect.ensuring(Latch.open(pageDrawnLatch))
+      );
+
       const handleWebviewMessage = Effect.fn("SessionsView.handleWebviewMessage", {root: true})(
         function* (webviewMessage: unknown) {
           const sessionsWebviewMessage = yield* vscodeUtils.decodeVsCodeArgument(
@@ -130,7 +158,8 @@ export class SessionsView extends Context.Service<SessionsView>()(
               sessionsDrawingUtils.drawLeftovers(listLeftovers.projectPath),
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_PULL_REQUESTS]: (listPullRequests) =>
               sessionsDrawingUtils.drawPullRequests(listPullRequests.sessionId),
-            [SESSIONS_WEBVIEW_MESSAGE_TAGS.READY]: () => sessionsDrawingUtils.drawEverything,
+            [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_SKILLS]: () => sessionsDrawingUtils.drawSkills,
+            [SESSIONS_WEBVIEW_MESSAGE_TAGS.READY]: () => drawWholePage(),
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND]: (runCommand) =>
               runRowCommand(runCommand.commandId, runCommand.commandArgument),
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.SHOW_MORE_SESSIONS]: (showMoreSessions) =>
@@ -143,6 +172,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
       );
 
       const attachWebviewView = Effect.fn("SessionsView.attachWebviewView")(function* (webviewView: WebviewView) {
+        yield* showProgressUntilPageDrawn();
         yield* sessionsPageUtils.setUpWebviewOptions(webviewView.webview);
         const webviewHtml = yield* sessionsPageUtils.makeWebviewHtml(webviewView.webview);
         yield* Effect.sync(() => {
@@ -155,10 +185,11 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const detachWebviewView = Effect.fn("SessionsView.detachWebviewView")(function* () {
         yield* sessionsDrawingUtils.clearShownWebviewView;
         yield* SubscriptionRef.set(openDropdownSessionIds, []);
+        yield* Latch.open(pageDrawnLatch);
       });
 
       const makeRunPromise = Effect.fn("SessionsView.makeRunPromise")(function* () {
-        const sessionsViewContext = yield* Effect.context();
+        const sessionsViewContext = yield* Effect.context<Scope.Scope>();
         const runPromise = Effect.runPromiseWith(sessionsViewContext);
 
         return runPromise;
@@ -226,12 +257,20 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const sessionListChanges = yield* sessionController.watchSessionListChangesForSessionsView;
       const viewedSessionIds = yield* sessionController.watchViewedSessionIdsForSessionsView;
 
+      // The counts read every stored session's status after each change, so they go untraced.
       yield* Effect.forkScoped(
         Stream.runForEach(sessionListChanges, (sessionListChange) =>
-          Effect.andThen(redrawChange(sessionListChange), updateWaitingCounts())
+          Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
         )
       );
+      const agentSkillInstalls = yield* skillController.watchAgentSkillInstallsForSessionsView;
+
       yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));
+      yield* Effect.forkScoped(Stream.runForEach(agentSkillInstalls, () => redrawAgents()));
+      const whatsNewRequests = yield* whatsNewController.watchWhatsNewRequestsForSessionsView;
+      const availableVersions = yield* whatsNewController.watchAvailableVersionForSessionsView;
+      yield* Effect.forkScoped(Stream.runForEach(whatsNewRequests, () => sessionsDrawingUtils.showWhatsNew));
+      yield* Effect.forkScoped(Stream.runForEach(availableVersions, () => redrawAppUpdate()));
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 
@@ -243,6 +282,8 @@ export class SessionsView extends Context.Service<SessionsView>()(
     Layer.provide([
       SessionController.layer,
       SessionProcessController.layer,
+      SkillController.layer,
+      WhatsNewController.layer,
       SessionsDrawingUtils.layer,
       SessionsPageUtils.layer
     ])

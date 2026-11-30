@@ -14,17 +14,13 @@ const GitHubCliPullRequestJson = Schema.fromJsonString(
   })
 );
 
-const GitHubCliPullRequestListJson = Schema.fromJsonString(
-  Schema.Array(
-    Schema.Struct({
-      headRefName: Schema.String,
-      isDraft: Schema.Boolean,
-      number: Schema.Int,
-      state: Schema.String,
-      title: Schema.String
-    })
-  )
-);
+const GitHubCliPullRequestListJson = Schema.Struct({
+  headRefName: Schema.String,
+  isDraft: Schema.Boolean,
+  number: Schema.Int,
+  state: Schema.String,
+  title: Schema.String
+}).pipe(Schema.Array, Schema.fromJsonString);
 
 export class GitHubCliTransformer extends Context.Service<GitHubCliTransformer>()(
   "aggregor-app/infrastructure/services/gitHubCli/gitHubCli.transformer/GitHubCliTransformer",

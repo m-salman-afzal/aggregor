@@ -86,11 +86,19 @@ export const ProjectSessionsDtoSchema = Schema.Struct({
   projectListItem: ProjectListItemDtoSchema,
   sessionListItems: Schema.Array(SessionListItemDtoSchema),
   sessionPage: SessionPageDtoSchema,
-  worktrees: Schema.optional(Schema.Array(WorktreeListItemDtoSchema)),
+  worktrees: WorktreeListItemDtoSchema.pipe(Schema.Array, Schema.optional),
   worktreesRootPath: Schema.optional(Schema.String)
 });
 
 export type ProjectSessionsDto = typeof ProjectSessionsDtoSchema.Type;
+
+export const SessionWaitingOnUserDtoSchema = Schema.Struct({
+  displayName: Schema.String,
+  isArchived: Schema.Boolean,
+  status: SessionStatusValueObjectSchema
+});
+
+export type SessionWaitingOnUserDto = typeof SessionWaitingOnUserDtoSchema.Type;
 
 export const SessionListChangeDtoSchema = Schema.TaggedUnion({
   ProjectListChanged: {},

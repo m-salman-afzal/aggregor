@@ -12,15 +12,20 @@ import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionAlertController} from "@/controllers/sessionAlert.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
+import {SettingsController} from "@/controllers/settings.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
+import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {ApplicationLayer} from "@/di/app.layer.ts";
 import {TraceLogLayer} from "@/logger/traceLog.layer.ts";
+import {AgentApiView} from "@/views/agentApi/agentApi.view.ts";
 import {FolderShellProfileView} from "@/views/folderShellProfile/folderShellProfile.view.ts";
 import {GitHubCliNoticesView} from "@/views/gitHubCliNotices/gitHubCliNotices.view.ts";
 import {RequiredToolsNoticesView} from "@/views/requiredToolsNotices/requiredToolsNotices.view.ts";
 import {ReviewCommentsView} from "@/views/reviewComments/reviewComments.view.ts";
 import {SessionAlertsView} from "@/views/sessionAlerts/sessionAlerts.view.ts";
 import {SessionsView} from "@/views/sessions/sessions.view.ts";
+import {SkillNoticesView} from "@/views/skillNotices/skillNotices.view.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -39,13 +44,18 @@ const PresentationLayer = Layer.mergeAll(
   SessionAlertController.layer,
   SessionImportController.layer,
   SessionProcessController.layer,
+  SettingsController.layer,
+  SkillController.layer,
+  WhatsNewController.layer,
   WorktreeController.layer,
   SessionsView.layer,
   SessionAlertsView.layer,
   GitHubCliNoticesView.layer,
   RequiredToolsNoticesView.layer,
+  SkillNoticesView.layer,
   FolderShellProfileView.layer,
-  ReviewCommentsView.layer
+  ReviewCommentsView.layer,
+  AgentApiView.layer
 ).pipe(Layer.withSpan("Presentation"), Layer.provide([ApplicationLayer, VscodeUtils.layer]));
 
 let activeRuntime: {readonly dispose: () => Promise<void>} | undefined;

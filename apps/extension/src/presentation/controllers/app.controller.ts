@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {AppErrorMessage} from "@/errorMessages/app.errorMessage.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
@@ -17,11 +17,12 @@ export class AppController extends Context.Service<AppController>()(
         yield* vscodeUtils.openAggregorSettingsInSettingsEditor;
       });
 
-      yield* registerCommandMiddleware.registerCommand(
-        APP_COMMANDS.OPEN_SETTINGS,
-        openAggregorSettings,
-        appErrorMessage.getAppCommandErrorMessage
-      );
+      yield* registerCommandMiddleware.registerCommand({
+        commandId: APP_COMMANDS.OPEN_SETTINGS,
+        controller: openAggregorSettings,
+        getCommandErrorMessage: appErrorMessage.getAppCommandErrorMessage,
+        requestSchema: Schema.Void
+      });
 
       return {openAggregorSettings: openAggregorSettings()};
     })

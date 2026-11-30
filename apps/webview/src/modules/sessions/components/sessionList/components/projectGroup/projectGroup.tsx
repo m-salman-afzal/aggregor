@@ -5,7 +5,7 @@ import {LeftoverDot} from "@/modules/sessions/components/sessionList/components/
 import {ProjectSessionRows} from "@/modules/sessions/components/sessionList/components/projectGroup/components/projectSessionRows.tsx";
 import {useProjectGroup} from "@/modules/sessions/components/sessionList/components/projectGroup/projectGroup.hook.ts";
 import {RowActions} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.tsx";
-import {COLLAPSIBLE_PANEL} from "@/modules/sessions/components/sessionList/sessionList.constant.ts";
+import {COLLAPSIBLE_PANEL} from "@/modules/sessions/sessions.constant.ts";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@pkg/ui/src/components/base/collapsible.tsx";
 
 import type {SessionListId} from "@/modules/sessions/sessions.type.ts";
@@ -33,7 +33,7 @@ export const ProjectGroup = (props: ProjectGroupProps) => {
             className="size-3.5 shrink-0 text-muted-foreground group-data-panel-open:rotate-90 motion-ok:transition-transform motion-ok:duration-200"
           />
           <span className="truncate">{props.projectRow.projectListItem.name}</span>
-          <CountBadge count={projectGroupView.sessionCount} />
+          {!projectGroupView.areSessionsLoading && <CountBadge count={projectGroupView.sessionCount} />}
           {projectGroupView.hasLeftovers && <LeftoverDot />}
         </CollapsibleTrigger>
       </RowActions>

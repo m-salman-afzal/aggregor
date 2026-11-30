@@ -9,7 +9,7 @@ export const HOVER_ACTION_BAR =
 
 export const ROW_SURFACE =
   "group/row relative flex min-w-0 items-center rounded-lg bg-level transition-colors duration-150 " +
-  "hover:[--level:1] has-focus-visible:[--level:1] has-data-popup-open:[--level:1]";
+  "hover:[--level:1] has-focus-visible:[--level:1] has-data-popup-open:[--level:1] has-data-panel-open:bg-open-depth";
 
 export const HEADER_SURFACE = "group/row relative flex min-w-0 items-center";
 
@@ -17,6 +17,9 @@ export const ACTION_BUTTON =
   "size-7 rounded-lg text-muted-foreground hover:text-foreground-strong aria-expanded:text-foreground-strong";
 
 export const ACTION_ICON = "size-4";
+
+// It draws the eye while an update waits; with less motion asked for, the ring stays without the pulse.
+export const PULSING_ACTION_BUTTON = "text-brand ring-2 ring-brand/60 motion-ok:animate-pulse";
 
 export const ATTENTION_DOT = "absolute top-1 right-1 size-1.5 rounded-full bg-destructive";
 

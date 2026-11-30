@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {RequiredToolsErrorMessage} from "@/errorMessages/requiredTools.errorMessage.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
@@ -25,11 +25,12 @@ export class RequiredToolsController extends Context.Service<RequiredToolsContro
         return yield* requiredToolsService.watchMissingTools;
       });
 
-      yield* registerCommandMiddleware.registerCommand(
-        REQUIRED_TOOLS_COMMANDS.INSTALL,
-        installRequiredToolsFromNotice,
-        requiredToolsErrorMessage.getRequiredToolsCommandErrorMessage
-      );
+      yield* registerCommandMiddleware.registerCommand({
+        commandId: REQUIRED_TOOLS_COMMANDS.INSTALL,
+        controller: installRequiredToolsFromNotice,
+        getCommandErrorMessage: requiredToolsErrorMessage.getRequiredToolsCommandErrorMessage,
+        requestSchema: Schema.Void
+      });
 
       return {
         installRequiredToolsFromNotice: installRequiredToolsFromNotice(),

@@ -42,8 +42,8 @@ export const OBJECT_DESTRUCTURING_BAN = {
 export const TAG_LITERAL_BAN = {
   message:
     "A `_tag` is never a string written in place: put it in its feature's constants as a labelled object " +
-    "(`SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN`), write the value as that constant, the type as " +
-    "`typeof SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN`, and a match's key as `[SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN]`, " +
+    "(`SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_DRAWN`), write the value as that constant, the type as " +
+    "`typeof SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_DRAWN`, and a match's key as `[SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_DRAWN]`, " +
     "so the sender, the type and every match name one value and a rename changes them all.",
   selector: "Property[key.name='_tag'] > Literal.value, TSPropertySignature[key.name='_tag'] TSLiteralType"
 };

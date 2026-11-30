@@ -96,9 +96,17 @@ jobs:
         working-directory: apps/extension
         run: pnpm exec vsce publish --packagePath *.vsix --skip-duplicate --oidc
       # Creates the tag on the merge commit too. Fails if v<version> already exists, i.e. the version was not bumped.
+      # The version's What's New notes, which pnpm bump requires, lead the generated ones, without title and clip lines.
       - name: Create release
-        run:
-          gh release create "v$(pnpm --silent release:version)" apps/extension/*.vsix --target "$(git rev-parse HEAD)"
-          --generate-notes
+        run: |
+          version="$(pnpm --silent release:version)"
+          notes_file="apps/extension/assets/whats-new/$version.md"
+          if [[ ! -f "$notes_file" ]]; then
+            echo "::error::$notes_file is missing: pnpm bump renames unreleased.md to it"
+            exit 1
+          fi
+          grep -v -e '^!\[' -e '^# ' "$notes_file" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "v$version" apps/extension/*.vsix --target "$(git rev-parse HEAD)" --generate-notes \
+            --notes-file "$RUNNER_TEMP/release-notes.md"
         env:
           GH_TOKEN: ${{ github.token }}

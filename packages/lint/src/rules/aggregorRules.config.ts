@@ -25,6 +25,6 @@ export const AGGREGOR_RULE_OVERRIDES: OxlintOverride[] = [
   // shadcn's components scroll too (menus, comboboxes), so they aren't ignored here.
   {
     files: ["apps/webview/src/**/*.{ts,tsx}", "packages/ui/src/**/*.{ts,tsx}"],
-    rules: {"aggregor/minimal-scrollbar": "error"}
+    rules: {"aggregor/minimal-scrollbar": "error", "aggregor/no-indent-guide": "error"}
   }
 ];

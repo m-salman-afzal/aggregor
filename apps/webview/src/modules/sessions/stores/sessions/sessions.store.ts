@@ -2,11 +2,13 @@ import {useSyncExternalStore} from "react";
 
 import {USER_INPUT_TAGS} from "@/modules/sessions/sessions.constant.ts";
 import {
+  askHostForSkills,
   askHostToDraw,
   askHostToWatchSessionProcesses,
   listenToHost,
   readStyleNonce,
   readWebviewState,
+  runCommandOnHost,
   saveWebviewState
 } from "@/modules/sessions/sessions.service.ts";
 import {
@@ -16,6 +18,8 @@ import {
   makeProjectKey
 } from "@/modules/sessions/stores/sessions/sessions.utils.ts";
 import {SESSION_LISTS} from "@pkg/constants/src/sessionsView.constant.ts";
+import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
+import {WHATS_NEW_COMMANDS} from "@pkg/constants/src/whatsNew.constant.ts";
 
 import type {ProjectSettingsDto} from "@/dtos/project.dto.ts";
 import type {ImportedSessionDto} from "@/dtos/sessionImport.dto.ts";
@@ -33,19 +37,25 @@ let sessionsData: SessionsData = {
   agentRows: [],
   appearance: undefined,
   archiveProjectRows: [],
+  availableAppVersion: "",
   collapsedListIds: new Set(savedWebviewState.collapsedListIds),
   collapsedProjectKeys: new Set(savedWebviewState.collapsedProjectKeys),
+  isAgentSkillInstalled: undefined,
+  isAgentSkillOffered: savedWebviewState.isAgentSkillOffered,
   isDrawn: false,
+  isSkillListOpen: false,
   isWorkspaceTrustEnabled: false,
   isWorktreeTrustHintHidden: savedWebviewState.isWorktreeTrustHintHidden,
   openDropdownSessionIds: new Set(savedWebviewState.openDropdownSessionIds),
   projectRows: [],
   sessionProcessesBySessionId: new Map(),
+  skillList: undefined,
   skipAgentPicker: false,
   styleNonce: readStyleNonce(),
   userInput: undefined,
   viewedSessionId: savedWebviewState.viewedSessionId,
-  waitingCounts: {[SESSION_LISTS.ARCHIVE]: 0, [SESSION_LISTS.SESSIONS]: 0}
+  waitingCounts: {[SESSION_LISTS.ARCHIVE]: 0, [SESSION_LISTS.SESSIONS]: 0},
+  whatsNewReleases: []
 };
 
 let watchedSessionIds: readonly string[] = [];
@@ -61,6 +71,7 @@ const setSessionsData = (nextSessionsData: SessionsData) => {
   const isKeptStateChanged =
     nextSessionsData.collapsedListIds !== sessionsData.collapsedListIds ||
     nextSessionsData.collapsedProjectKeys !== sessionsData.collapsedProjectKeys ||
+    nextSessionsData.isAgentSkillOffered !== sessionsData.isAgentSkillOffered ||
     nextSessionsData.isWorktreeTrustHintHidden !== sessionsData.isWorktreeTrustHintHidden ||
     nextSessionsData.openDropdownSessionIds !== sessionsData.openDropdownSessionIds ||
     nextSessionsData.viewedSessionId !== sessionsData.viewedSessionId;
@@ -69,6 +80,7 @@ const setSessionsData = (nextSessionsData: SessionsData) => {
     saveWebviewState({
       collapsedListIds: [...nextSessionsData.collapsedListIds],
       collapsedProjectKeys: [...nextSessionsData.collapsedProjectKeys],
+      isAgentSkillOffered: nextSessionsData.isAgentSkillOffered,
       isWorktreeTrustHintHidden: nextSessionsData.isWorktreeTrustHintHidden,
       openDropdownSessionIds: [...nextSessionsData.openDropdownSessionIds],
       viewedSessionId: nextSessionsData.viewedSessionId
@@ -82,6 +94,12 @@ const setListOpen = (listId: SessionListId, isOpen: boolean) => {
     ...sessionsData,
     collapsedListIds: addOrRemoveFoldedKey(sessionsData.collapsedListIds, listId, isOpen)
   });
+};
+
+// Each opening reads the skill folders again, since no watcher keeps them current.
+const setSkillListOpen = (isOpen: boolean) => {
+  setSessionsData({...sessionsData, isSkillListOpen: isOpen});
+  if (isOpen) askHostForSkills();
 };
 
 const setProjectOpen = (projectKey: string, isOpen: boolean) => {
@@ -185,9 +203,43 @@ const subscribeToSessionsData = (stateListener: () => void) => {
   };
 };
 
+// Asked once per view: after Not now or a dismissal, only the Sessions menu offers it.
+const offerAgentSkill = () => {
+  if (sessionsData.isAgentSkillInstalled !== false || sessionsData.isAgentSkillOffered) return;
+  if (sessionsData.userInput !== undefined || sessionsData.whatsNewReleases.length > 0) return;
+  setSessionsData({
+    ...sessionsData,
+    isAgentSkillOffered: true,
+    userInput: {
+      _tag: USER_INPUT_TAGS.QUESTION,
+      answers: [
+        {
+          answerId: AGENT_SKILL_COMMANDS.INSTALL,
+          consequence: AGENT_SKILL_LABELS.INSTALL_OFFER_CONSEQUENCE,
+          isDestructive: false,
+          label: AGENT_SKILL_LABELS.INSTALL
+        }
+      ],
+      cancelLabel: AGENT_SKILL_LABELS.NOT_NOW,
+      onConfirm: () => {
+        runCommandOnHost(AGENT_SKILL_COMMANDS.INSTALL);
+      },
+      title: AGENT_SKILL_LABELS.INSTALL_OFFER_TITLE
+    }
+  });
+};
+
+// Any way the dialog closes counts as seen, so it shows once per version.
+const closeWhatsNew = () => {
+  setSessionsData({...sessionsData, whatsNewReleases: []});
+  runCommandOnHost(WHATS_NEW_COMMANDS.MARK_SEEN);
+  offerAgentSkill();
+};
+
 // The store listens from its first import, before the view mounts, so no message is missed and no effect has to wait.
 listenToHost((sessionsViewMessage) => {
   setSessionsData(applyHostMessage(sessionsData, sessionsViewMessage));
+  offerAgentSkill();
 });
 askHostToDraw();
 
@@ -197,6 +249,7 @@ export const useSessionsStore = <Selected>(props: UseSessionsStoreProps<Selected
       ...sessionsData,
       answerWithText,
       closeUserInput,
+      closeWhatsNew,
       confirmQuestion,
       deleteChosenLeftovers,
       hideWorktreeTrustHint,
@@ -209,6 +262,7 @@ export const useSessionsStore = <Selected>(props: UseSessionsStoreProps<Selected
       setListOpen,
       setProjectOpen,
       setSessionDropdownOpen,
+      setSkillListOpen,
       showUserInput,
       startNewSession
     })

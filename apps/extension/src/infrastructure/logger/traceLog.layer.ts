@@ -14,6 +14,7 @@ import {
   Ref,
   References,
   Result,
+  Schema,
   Stream,
   String,
   Tracer
@@ -22,16 +23,24 @@ import {
 import {
   APP_NAME,
   OUTPUT_CHANNEL_LOG_METHODS,
+  ROTATED_TRACE_LOGS,
   SETTINGS_SECTION,
   TRACE_LOGGING,
   TRACE_LOGGING_SETTING_ID
 } from "@pkg/constants/src/app.constant.ts";
+import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
 import type {LogLevel} from "vscode";
 
 type OutputChannelLogMethod = (typeof OUTPUT_CHANNEL_LOG_METHODS)[keyof typeof OUTPUT_CHANNEL_LOG_METHODS];
+
+class TraceLogErrors extends TaggedErrors({
+  LogFolderCreateError: {cause: Schema.Unknown},
+  LogFolderReadError: {cause: Schema.Unknown},
+  RotatedLogFileDeleteError: {cause: Schema.Unknown}
+}) {}
 
 export class TraceLog extends Context.Service<TraceLog>()(
   "aggregor-app/infrastructure/logger/traceLog.layer/TraceLog",
@@ -177,9 +186,76 @@ export class TraceLog extends Context.Service<TraceLog>()(
         );
       });
 
+      const listExcessRotatedLogFileNames = Effect.fn("TraceLog.listExcessRotatedLogFileNames")(function* () {
+        const logFolderEntries = yield* Effect.tryPromise({
+          catch: (cause) => TraceLogErrors.LogFolderReadError.make({cause}),
+          try: () => vsCodeApi.workspace.fs.readDirectory(vsCodeApi.logUri)
+        });
+
+        return Array.filter(
+          Array.map(logFolderEntries, ([fileName]) => fileName),
+          (fileName) => {
+            const rotatedFileNameMatch = ROTATED_TRACE_LOGS.FILE_NAME_PATTERN.exec(fileName);
+            if (rotatedFileNameMatch === null || rotatedFileNameMatch.groups === undefined) return false;
+
+            return Number(rotatedFileNameMatch.groups.rotationNumber) > ROTATED_TRACE_LOGS.KEPT_COUNT;
+          }
+        );
+      });
+
+      const deleteRotatedLogFile = Effect.fn("TraceLog.deleteRotatedLogFile")(
+        function* (rotatedLogFileName: string) {
+          yield* Effect.annotateCurrentSpan({rotatedLogFileName});
+
+          yield* Effect.tryPromise({
+            catch: (cause) => TraceLogErrors.RotatedLogFileDeleteError.make({cause}),
+            try: () => vsCodeApi.workspace.fs.delete(vsCodeApi.Uri.joinPath(vsCodeApi.logUri, rotatedLogFileName))
+          });
+        },
+        Effect.ignore({log: "Debug", message: "Could not delete an old trace log file"})
+      );
+
+      const deleteExcessRotatedLogFiles = Effect.fn("TraceLog.deleteExcessRotatedLogFiles")(
+        function* () {
+          const excessRotatedLogFileNames = yield* listExcessRotatedLogFileNames();
+
+          yield* Effect.forEach(
+            excessRotatedLogFileNames,
+            (rotatedLogFileName) => deleteRotatedLogFile(rotatedLogFileName),
+            {discard: true}
+          );
+        },
+        Effect.ignore({log: "Debug", message: "Could not list the old trace log files"})
+      );
+
+      // VS Code makes the log folder on the channel's first write, and a watcher set on a missing folder may never fire.
+      const createLogFolder = Effect.fn("TraceLog.createLogFolder")(
+        function* () {
+          yield* Effect.tryPromise({
+            catch: (cause) => TraceLogErrors.LogFolderCreateError.make({cause}),
+            try: () => vsCodeApi.workspace.fs.createDirectory(vsCodeApi.logUri)
+          });
+        },
+        Effect.ignore({log: "Debug", message: "Could not create the trace log's folder"})
+      );
+
+      const watchRotatedLogFiles = Effect.fn("TraceLog.watchRotatedLogFiles")(function* () {
+        yield* createLogFolder();
+        const rotatedLogFileWatcher = yield* vscodeUtils.acquireScopedDisposable(() =>
+          vsCodeApi.workspace.createFileSystemWatcher(
+            new vsCodeApi.RelativePattern(vsCodeApi.logUri, ROTATED_TRACE_LOGS.WATCH_GLOB)
+          )
+        );
+        const rotatedLogFileCreations = yield* vscodeUtils.streamVsCodeEvent(rotatedLogFileWatcher.onDidCreate);
+
+        yield* deleteExcessRotatedLogFiles();
+        yield* Stream.runForEach(rotatedLogFileCreations, () => deleteExcessRotatedLogFiles());
+      });
+
       const outputChannelLogger = yield* makeOutputChannelLogger();
       const spanLineTracer = yield* makeSpanLineTracer();
       yield* Effect.forkScoped(watchTraceLoggingSetting());
+      yield* Effect.forkScoped(watchRotatedLogFiles());
 
       return {outputChannelLogger, spanLineTracer};
     })

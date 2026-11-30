@@ -123,7 +123,8 @@ export class FolderShellService extends Context.Service<FolderShellService>()(
 
       const startFolderShellFollow = Effect.fn("FolderShellService.startFolderShellFollow")(function* () {
         yield* Effect.forkScoped(
-          SubscriptionRef.changes(terminalInfraService.viewedSessionId).pipe(
+          terminalInfraService.viewedSessionId.pipe(
+            SubscriptionRef.changes,
             Stream.buffer({capacity: 1, strategy: "sliding"}),
             Stream.runForEach((viewedSessionIdResult) =>
               Result.match(viewedSessionIdResult, {

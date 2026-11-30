@@ -2,6 +2,7 @@ import {Array, Config, Context, Effect, Layer, String} from "effect";
 import {SecureRandom} from "effect/crypto";
 
 import {SESSIONS_WEBVIEW, SESSIONS_WEBVIEW_HTML} from "@pkg/constants/src/sessionsView.constant.ts";
+import {WHATS_NEW_FILES} from "@pkg/constants/src/whatsNew.constant.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 import type {Uri, Webview} from "vscode";
@@ -47,6 +48,20 @@ export class SessionsPageUtils extends Context.Service<SessionsPageUtils>()(
         yield* allowIconFolder(webview, iconFileUri);
 
         return webview.asWebviewUri(iconFileUri).toString();
+      });
+
+      const makeClipWebviewUri = Effect.fn("SessionsPageUtils.makeClipWebviewUri")(function* (
+        webview: Webview,
+        clipFileName: string
+      ) {
+        const clipFileUri = vsCodeApi.Uri.joinPath(
+          vsCodeApi.extensionUri,
+          ...WHATS_NEW_FILES.NOTES_FOLDER,
+          WHATS_NEW_FILES.CLIPS_FOLDER,
+          clipFileName
+        );
+
+        return webview.asWebviewUri(clipFileUri).toString();
       });
 
       const getAgentIconUri = Effect.fn("SessionsPageUtils.getAgentIconUri")(function* (
@@ -97,7 +112,7 @@ export class SessionsPageUtils extends Context.Service<SessionsPageUtils>()(
         });
       });
 
-      return {getAgentIconUri, makeIconWebviewUri, makeWebviewHtml, setUpWebviewOptions};
+      return {getAgentIconUri, makeClipWebviewUri, makeIconWebviewUri, makeWebviewHtml, setUpWebviewOptions};
     })
   }
 ) {

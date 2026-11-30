@@ -248,6 +248,29 @@ heading there. Update this file in the same commit as a change that adds, remove
   signed-out gh asks once…" in `decisions/sessions/pullRequests.md`: VS Code's GitHub sign-in with our own API calls,
   and a gh Aggregor downloads itself.
 
+### skills CLI
+
+- **What it is:** Vercel's agent skills installer (`skills` on npm), run with the user's `npx`; Aggregor never ships it,
+  and needs Node.js on `PATH` only for it.
+- **What we use:** `npx skills add m-salman-afzal/aggregor --skill aggregor --global --yes` and
+  `npx skills update aggregor --global --yes`, in the setup terminal when the user installs or updates the agent skill
+  (`application/services/skill.service.ts`); it reads `skills/aggregor/SKILL.md` from the repo's default branch, links
+  one copy into each agent's folder it finds, and sends its own anonymous telemetry, from which skills.sh lists skills.
+- **Why:** it already knows every agent's skill folders and keeps installed skills up to date, so Aggregor writes no
+  agent folder itself.
+- **Alternatives:** "The skills CLI installs the agent skill from the repo…" in `decisions/agentApi.md`: Aggregor
+  writing the skill and linking Claude Code's folder itself.
+
+### Visual Studio Marketplace
+
+- **What it is:** Microsoft's extension gallery, which VS Code installs Aggregor and its updates from.
+- **What we use:** its public `extensionquery` endpoint, posted once at start and then hourly for Aggregor's published
+  versions (`infrastructure/services/vscode/appVersion.infraService.ts`), and VS Code's `extension.open` command for
+  Aggregor's page when the update button is clicked.
+- **Why:** "A pulsing button in the Sessions list's header…" in `decisions/whatsNew.md`: it is the source VS Code
+  updates from, so the button never points at a version VS Code can't install yet.
+- **Alternatives:** GitHub's latest release.
+
 ### GitHub Pull Requests extension
 
 - **What it is:** GitHub's VS Code extension for pull requests (`GitHub.vscode-pull-request-github`), when the user has
@@ -288,8 +311,10 @@ heading there. Update this file in the same commit as a change that adds, remove
   (`Schema.TaggedError`, one per key of a file's errors class, through `@pkg/errors`' `TaggedErrors`), entities, enum
   value objects and argument decoding; `Result`; `Stream`, `SubscriptionRef`, `PubSub` and `Schedule`; `Config`;
   `Tracer` and `Logger` for the trace log (`infrastructure/logger/traceLog.layer.ts`); and the unstable `effect/sql`,
-  `effect/process` (`ChildProcess`), `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`) and
-  `effect/reactivity`, each allowed by name in `packages/tsconfigs/tsconfig.base.json`.
+  `effect/process` (`ChildProcess`), `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`),
+  `effect/reactivity`, and `effect/http` (`HttpServer`, `HttpRouter`, `HttpServerRequest`, `HttpServerResponse`) with
+  `effect/net`'s `NetAddress` for the agent API, each allowed by name in `packages/tsconfigs/tsconfig.base.json`;
+  `Schema.toJsonSchemaDocument` writes each command's request JSON Schema for the agent API's `GET /commands`.
 - **Why:** "Effect 4" records no reason for the choice; it is what gives every function its span and every failure a
   typed error.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -300,8 +325,11 @@ heading there. Update this file in the same commit as a change that adds, remove
 - **What it is:** Effect's Node.js implementations of its platform services.
 - **What we use:** 4.1.4: `NodeServices.layer`, for `FileSystem`, `Path` and `ChildProcessSpawner`: each infrastructure
   layer that reads one gives it to itself, and `infrastructure/di/app.layer.ts` gives it to the application services,
-  for `Path`.
-- **Why:** the code asks for Effect's platform services, and this layer provides them in the extension host.
+  for `Path`. `NodeHttpServer.make`, on a `node:http` server listening on `api.sock`, is the agent API's `HttpServer`
+  (`infrastructure/services/http/agentApiServer.infraService.ts`).
+- **Why:** the code asks for Effect's platform services, and this layer provides them in the extension host. The agent
+  API's routes are an `HttpRouter`, so the server that runs them is Effect's too (see "The agent API is HTTP on a Unix
+  socket the first window owns").
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: `node:fs` and `node:child_process` directly, or execa.
 
@@ -366,12 +394,12 @@ the theme and the base components.
 - **What it is:** components copied into the app by a CLI, styled with Tailwind, over a headless library.
 - **What we use:** the CLI (`npx shadcn@4.23.0 add`, run on `packages/ui`) with `packages/ui/components.json`: the
   `base-nova` style on Base UI, its components in `packages/ui/src/components/base` (button, collapsible, dropdown menu,
-  context menu, dialog, input, tabs, and the combobox with the input group and textarea it brings), which lint checks
-  only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows; the CLI writes its
-  imports without the `.tsx` the webview's typecheck needs, so they are added by hand; `class-variance-authority` 0.7.1
-  for the button's variants, with Renovate's abandoned-package warning off for it, and `cn` 0.5.2, shadcn's class-name
-  merge, which the webview's own components use too. The theme's tokens read VS Code's theme variables
-  (`packages/ui/src/theme.css`).
+  context menu, dialog, input, tabs, skeleton, and the combobox with the input group and textarea it brings), which lint
+  checks only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows; the CLI
+  writes its imports without the `.tsx` the webview's typecheck needs, so they are added by hand;
+  `class-variance-authority` 0.7.1 for the button's variants, with Renovate's abandoned-package warning off for it, and
+  `cn` 0.5.2, shadcn's class-name merge, which the webview's own components use too. The theme's tokens read VS Code's
+  theme variables (`packages/ui/src/theme.css`).
 - **Why:** "The webview is React with shadcn on Base UI".
 - **Alternatives:** that decision.
 
@@ -393,6 +421,14 @@ the theme and the base components.
 - **Why:** "The webview is React with shadcn on Base UI".
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: VS Code's codicons font.
+
+### Embla Carousel
+
+- **What it is:** a small carousel library for React (`embla-carousel-react`).
+- **What we use:** 8.6.0, under shadcn's `carousel.tsx` in `@pkg/ui`, for the What's New dialog's slides: swiping, the
+  arrow keys and moving to a slide by its dot.
+- **Why:** "Each update opens a What's New dialog…" in `decisions/whatsNew.md`: shadcn's carousel, which wraps it.
+- **Alternatives:** a slide component of our own.
 
 ## Building and checking
 
@@ -543,6 +579,8 @@ the theme and the base components.
   hooks in `.claude/settings.json` stop it when a turn or session ends.
 - **Why:** a check never opens a window on the user's screen, and nothing it starts outlives the turn.
 - **Alternatives:** "Verify changes in a headless VS Code": a visible window, and Xvfb, turned down to stay on Wayland.
+  The `whats-new` skill's `record.ts` records the What's New clips from the same window: Chromium's screencast over CDP,
+  each frame encoded as a still WebP by the window's own canvas, joined into an animated WebP, with no ffmpeg.
 
 ### Small packages
 
@@ -589,9 +627,10 @@ the theme and the base components.
 ### bumpp
 
 - **What it is:** a version bump tool.
-- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json` and the
-  root `package.json`, commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into
-  dev, with no tag.
+- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
+  `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), refuses to start without
+  What's New notes in `apps/extension/assets/whats-new/unreleased.md` and renames them to `‹version›.md` in its commit,
+  commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.
 - **Why:** not recorded; "`bumpp` for version bumps" records what `pnpm bump` does.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: changesets, release-please, or `pnpm version`.

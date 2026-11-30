@@ -25,8 +25,9 @@ How a version is bumped, released and published.
 
 ## `bumpp` for version bumps
 
-- **Decision:** `pnpm bump` sets one version in the root and `apps/extension` `package.json` and pushes
-  `chore/bump-v<version>`.
+- **Decision:** `pnpm bump` sets one version in the root and `apps/extension` `package.json` and in the agent skill's
+  `skills/aggregor/SKILL.md`, renames the What's New notes in `unreleased.md` to `<version>.md` (it refuses to start
+  without them, see `decisions/whatsNew.md`), and pushes `chore/bump-v<version>`.
 
 ## One README for GitHub and the Marketplace, with media served from GitHub
 

@@ -160,6 +160,17 @@ What lint checks, where its setup lives, and how its messages read.
 - **Alternatives considered:** a `ScrollArea` component, which every list would have to be rewritten into; a global
   `::-webkit-scrollbar` style, which would also restyle scrollbars we don't own and lose the per-element hover reveal.
 
+## No guide lines, and every collapsible comes from `@pkg/ui`
+
+- **Problem:** guide lines kept coming back under nested lists, and an open row's highlight lives in `@pkg/ui`'s
+  `CollapsibleTrigger`, which a direct Base UI import would skip.
+- **Decision:** a class list in `apps/webview` or `@pkg/ui` never draws a left border, and `apps/webview` never imports
+  Base UI directly.
+- **Solution:** `aggregor/no-indent-guide` reads every string and template part and fails `border-l`, `border-s` and
+  `border-x`, with any variant prefix or suffix; `typescript-js/no-restricted-imports` bans `@base-ui/*` in the webview,
+  pointing to `@pkg/ui/src/components/base/`.
+- **Alternatives considered:** a ban on the hairline colour, which other borders and the list headers' rule use.
+
 ## The unit form is linted
 
 - **Decision:** each part of the unit form ("A unit is an Effect service class that yields what it needs once" in
@@ -188,8 +199,9 @@ What lint checks, where its setup lives, and how its messages read.
     and the `Utils` name.
   - `importRules.ts` gives error messages their own allow-list (`effect`, `@pkg/constants`, and services' types), lets a
     controller import the middleware, error messages and `@pkg/constants` it registers its commands with, and
-    `@pkg/vscode`'s `vscode.utils.ts`, whose `VscodeUtils` decodes its input and opens the settings, and lets every
-    layer, and `@pkg/vscode`, import `@pkg/errors`' `TaggedErrors`, and nothing else from `@pkg/errors`.
+    `@pkg/vscode`'s `vscode.utils.ts`, whose `VscodeUtils` decodes its views' reads and opens the settings, lets a view
+    import the middlewares, for the agent API's command table, and lets every layer, and `@pkg/vscode`, import
+    `@pkg/errors`' `TaggedErrors`, and nothing else from `@pkg/errors`.
   - The rules on which class a role's file may hold, and its name, accept a file's `…Errors` class beside its unit class
     and don't take it for a unit. `packages/errors/src` is under the same code rules as `packages/vscode/src`, without
     the unit rules.
