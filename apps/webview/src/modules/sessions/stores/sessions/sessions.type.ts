@@ -1,6 +1,7 @@
 import type {ProjectSettingsDto} from "@/dtos/project.dto.ts";
 import type {ImportedSessionDto} from "@/dtos/sessionImport.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
+import type {SkillListDto} from "@/dtos/skill.dto.ts";
 import type {ChosenLeftovers, SessionListId, UserInput} from "@/modules/sessions/sessions.type.ts";
 import type {
   AgentRowData,
@@ -18,12 +19,16 @@ export interface SessionsData {
   readonly archiveProjectRows: readonly ProjectRowData[];
   readonly collapsedListIds: ReadonlySet<SessionListId>;
   readonly collapsedProjectKeys: ReadonlySet<string>;
+  readonly isAgentSkillInstalled: boolean | undefined;
+  readonly isAgentSkillOffered: boolean;
   readonly isDrawn: boolean;
+  readonly isSkillListOpen: boolean;
   readonly isWorkspaceTrustEnabled: boolean;
   readonly isWorktreeTrustHintHidden: boolean;
   readonly openDropdownSessionIds: ReadonlySet<string>;
   readonly projectRows: readonly ProjectRowData[];
   readonly sessionProcessesBySessionId: ReadonlyMap<string, SessionProcessesDto>;
+  readonly skillList: SkillListDto | undefined;
   readonly skipAgentPicker: boolean;
   readonly styleNonce: string | undefined;
   readonly userInput: undefined | UserInput;
@@ -46,6 +51,7 @@ export interface SessionsState extends SessionsData {
   readonly setListOpen: (listId: SessionListId, isOpen: boolean) => void;
   readonly setProjectOpen: (projectKey: string, isOpen: boolean) => void;
   readonly setSessionDropdownOpen: (sessionId: string, isOpen: boolean) => void;
+  readonly setSkillListOpen: (isOpen: boolean) => void;
   readonly showUserInput: (userInput: UserInput) => void;
   readonly startNewSession: (newSessionRequest: CommandRequest) => void;
 }

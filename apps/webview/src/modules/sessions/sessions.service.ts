@@ -7,6 +7,7 @@ import type {CommandRequest, SessionsViewMessage, SessionsWebviewMessage} from "
 interface WebviewState {
   readonly collapsedListIds: readonly SessionListId[];
   readonly collapsedProjectKeys: readonly string[];
+  readonly isAgentSkillOffered: boolean;
   readonly isWorktreeTrustHintHidden: boolean;
   readonly openDropdownSessionIds: readonly string[];
   readonly viewedSessionId?: string | undefined;
@@ -29,6 +30,10 @@ export const askHostForImportableSessions = (projectPath: string) => {
 
 export const askHostForLeftovers = (projectPath: string) => {
   postToHost({_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_LEFTOVERS, projectPath});
+};
+
+export const askHostForSkills = () => {
+  postToHost({_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_SKILLS});
 };
 
 export const askHostForMoreSessions = (listId: SessionListId, projectPath: string) => {
@@ -72,6 +77,7 @@ export const readWebviewState = (): WebviewState => {
   return {
     collapsedListIds: savedState?.collapsedListIds ?? [SESSION_LISTS.ARCHIVE],
     collapsedProjectKeys: savedState?.collapsedProjectKeys ?? [],
+    isAgentSkillOffered: savedState?.isAgentSkillOffered ?? false,
     isWorktreeTrustHintHidden: savedState?.isWorktreeTrustHintHidden ?? false,
     openDropdownSessionIds: savedState?.openDropdownSessionIds ?? [],
     viewedSessionId: savedState?.viewedSessionId

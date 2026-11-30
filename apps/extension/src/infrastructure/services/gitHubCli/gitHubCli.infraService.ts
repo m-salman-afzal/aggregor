@@ -54,8 +54,8 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         );
         const [stdout, stderr, exitCode] = yield* Effect.all(
           [
-            Stream.mkString(Stream.decodeText(gitHubCliProcess.stdout)),
-            Stream.mkString(Stream.decodeText(gitHubCliProcess.stderr)),
+            gitHubCliProcess.stdout.pipe(Stream.decodeText(), Stream.mkString),
+            gitHubCliProcess.stderr.pipe(Stream.decodeText(), Stream.mkString),
             gitHubCliProcess.exitCode
           ],
           {concurrency: "unbounded"}

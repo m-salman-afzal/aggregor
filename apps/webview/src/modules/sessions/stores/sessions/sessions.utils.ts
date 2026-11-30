@@ -73,6 +73,7 @@ const hostMessageReducers: {
   [SESSIONS_VIEW_MESSAGE_TAGS.AGENTS_DRAWN]: (sessionsData, agentsDrawn) => ({
     ...sessionsData,
     agentRows: agentsDrawn.agentRows,
+    isAgentSkillInstalled: agentsDrawn.isAgentSkillInstalled,
     isWorkspaceTrustEnabled: agentsDrawn.isWorkspaceTrustEnabled,
     skipAgentPicker: agentsDrawn.skipAgentPicker
   }),
@@ -120,6 +121,10 @@ const hostMessageReducers: {
       ...sessionsData.sessionProcessesBySessionId,
       [sessionProcessesDrawn.sessionProcesses.sessionId, sessionProcessesDrawn.sessionProcesses]
     ])
+  }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.SKILLS_DRAWN]: (sessionsData, skillsDrawn) => ({
+    ...sessionsData,
+    skillList: skillsDrawn.skillList
   }),
   [SESSIONS_VIEW_MESSAGE_TAGS.VIEWED_SESSION_CHANGED]: (sessionsData, viewedSessionChanged) => ({
     ...sessionsData,

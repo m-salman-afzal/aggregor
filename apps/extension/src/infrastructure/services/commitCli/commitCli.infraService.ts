@@ -26,8 +26,8 @@ export class CommitCliInfraService extends Context.Service<CommitCliInfraService
 
           const [stdout, stderr, exitCode] = yield* Effect.all(
             [
-              Stream.mkString(Stream.decodeText(commitCommandProcess.stdout)),
-              Stream.mkString(Stream.decodeText(commitCommandProcess.stderr)),
+              commitCommandProcess.stdout.pipe(Stream.decodeText(), Stream.mkString),
+              commitCommandProcess.stderr.pipe(Stream.decodeText(), Stream.mkString),
               commitCommandProcess.exitCode
             ],
             {concurrency: "unbounded"}

@@ -5,6 +5,7 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
+import {AGENT_SKILL_COMMANDS, SKILL_COMMANDS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
 import {VS_CODE_COMMANDS} from "@pkg/constants/src/vscode.constant.ts";
 
@@ -35,6 +36,7 @@ export const SESSIONS_VIEW_MESSAGE_TAGS = {
   PULL_REQUESTS_DRAWN: "PullRequestsDrawn",
   SESSION_DRAWN: "SessionDrawn",
   SESSION_PROCESSES_DRAWN: "SessionProcessesDrawn",
+  SKILLS_DRAWN: "SkillsDrawn",
   VIEWED_SESSION_CHANGED: "ViewedSessionChanged",
   WAITING_COUNTS_DRAWN: "WaitingCountsDrawn"
 } as const;
@@ -44,6 +46,7 @@ export const SESSIONS_WEBVIEW_MESSAGE_TAGS = {
   LIST_IMPORTABLE_SESSIONS: "ListImportableSessions",
   LIST_LEFTOVERS: "ListLeftovers",
   LIST_PULL_REQUESTS: "ListPullRequests",
+  LIST_SKILLS: "ListSkills",
   READY: "Ready",
   RUN_COMMAND: "RunCommand",
   SHOW_MORE_SESSIONS: "ShowMoreSessions",
@@ -57,6 +60,7 @@ export const SESSION_LISTS = {
 
 export const SESSIONS_WEBVIEW_COMMANDS = [
   AGENT_COMMANDS.SET_DEFAULT,
+  AGENT_SKILL_COMMANDS.INSTALL,
   GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
   GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
   GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
@@ -86,6 +90,7 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   SESSION_COMMANDS.STOP_PROJECT_AGENTS,
   SESSION_COMMANDS.UNARCHIVE,
   SESSION_COMMANDS.UNLINK_WORKTREE,
+  SKILL_COMMANDS.OPEN,
   TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
   TERMINAL_COMMANDS.OPEN_SESSION_FOLDER_TERMINAL,
   VS_CODE_COMMANDS.MANAGE_WORKSPACE_TRUST,
@@ -138,7 +143,9 @@ export const SESSIONS_VIEW_SETTINGS = {
   ACCENT_COLOR_PATTERN: /^(?:neutral|theme|palette|#[\dA-Fa-f]{6})$/u,
   DEFAULT_ACCENT_COLOR: "neutral",
   DEFAULT_FONT_SIZE: 14,
-  FONT_SIZE: "fontSize"
+  FONT_SIZE: "fontSize",
+  FONT_SIZE_MAXIMUM: 24,
+  FONT_SIZE_MINIMUM: 10
 } as const;
 
 export const STATUS_LABELS = {

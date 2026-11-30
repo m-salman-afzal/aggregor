@@ -5,6 +5,7 @@ import {ProjectController} from "@/controllers/project.controller.ts";
 import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
@@ -58,12 +59,13 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       const pullRequestController = yield* PullRequestController;
       const sessionController = yield* SessionController;
       const sessionImportController = yield* SessionImportController;
+      const skillController = yield* SkillController;
       const worktreeController = yield* WorktreeController;
       const sessionsPageUtils = yield* SessionsPageUtils;
       const vsCodeApi = yield* VsCodeApi;
-      const webviewViewReference = yield* Ref.make<
-        Result.Result<WebviewView, SessionsDrawingUtilsErrors["WebviewNotShownError"]>
-      >(Result.fail(SessionsDrawingUtilsErrors.WebviewNotShownError.make()));
+      const webviewNotShown: Result.Result<WebviewView, SessionsDrawingUtilsErrors["WebviewNotShownError"]> =
+        Result.fail(SessionsDrawingUtilsErrors.WebviewNotShownError.make());
+      const webviewViewReference = yield* Ref.make(webviewNotShown);
       // Kept for the window's life, so a list keeps the pages it showed when VS Code shows the view again.
       const shownSessionPages: ShownSessionPages = yield* Ref.make({
         [SESSION_LISTS.ARCHIVE]: {},
@@ -225,6 +227,15 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         Effect.catch((leftoversError) => Effect.logWarning("Could not list the project's leftovers", leftoversError))
       );
 
+      const drawSkills = Effect.fn("SessionsDrawingUtils.drawSkills")(
+        function* () {
+          const skillList = yield* skillController.listSkillsForSessionsView;
+
+          yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.SKILLS_DRAWN, skillList});
+        },
+        Effect.catch((skillsError) => Effect.logWarning("Could not list the agent skills", skillsError))
+      );
+
       const drawBranches = Effect.fn("SessionsDrawingUtils.drawBranches")(
         function* (projectPath: string) {
           const projectBranches = yield* worktreeController.listProjectBranchesForSessionsView(projectPath);
@@ -363,6 +374,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         yield* postToWebview({
           _tag: SESSIONS_VIEW_MESSAGE_TAGS.AGENTS_DRAWN,
           agentRows,
+          isAgentSkillInstalled: yield* skillController.isAgentSkillInstalledForSessionsView,
           isWorkspaceTrustEnabled: yield* readWorkspaceTrustEnabled(),
           skipAgentPicker
         });
@@ -398,6 +410,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         drawMoreSessions,
         drawPullRequests,
         drawSessionProcesses,
+        drawSkills: drawSkills(),
         drawViewedSession: drawViewedSession(),
         drawWaitingCounts: drawWaitingCounts(),
         setShownWebviewView
@@ -412,6 +425,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       PullRequestController.layer,
       SessionController.layer,
       SessionImportController.layer,
+      SkillController.layer,
       WorktreeController.layer,
       SessionsPageUtils.layer
     ])

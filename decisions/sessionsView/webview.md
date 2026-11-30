@@ -33,9 +33,9 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** the webview asks the view to run a command with the row's key as the request DTO's own field,
   `{sessionId}` or `{projectPath}`, and the view runs it with `executeCommand` when it is one of
   `SESSIONS_WEBVIEW_COMMANDS`, every command a row's or a list's menu offers, Open Session and Add Project. Each runs as
-  the menus' do: the registration its controller made, `registerCommand`'s root span and error message, and the
-  controller, which decodes the argument straight into the request DTO. No new controller or layer, and a webview action
-  and a menu item stay one path.
+  the menus' do: the registration its controller made, `registerCommand`'s root span, decoding of the argument straight
+  into the request DTO and error message, and the controller. No new controller or layer, and a webview action and a
+  menu item stay one path.
 - **Solution:** the webview is a page in another process, so it can't call a controller itself; it can only post a
   message, and the view is the extension's end of that.
 - **Alternatives considered:** RPC handlers calling the controllers; a message per action, each with its own controller;
@@ -119,8 +119,9 @@ The Sessions view drawn in a webview of our own.
   deleted.
 - **Solution:** the view sends `ArchiveDrawn` with the Archive's rows on every change but a session's own,
   `SessionDrawn` for a session in either list, and `WaitingCountsDrawn` with each list's count whenever the badge
-  changes. `mainList.tsx` and `archiveDock.tsx` draw the two around the same project rows. An empty Archive says how
-  sessions get there.
+  changes. `mainList.tsx` and `archiveDock.tsx` draw the two around the same project rows; the Archive's drawer is
+  `foldingDock.tsx` with `dockTrigger.tsx` as its header, which the Skills drawer above it shares (see
+  [skills.md](../skills.md)). An empty Archive says how sessions get there.
 - **Alternatives considered:** two lists at one level, each folding (built first); an Archive header as a bar from edge
   to edge, which read as a second title bar; keeping the Archive tree beside the webview; a second webview view; an
   Archive that resizes by dragging, left until it is missed.
@@ -195,6 +196,30 @@ The Sessions view drawn in a webview of our own.
   icon, which faded into the higher levels; a resting shade on every session, cards hung on a guide line under their
   project, which the user found heavy; VS Code's own list hover colour, too faint in most themes; a pressed step, darker
   while the pointer is down, which flashed.
+
+## An open row is shaded by its depth, and nesting is shown by indentation, never a guide line
+
+- **Problem:** nested lists (the Skills list's groups, skills and folders, a session's terminal processes) hung under a
+  thin guide line, which the user found noisy, and nothing marked which row was open, so in a long tree the expanded row
+  was lost among its closed siblings; one shade for every open row made nested open rows run together.
+- **Decision:** every open collapsible row is shaded by how deep it sits, one small step per level up to ten, starting
+  barely above the background, so each nested open row is a little stronger than the one it opened from and the third
+  level is still soft. That covers the Sessions list's project rows, a session row with its dropdown open, the Archive's
+  and the Skills list's headers, a skill group, a skill, a skill's folder, and a terminal and a process in a session's
+  dropdown. An open panel keeps a small gap under its row, so two open rows never touch. Nesting is shown by indentation
+  alone: a child's chevron sits under its parent's name. No list draws a guide line. The session in front keeps its own,
+  stronger shade when its dropdown is open, and the dropdown's button its open-button shade.
+- **Solution:** `@pkg/ui`'s `Collapsible` counts its depth through a React context (capped at 10) and sets
+  `--open-depth` on its root; its `CollapsibleTrigger` adds `data-panel-open:bg-open-depth`, and its
+  `CollapsibleContent` `*:first:mt-1`, so a new collapsible gets both without asking. `theme.css`'s `bg-open-depth`
+  mixes `--open-depth` steps of `--open-depth-step` (3%), apart from the 10% level step. A row whose trigger is only
+  part of it, a project's or a session's, shades its whole surface with `has-data-panel-open:bg-open-depth` in
+  `ROW_SURFACE`. Tree rows carry a little padding so the shade reads as a pill. `aggregor/no-indent-guide` fails a left
+  border (`border-l`, `border-s`, `border-x`) in `apps/webview` and `@pkg/ui`, and importing Base UI directly in
+  `apps/webview` is banned, so no collapsible skips `@pkg/ui`'s.
+- **Alternatives considered:** guide lines under each nested list, built first and removed; one level-1 shade for every
+  open row, which made nested open rows look alike; the view's 10% level step for depth, which made the third level
+  loud; a highlight written into each trigger's class list, which a new collapsible could forget.
 
 ## The accent is a setting: neutral by default, or the theme's badge, its terminal palette, or a colour
 

@@ -5,7 +5,7 @@ import {SessionTaskList} from "@/modules/sessions/components/sessionList/compone
 import {TerminalProcessList} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionDropdown/components/terminalProcessList/terminalProcessList.tsx";
 import {SESSION_DROPDOWN_LABELS} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionDropdown/sessionDropdown.constant.ts";
 import {useSessionDropdown} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionDropdown/sessionDropdown.hook.ts";
-import {COLLAPSIBLE_PANEL} from "@/modules/sessions/components/sessionList/sessionList.constant.ts";
+import {COLLAPSIBLE_PANEL} from "@/modules/sessions/sessions.constant.ts";
 import {CollapsibleContent} from "@pkg/ui/src/components/base/collapsible.tsx";
 
 import type {SessionTaskDto} from "@/dtos/session.dto.ts";

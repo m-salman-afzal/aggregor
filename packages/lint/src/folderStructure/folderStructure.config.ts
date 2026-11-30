@@ -48,6 +48,13 @@ const WEBVIEW_IMPORT_PATTERNS = [
       "and runs none of its code, so none of it may enter the webview's bundle."
   },
   {
+    group: ["@base-ui/*"],
+    message:
+      "Use @pkg/ui's component, never Base UI's directly: the design system carries the behaviour every screen shares, " +
+      "such as the open collapsible trigger's highlight, so a direct import would lose it. Import it from " +
+      "@pkg/ui/src/components/base/, adding it with `shadcn add` when it is missing."
+  },
+  {
     group: ["@pkg/vscode/*"],
     message:
       "The webview reaches the extension only through the Sessions view's messages (sessions.service.ts), never its " +

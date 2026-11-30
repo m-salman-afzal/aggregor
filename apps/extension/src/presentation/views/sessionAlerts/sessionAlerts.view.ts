@@ -77,8 +77,10 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
         const isClickFocus = (focusedAt: number) =>
           focusedAt >= notificationClosedAt - DESKTOP_NOTIFICATION.CLICK_FOCUS_MS;
         const clickFocuses = Stream.take(Stream.filter(SubscriptionRef.changes(windowFocusedAt), isClickFocus), 1);
-        const clickFocusResult = yield* Effect.result(
-          Effect.timeout(Stream.runCollect(clickFocuses), Duration.millis(DESKTOP_NOTIFICATION.CLICK_FOCUS_MS))
+        const clickFocusResult = yield* clickFocuses.pipe(
+          Stream.runCollect,
+          Effect.timeout(Duration.millis(DESKTOP_NOTIFICATION.CLICK_FOCUS_MS)),
+          Effect.result
         );
         if (Result.isFailure(clickFocusResult)) return false;
 

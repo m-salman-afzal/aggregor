@@ -5,7 +5,7 @@ import {LeftoverDot} from "@/modules/sessions/components/sessionList/components/
 import {ProjectSessionRows} from "@/modules/sessions/components/sessionList/components/projectGroup/components/projectSessionRows.tsx";
 import {useProjectGroup} from "@/modules/sessions/components/sessionList/components/projectGroup/projectGroup.hook.ts";
 import {RowActions} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.tsx";
-import {COLLAPSIBLE_PANEL} from "@/modules/sessions/components/sessionList/sessionList.constant.ts";
+import {COLLAPSIBLE_PANEL} from "@/modules/sessions/sessions.constant.ts";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@pkg/ui/src/components/base/collapsible.tsx";
 
 import type {SessionListId} from "@/modules/sessions/sessions.type.ts";

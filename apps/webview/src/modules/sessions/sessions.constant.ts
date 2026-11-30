@@ -12,6 +12,7 @@ import {
   GitBranchIcon,
   GitPullRequestIcon,
   ImportIcon,
+  ListPlusIcon,
   LinkIcon,
   PencilIcon,
   PlusIcon,
@@ -29,6 +30,7 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW} from "@pkg/constants/src/sessionsView.constant.ts";
+import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
 
 import type {RowAction} from "@/modules/sessions/sessions.type.ts";
@@ -106,6 +108,11 @@ export const ROW_ACTIONS = {
   },
   COPY_SESSION_ID: {commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID, icon: CopyIcon, label: "Copy Session ID"},
   IMPORT_SESSIONS: {commandId: SESSION_COMMANDS.IMPORT, icon: ImportIcon, label: SESSION_IMPORT_LABELS.MENU},
+  INSTALL_AGENT_SKILL: {
+    commandId: AGENT_SKILL_COMMANDS.INSTALL,
+    icon: ListPlusIcon,
+    label: AGENT_SKILL_LABELS.INSTALL_MENU
+  },
   LINK_PULL_REQUEST: {
     commandId: GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
     icon: LinkIcon,
@@ -210,3 +217,13 @@ export const LIST_ACTION_GROUPS = {
   [SESSION_LISTS.ARCHIVE]: [[ROW_ACTIONS.STOP_ARCHIVED_AGENTS]],
   [SESSION_LISTS.SESSIONS]: [[ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING]]
 } as const;
+
+export const SESSIONS_ACTION_GROUPS_WITH_AGENT_SKILL = [
+  ...LIST_ACTION_GROUPS[SESSION_LISTS.SESSIONS],
+  [ROW_ACTIONS.INSTALL_AGENT_SKILL]
+] as const;
+
+// A panel clips what it holds while it moves, so focus rings inside it are drawn inset.
+export const COLLAPSIBLE_PANEL =
+  "h-(--collapsible-panel-height) overflow-hidden data-ending-style:h-0 data-starting-style:h-0 " +
+  "motion-ok:transition-[height] motion-ok:duration-200 motion-ok:ease-out";

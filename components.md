@@ -248,6 +248,19 @@ heading there. Update this file in the same commit as a change that adds, remove
   signed-out gh asks once…" in `decisions/sessions/pullRequests.md`: VS Code's GitHub sign-in with our own API calls,
   and a gh Aggregor downloads itself.
 
+### skills CLI
+
+- **What it is:** Vercel's agent skills installer (`skills` on npm), run with the user's `npx`; Aggregor never ships it,
+  and needs Node.js on `PATH` only for it.
+- **What we use:** `npx skills add m-salman-afzal/aggregor --skill aggregor --global --yes` and
+  `npx skills update aggregor --global --yes`, in the setup terminal when the user installs or updates the agent skill
+  (`application/services/skill.service.ts`); it reads `skills/aggregor/SKILL.md` from the repo's default branch, links
+  one copy into each agent's folder it finds, and sends its own anonymous telemetry, from which skills.sh lists skills.
+- **Why:** it already knows every agent's skill folders and keeps installed skills up to date, so Aggregor writes no
+  agent folder itself.
+- **Alternatives:** "The skills CLI installs the agent skill from the repo…" in `decisions/agentApi.md`: Aggregor
+  writing the skill and linking Claude Code's folder itself.
+
 ### GitHub Pull Requests extension
 
 - **What it is:** GitHub's VS Code extension for pull requests (`GitHub.vscode-pull-request-github`), when the user has
@@ -288,8 +301,10 @@ heading there. Update this file in the same commit as a change that adds, remove
   (`Schema.TaggedError`, one per key of a file's errors class, through `@pkg/errors`' `TaggedErrors`), entities, enum
   value objects and argument decoding; `Result`; `Stream`, `SubscriptionRef`, `PubSub` and `Schedule`; `Config`;
   `Tracer` and `Logger` for the trace log (`infrastructure/logger/traceLog.layer.ts`); and the unstable `effect/sql`,
-  `effect/process` (`ChildProcess`), `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`) and
-  `effect/reactivity`, each allowed by name in `packages/tsconfigs/tsconfig.base.json`.
+  `effect/process` (`ChildProcess`), `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`),
+  `effect/reactivity`, and `effect/http` (`HttpServer`, `HttpRouter`, `HttpServerRequest`, `HttpServerResponse`) with
+  `effect/net`'s `NetAddress` for the agent API, each allowed by name in `packages/tsconfigs/tsconfig.base.json`;
+  `Schema.toJsonSchemaDocument` writes each command's request JSON Schema for the agent API's `GET /commands`.
 - **Why:** "Effect 4" records no reason for the choice; it is what gives every function its span and every failure a
   typed error.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -300,8 +315,11 @@ heading there. Update this file in the same commit as a change that adds, remove
 - **What it is:** Effect's Node.js implementations of its platform services.
 - **What we use:** 4.1.4: `NodeServices.layer`, for `FileSystem`, `Path` and `ChildProcessSpawner`: each infrastructure
   layer that reads one gives it to itself, and `infrastructure/di/app.layer.ts` gives it to the application services,
-  for `Path`.
-- **Why:** the code asks for Effect's platform services, and this layer provides them in the extension host.
+  for `Path`. `NodeHttpServer.make`, on a `node:http` server listening on `api.sock`, is the agent API's `HttpServer`
+  (`infrastructure/services/http/agentApiServer.infraService.ts`).
+- **Why:** the code asks for Effect's platform services, and this layer provides them in the extension host. The agent
+  API's routes are an `HttpRouter`, so the server that runs them is Effect's too (see "The agent API is HTTP on a Unix
+  socket the first window owns").
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: `node:fs` and `node:child_process` directly, or execa.
 
@@ -589,9 +607,9 @@ the theme and the base components.
 ### bumpp
 
 - **What it is:** a version bump tool.
-- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json` and the
-  root `package.json`, commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into
-  dev, with no tag.
+- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
+  `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), commits
+  `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.
 - **Why:** not recorded; "`bumpp` for version bumps" records what `pnpm bump` does.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: changesets, release-please, or `pnpm version`.

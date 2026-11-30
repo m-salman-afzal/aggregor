@@ -9,7 +9,7 @@ export const HOVER_ACTION_BAR =
 
 export const ROW_SURFACE =
   "group/row relative flex min-w-0 items-center rounded-lg bg-level transition-colors duration-150 " +
-  "hover:[--level:1] has-focus-visible:[--level:1] has-data-popup-open:[--level:1]";
+  "hover:[--level:1] has-focus-visible:[--level:1] has-data-popup-open:[--level:1] has-data-panel-open:bg-open-depth";
 
 export const HEADER_SURFACE = "group/row relative flex min-w-0 items-center";
 

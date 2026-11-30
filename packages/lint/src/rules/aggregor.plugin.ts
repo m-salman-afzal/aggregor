@@ -8,6 +8,7 @@ import {kindFolderRule} from "@pkg/lint/src/rules/kindFolder.rule.ts";
 import {maxLinesPerFunctionRule} from "@pkg/lint/src/rules/maxLinesPerFunction.rule.ts";
 import {minimalScrollbarRule} from "@pkg/lint/src/rules/minimalScrollbar.rule.ts";
 import {moduleBoundaryRule} from "@pkg/lint/src/rules/moduleBoundary.rule.ts";
+import {noIndentGuideRule} from "@pkg/lint/src/rules/noIndentGuide.rule.ts";
 import {noPassThroughRule} from "@pkg/lint/src/rules/noPassThrough.rule.ts";
 import {oneLineCommentRule} from "@pkg/lint/src/rules/oneLineComment.rule.ts";
 import {singleConsumerRule} from "@pkg/lint/src/rules/singleConsumer.rule.ts";
@@ -26,6 +27,7 @@ export default definePlugin({
     "max-lines-per-function": maxLinesPerFunctionRule,
     "minimal-scrollbar": minimalScrollbarRule,
     "module-boundary": moduleBoundaryRule,
+    "no-indent-guide": noIndentGuideRule,
     "no-pass-through": noPassThroughRule,
     "one-line-comment": oneLineCommentRule,
     "single-consumer": singleConsumerRule,
