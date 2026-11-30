@@ -56,7 +56,8 @@ export class WorkspaceService extends Context.Service<WorkspaceService>()(
       const startShownProjectSync = Effect.fn("WorkspaceService.startShownProjectSync")(function* () {
         yield* Effect.forkScoped(
           // A switch takes about a second, so only the last session viewed during one is switched to next.
-          SubscriptionRef.changes(terminalInfraService.viewedSessionId).pipe(
+          terminalInfraService.viewedSessionId.pipe(
+            SubscriptionRef.changes,
             Stream.buffer({capacity: 1, strategy: "sliding"}),
             Stream.runForEach((viewedSessionIdResult) =>
               Result.match(viewedSessionIdResult, {onFailure: () => Effect.void, onSuccess: showSessionProject})

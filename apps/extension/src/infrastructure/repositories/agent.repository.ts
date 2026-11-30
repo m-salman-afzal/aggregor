@@ -13,12 +13,18 @@ import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 import type {AgentIdValueObject} from "@/valueObjects/agentId.valueObject.ts";
 
 const AgentSettingSchema = Schema.Struct({
-  args: Schema.optional(Schema.Array(Schema.String)),
+  args: Schema.String.pipe(Schema.Array, Schema.optional),
   command: Schema.optional(Schema.NonEmptyString),
   env: Schema.optional(EnvironmentVariablesValueObjectSchema),
   icon: Schema.optional(Schema.String.check(Schema.isPattern(AGENT_ICON.FILE_PATTERN))),
   name: Schema.optional(Schema.NonEmptyString),
-  resumeArgs: Schema.optional(Schema.Array(Schema.String))
+  resumeArgs: Schema.String.pipe(Schema.Array, Schema.optional),
+  skillFolders: Schema.optional(
+    Schema.Struct({
+      global: Schema.String.pipe(Schema.Array, Schema.optional),
+      project: Schema.String.pipe(Schema.Array, Schema.optional)
+    })
+  )
 });
 
 export class AgentRepository extends Context.Service<AgentRepository>()(
@@ -42,14 +48,17 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
           const agentSettingFields = yield* Schema.decodeUnknownEffect(AgentSettingSchema)(agentSetting);
           const agentArguments = agentSettingFields.args === undefined ? [] : agentSettingFields.args;
           const agentIcon = yield* resolveAgentIconPath(agentSettingFields.icon);
+          const skillFolders = agentSettingFields.skillFolders === undefined ? {} : agentSettingFields.skillFolders;
 
           return yield* Schema.decodeEffect(AgentEntity)({
             args: agentArguments,
             command: agentSettingFields.command === undefined ? agentKey : agentSettingFields.command,
             environmentVariables: agentSettingFields.env === undefined ? {} : agentSettingFields.env,
+            globalSkillFolders: skillFolders.global === undefined ? [] : skillFolders.global,
             icon: agentIcon,
             id: agentKey,
             name: agentSettingFields.name === undefined ? agentKey : agentSettingFields.name,
+            projectSkillFolders: skillFolders.project === undefined ? [] : skillFolders.project,
             resumeArgs: agentSettingFields.resumeArgs === undefined ? agentArguments : agentSettingFields.resumeArgs
           });
         },

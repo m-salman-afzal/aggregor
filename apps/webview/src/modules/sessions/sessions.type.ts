@@ -65,6 +65,7 @@ export type UserInput =
   | {
       readonly _tag: typeof USER_INPUT_TAGS.QUESTION;
       readonly answers: readonly UserInputAnswer[];
+      readonly cancelLabel?: string;
       readonly onConfirm: () => void;
       readonly title: string;
     }

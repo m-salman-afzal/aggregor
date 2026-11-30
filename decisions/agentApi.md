@@ -10,8 +10,8 @@ the agent how to call it.
 - **Decision:** the extension serves an HTTP API, and a skill tells the agent to call it with `curl`. Every agent CLI
   runs shell commands and reads skills, so one API serves them all, with nothing to install or register per agent, and
   the API runs inside the window that already holds the commands and the data.
-- **Solution:** `AgentApiView` (`presentation/views/agentApi/agentApi.view.ts`) serves the routes; the skill is written
-  apart from the extension.
+- **Solution:** `AgentApiView` (`presentation/views/agentApi/agentApi.view.ts`) serves the routes; the skill is
+  `skills/aggregor/SKILL.md`, published apart from the extension.
 - **Alternatives considered:**
   - An MCP server, over stdio or HTTP: each agent CLI registers MCP servers in its own config, and a stdio server would
     be a second process that still has to reach the window that runs the commands.
@@ -74,14 +74,14 @@ the agent how to call it.
 - **Problem:** an agent needs the ids and paths a command takes: the projects, their sessions, the agents.
 - **Decision:** read routes call the same controller functions the Sessions view draws from and return their DTOs as
   JSON, so the agent sees what the user sees, from the same use cases.
-- **Solution:** `GET /projects` (each project with its first page of sessions),
-  `GET /projects/sessions?projectPath= &shownPageCount=` (one project with that many pages, as Show more asks),
-  `GET /archive` (each project with its archived sessions), `GET /agents`,
+- **Solution:** `GET /projects` (the listed projects, as the Sessions list posts them first),
+  `GET /projects/sessions?projectPath= &shownPageCount=` (one project with that many pages of sessions, as each
+  project's rows and Show more ask), `GET /archive` (each project with its archived sessions), `GET /agents`,
   `GET /projects/importable-sessions?projectPath=`, `GET /projects/branches?projectPath=` (after fetching origin),
   `GET /projects/leftovers?projectPath=`, `GET /sessions/pull-requests?sessionId=`, `GET /sessions/processes?sessionId=`
-  (one reading of what a session's dropdown lists, from `SessionProcessService.getSessionProcesses`) and
-  `GET /review-comments`. A missing or invalid query answers 400 `InvalidArguments`; a failed read 422
-  `{"error": "ReadFailed", "message": <its error's tag>}`.
+  (one reading of what a session's dropdown lists, from `SessionProcessService.getSessionProcesses`),
+  `GET /review-comments` and `GET /skills` (the Skills list's agent skills). A missing or invalid query answers 400
+  `InvalidArguments`; a failed read 422 `{"error": "ReadFailed", "message": <its error's tag>}`.
 
 ## An agent adds a project by its path
 
@@ -122,30 +122,51 @@ the agent how to call it.
   after showing the user the current values and getting their agreement. The panel's alignment is window layout, not a
   setting, so the skill tells the agent to have the user run **Set Panel Alignment to Right**. Aggregor has no code for
   it: an agent edits a settings file as well as any command would.
-- **Solution:** the "VS Code's look" section of `AGENT_SKILL.TEXT`, with the settings file's place on Linux and macOS
-  and for a profile. Themes, icon themes and fonts stay out: they need extensions or fonts the user may not have.
+- **Solution:** the "VS Code's look" section of `skills/aggregor/SKILL.md`, with the settings file's place on Linux and
+  macOS and for a profile. Themes, icon themes and fonts stay out: they need extensions or fonts the user may not have.
 - **Alternatives considered:** an `aggregorApp.applyLayout` command that wrote `workbench.sideBar.location` and
   `workbench.activityBar.location` through VS Code and ran `workbench.action.positionPanelBottom` and
   `workbench.action.alignPanelRight`: a port, an infra service and a command for what a settings edit does, and it could
   only cover the two layout settings it was written for.
 
-## Aggregor writes its agent skill to both skill folders on every start
+## The skills CLI installs the agent skill from the repo, and Aggregor offers each update
 
 - **Problem:** an agent only calls the API when a skill tells it how, each agent CLI reads skills from its own folder,
-  and the skill has to name the socket of the build that runs the session: `~/.aggregor`'s for the installed build,
-  `~/.aggregorDev`'s for F5's.
-- **Decision:** when the window starts, Aggregor writes `skills/aggregor/SKILL.md` into Claude Code's folder
-  (`~/.claude`, or `$CLAUDE_CONFIG_DIR`) and into `~/.agents`, which Codex and the others read, rewriting a file only
-  when its text differs. The text is the same for every build: it reads the socket from `AGGREGOR_API_SOCKET`, which
-  every agent's and folder shell's tmux session gets set to its build's socket, and falls back to
-  `~/.aggregor/api.sock`. A failed write is logged as a warning and never stops the window.
-- **Solution:** the text is `AGENT_SKILL.TEXT` (`@pkg/constants/src/agentApi.constant.ts`): the calls, the reads, and a
-  use case per user request (sessions, projects, pull requests, review comments, commit, agents and settings) naming its
-  command and fields, with each command id and route taken from its constant so a rename reaches the skill;
-  `AgentSkillService.installAgentSkill`, which `BackgroundJobs` starts, hands it to
-  `IAgentSkillInfraService.writeAgentSkill`. `SessionAgentUtils` and `FolderShellUtils` pass
-  `-e AGGREGOR_API_SOCKET=<socket>` to `tmux new-session`, from `AgentApiSocketUtils.getAgentApiSocketPath`, which the
-  server listens on too. An agent or shell started before the change has no variable until it starts again.
-- **Alternatives considered:** a Connect Agents button the user presses to write the skill, one more step before an
-  agent can help; the socket's path written into the skill's text, which F5's and the verify skill's builds would
-  overwrite with their own on every start.
+  the skill has to name the socket of the build that runs the session (`~/.aggregor`'s for the installed build,
+  `~/.aggregorDev`'s for F5's), writing into the user's agent folders is the user's call, and an installed skill must
+  follow the extension's releases.
+- **Decision:** the skill is published, not written by the extension: `skills/aggregor/SKILL.md` in the public repo,
+  installed and updated with the `skills` CLI (`npx skills`), which knows every agent's folders, links one copy into
+  each, and lists the skill on skills.sh. Nothing runs until the user agrees. The first time the Sessions view loads
+  with the skill missing, its webview asks in a dialog (**Install** or **Not now**), once; after that, **Install Agent
+  Skill** in the Sessions list's … menu offers it while it is missing. Install runs
+  `npx skills add m-salman-afzal/aggregor --skill aggregor --global --yes` in a terminal, so the CLI picks the agents it
+  finds. The skill's frontmatter carries `metadata.version`, which `pnpm bump` sets with the extension's, and the CLI
+  reads the repo's default branch, `main`, which only moves on a release. At each window start, an installed skill older
+  than the extension, or without a version, gets a notification whose **Update** runs
+  `npx skills update aggregor --global --yes` in a terminal. Without `npx` on PATH, Install and Update fail with a
+  notification asking for Node.js. The text is the same for every build: it reads the socket from `AGGREGOR_API_SOCKET`,
+  which every agent's and folder shell's tmux session gets set to its build's socket, and falls back to
+  `~/.aggregor/api.sock`.
+- **Solution:** `skills/aggregor/SKILL.md`: the calls, the reads, a use case per user request (sessions, projects, pull
+  requests, review comments, commit, agents and settings) naming its command and fields, and VS Code's preferred look;
+  its command ids and routes are written out, so a renamed command has to be renamed there too.
+  `aggregorApp.installAgentSkill` and `aggregorApp.updateAgentSkill` (`SkillController`) run
+  `SkillService.installAgentSkill` and `updateAgentSkill`, which open the setup terminal, in the home folder where no
+  project's `devEngines` stops npx, with the CLI's command line, or fail with `NpxUnavailableError`. The skill counts as
+  installed while one of the agents' global skill folders (their `skillFolders.global` in `aggregorApp.agents`) holds
+  `aggregor/SKILL.md`; `SkillInfraService.readInstalledSkillVersion` reads its version, `readAppVersion` the
+  extension's, and `SkillDomainService.isSkillVersionOlder` compares them. `SkillNoticesView` checks once as it starts
+  and shows the notice; `isAgentSkillInstalled` rides on the Sessions view's `AgentsDrawn` message, drawn again each
+  time a setup terminal closes. The webview keeps whether it asked in its own saved state, as it does the worktree trust
+  hint. `SessionAgentUtils` and `FolderShellUtils` pass `-e AGGREGOR_API_SOCKET=<socket>` to `tmux new-session`, from
+  `AgentApiSocketUtils.getAgentApiSocketPath`, which the server listens on too. An agent or shell started before the
+  change has no variable until it starts again.
+- **Alternatives considered:** the extension writing `~/.agents/skills/aggregor/SKILL.md` and linking Claude Code's
+  folder to it, from the text in a constant whose command ids and routes came from their constants: code per agent's
+  folders that the skills CLI already has, and no listing on skills.sh; a copy in each folder, which OpenCode, reading
+  both, loaded twice; running `npx skills update` at start without asking; comparing the CLI's stored hash of the
+  skill's folder with GitHub's, a network call from a background job, where the version is in the file; writing the
+  skill on every start without asking, which put files in the user's agent folders they never agreed to; only a menu
+  item, which the user would never find; the socket's path written into the skill's text, which F5's and the verify
+  skill's builds would overwrite with their own on every start.

@@ -248,6 +248,19 @@ heading there. Update this file in the same commit as a change that adds, remove
   signed-out gh asks once…" in `decisions/sessions/pullRequests.md`: VS Code's GitHub sign-in with our own API calls,
   and a gh Aggregor downloads itself.
 
+### skills CLI
+
+- **What it is:** Vercel's agent skills installer (`skills` on npm), run with the user's `npx`; Aggregor never ships it,
+  and needs Node.js on `PATH` only for it.
+- **What we use:** `npx skills add m-salman-afzal/aggregor --skill aggregor --global --yes` and
+  `npx skills update aggregor --global --yes`, in the setup terminal when the user installs or updates the agent skill
+  (`application/services/skill.service.ts`); it reads `skills/aggregor/SKILL.md` from the repo's default branch, links
+  one copy into each agent's folder it finds, and sends its own anonymous telemetry, from which skills.sh lists skills.
+- **Why:** it already knows every agent's skill folders and keeps installed skills up to date, so Aggregor writes no
+  agent folder itself.
+- **Alternatives:** "The skills CLI installs the agent skill from the repo…" in `decisions/agentApi.md`: Aggregor
+  writing the skill and linking Claude Code's folder itself.
+
 ### GitHub Pull Requests extension
 
 - **What it is:** GitHub's VS Code extension for pull requests (`GitHub.vscode-pull-request-github`), when the user has
@@ -594,9 +607,9 @@ the theme and the base components.
 ### bumpp
 
 - **What it is:** a version bump tool.
-- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json` and the
-  root `package.json`, commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into
-  dev, with no tag.
+- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
+  `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), commits
+  `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.
 - **Why:** not recorded; "`bumpp` for version bumps" records what `pnpm bump` does.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: changesets, release-please, or `pnpm version`.

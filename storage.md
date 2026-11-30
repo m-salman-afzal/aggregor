@@ -3,10 +3,10 @@
 What the extension stores, where, and why. Add an entry whenever something new is stored, and keep every entry to what
 is stored now.
 
-Everything but the user settings it writes, its agent skill files and the Sessions view's webview state lives in the
-Aggregor folder, `~/.aggregor` (or `$AGGREGOR_HOME`), which only its owner can read. Every window and every VS Code
-profile shares it, and it survives reloads, restarts and extension updates. The build F5 runs keeps its own,
-`~/.aggregorDev`, and `$AGGREGOR_DATABASE_FILE` puts the database elsewhere, with `aggregor-pty.log` beside it.
+Everything but the user settings it writes and the Sessions view's webview state lives in the Aggregor folder,
+`~/.aggregor` (or `$AGGREGOR_HOME`), which only its owner can read. Every window and every VS Code profile shares it,
+and it survives reloads, restarts and extension updates. The build F5 runs keeps its own, `~/.aggregorDev`, and
+`$AGGREGOR_DATABASE_FILE` puts the database elsewhere, with `aggregor-pty.log` beside it.
 
 ## `data/aggregor.db`
 
@@ -179,25 +179,15 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
   each feature for the rest, and `GET /settings`.
 - **Cleaned up:** by the user, like any setting.
 
-## Agent skill files
-
-- **Holds:** `skills/aggregor/SKILL.md` in Claude Code's folder (`~/.claude`, or `$CLAUDE_CONFIG_DIR`) and in
-  `~/.agents`: the `aggregor` skill, which tells an agent how to call the agent API. Its text is the same for every
-  build, and reads the socket from `$AGGREGOR_API_SOCKET`.
-- **Written by:** `AgentSkillInfraService`, each time a window starts, only when a file's text differs; a failed write
-  is logged.
-- **Read by:** Claude Code, and Codex and the other agents that read `~/.agents/skills`.
-- **Why:** outside the Aggregor folder, since each agent reads skills only from its own folder.
-- **Cleaned up:** never; an uninstalled Aggregor leaves them, and deleting them is safe, since the next start writes
-  them again.
-
 ## The Sessions view's webview state
 
 - **Holds:** the lists the user folded away in the Sessions view (the Archive, until the user opens it), the projects
   folded away in each list, keyed by the list and the project's path, the id of the last session in front, whose row
-  stays marked, and whether the user hid New Session's worktree trust hint (Don't show again).
+  stays marked, whether the user hid New Session's worktree trust hint (Don't show again), and whether the view has
+  offered the agent skill.
 - **Written by:** `apps/webview`'s `sessions.store.ts`, through `sessions.service.ts` and the webview API's `setState`,
-  each time a list or a project folds or unfolds, another session comes to the front, or the hint is hidden.
+  each time a list or a project folds or unfolds, another session comes to the front, the hint is hidden, or the view
+  offers the agent skill.
 - **Read by:** the webview's `sessions.store.ts`, with `getState`, when its page loads, which it does again each time VS
   Code shows the view after hiding it.
 - **Why:** VS Code keeps a webview's state for it, so the view looks as it was left when its page reloads, without a

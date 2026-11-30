@@ -143,7 +143,7 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
         const changedSessions = yield* watchChangedSessions();
         const heldStatusChanges = Stream.flatMap(
           Stream.groupByKey(changedSessions, (changedSession) => changedSession.id),
-          ([, sessionWrites]) => Stream.unwrap(holdStatusChanges(sessionWrites)),
+          ([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap),
           {concurrency: "unbounded"}
         );
 

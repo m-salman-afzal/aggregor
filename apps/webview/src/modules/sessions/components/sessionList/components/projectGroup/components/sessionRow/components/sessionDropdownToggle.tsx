@@ -7,6 +7,7 @@ import {CollapsibleTrigger} from "@pkg/ui/src/components/base/collapsible.tsx";
 // It lies over the row's button, under its status icon, rather than inside it, since a button can't hold one.
 export const SessionDropdownToggle = () => (
   <CollapsibleTrigger
+    className="data-panel-open:bg-lift-3"
     render={
       <Button
         aria-label={SESSION_DROPDOWN_TOGGLE_LABEL}

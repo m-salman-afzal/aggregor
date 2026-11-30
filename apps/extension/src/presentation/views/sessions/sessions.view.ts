@@ -2,6 +2,7 @@ import {Array, Context, Effect, Latch, Layer, Match, Schema, Stream, Subscriptio
 
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
@@ -33,6 +34,7 @@ const SessionsWebviewMessageSchema = Schema.TaggedUnion({
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_IMPORTABLE_SESSIONS]: {projectPath: Schema.String},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_LEFTOVERS]: {projectPath: Schema.String},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_PULL_REQUESTS]: {sessionId: Schema.String},
+  [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_SKILLS]: {},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.READY]: {},
   [SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND]: {
     commandArgument: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
@@ -51,6 +53,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
     make: Effect.fn("SessionsView.make")(function* () {
       const sessionController = yield* SessionController;
       const sessionProcessController = yield* SessionProcessController;
+      const skillController = yield* SkillController;
       const sessionsDrawingUtils = yield* SessionsDrawingUtils;
       const sessionsPageUtils = yield* SessionsPageUtils;
       const vsCodeApi = yield* VsCodeApi;
@@ -146,6 +149,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
               sessionsDrawingUtils.drawLeftovers(listLeftovers.projectPath),
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_PULL_REQUESTS]: (listPullRequests) =>
               sessionsDrawingUtils.drawPullRequests(listPullRequests.sessionId),
+            [SESSIONS_WEBVIEW_MESSAGE_TAGS.LIST_SKILLS]: () => sessionsDrawingUtils.drawSkills,
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.READY]: () => drawWholePage(),
             [SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND]: (runCommand) =>
               runRowCommand(runCommand.commandId, runCommand.commandArgument),
@@ -250,7 +254,10 @@ export class SessionsView extends Context.Service<SessionsView>()(
           Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
         )
       );
+      const agentSkillInstalls = yield* skillController.watchAgentSkillInstallsForSessionsView;
+
       yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));
+      yield* Effect.forkScoped(Stream.runForEach(agentSkillInstalls, () => redrawAgents()));
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 
@@ -262,6 +269,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
     Layer.provide([
       SessionController.layer,
       SessionProcessController.layer,
+      SkillController.layer,
       SessionsDrawingUtils.layer,
       SessionsPageUtils.layer
     ])

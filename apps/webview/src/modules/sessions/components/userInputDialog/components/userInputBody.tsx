@@ -42,7 +42,7 @@ export const UserInputBody = (props: UserInputBodyProps) => {
   if (props.userInput._tag === USER_INPUT_TAGS.WORKING_TREE)
     return <WorkingTreeInput onCancel={props.onCancel} userInput={props.userInput} />;
   if (props.userInput._tag === USER_INPUT_TAGS.QUESTION)
-    return <QuestionInput answers={props.userInput.answers} onCancel={props.onCancel} onChoose={props.onChoose} />;
+    return <QuestionInput onCancel={props.onCancel} onChoose={props.onChoose} userInput={props.userInput} />;
   if (props.userInput._tag === USER_INPUT_TAGS.PROJECT_SETTINGS)
     return (
       <ProjectSettingsInput

@@ -13,6 +13,7 @@ import {SessionAlertController} from "@/controllers/sessionAlert.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
 import {SettingsController} from "@/controllers/settings.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {ApplicationLayer} from "@/di/app.layer.ts";
 import {TraceLogLayer} from "@/logger/traceLog.layer.ts";
@@ -23,6 +24,7 @@ import {RequiredToolsNoticesView} from "@/views/requiredToolsNotices/requiredToo
 import {ReviewCommentsView} from "@/views/reviewComments/reviewComments.view.ts";
 import {SessionAlertsView} from "@/views/sessionAlerts/sessionAlerts.view.ts";
 import {SessionsView} from "@/views/sessions/sessions.view.ts";
+import {SkillNoticesView} from "@/views/skillNotices/skillNotices.view.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -42,11 +44,13 @@ const PresentationLayer = Layer.mergeAll(
   SessionImportController.layer,
   SessionProcessController.layer,
   SettingsController.layer,
+  SkillController.layer,
   WorktreeController.layer,
   SessionsView.layer,
   SessionAlertsView.layer,
   GitHubCliNoticesView.layer,
   RequiredToolsNoticesView.layer,
+  SkillNoticesView.layer,
   FolderShellProfileView.layer,
   ReviewCommentsView.layer,
   AgentApiView.layer

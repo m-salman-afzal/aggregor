@@ -1,3 +1,5 @@
+import {homedir} from "node:os";
+
 import {NodeServices} from "@effect/platform-node";
 import {Array, Context, Effect, Layer, Result, Stream, SubscriptionRef} from "effect";
 
@@ -74,12 +76,14 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
         });
       });
 
+      // In the home folder, since a project's package.json can make npx refuse to run in it (devEngines).
       const openSetupTerminal = Effect.fn("TerminalInfraService.openSetupTerminal")(function* (commandLine: string) {
         yield* Effect.annotateCurrentSpan({commandLine});
 
         yield* Effect.sync(() => {
           vsCodeApi.window
             .createTerminal({
+              cwd: homedir(),
               name: SETUP_TERMINAL.NAME,
               shellArgs: ["-c", `${commandLine}${SETUP_TERMINAL.CLOSE_PROMPT}`],
               shellPath: SETUP_TERMINAL.SHELL

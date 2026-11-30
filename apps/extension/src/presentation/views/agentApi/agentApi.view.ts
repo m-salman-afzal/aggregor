@@ -2,12 +2,14 @@ import {Context, Effect, Layer, Schema, Stream, String} from "effect";
 import {HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse} from "effect/http";
 
 import {AgentController} from "@/controllers/agent.controller.ts";
+import {ProjectController} from "@/controllers/project.controller.ts";
 import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {ReviewCommentController} from "@/controllers/reviewComment.controller.ts";
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
 import {SessionProcessController} from "@/controllers/sessionProcess.controller.ts";
 import {SettingsController} from "@/controllers/settings.controller.ts";
+import {SkillController} from "@/controllers/skill.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
 import {
@@ -30,6 +32,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
   {
     make: Effect.fn("AgentApiView.make")(function* () {
       const agentController = yield* AgentController;
+      const projectController = yield* ProjectController;
       const pullRequestController = yield* PullRequestController;
       const reviewCommentController = yield* ReviewCommentController;
       const registerCommandMiddleware = yield* RegisterCommandMiddleware;
@@ -37,6 +40,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
       const sessionImportController = yield* SessionImportController;
       const sessionProcessController = yield* SessionProcessController;
       const settingsController = yield* SettingsController;
+      const skillController = yield* SkillController;
       const worktreeController = yield* WorktreeController;
       const httpServer = yield* HttpServer.HttpServer;
       const httpRouter = yield* HttpRouter.make;
@@ -116,9 +120,9 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
       );
 
       const listProjects = Effect.fn("AgentApiView.listProjects", {root: true})(function* () {
-        const projectsWithSessions = yield* sessionController.listProjectsWithSessionsForSessionsView({});
+        const projectListItems = yield* projectController.listProjectsForSessionsView;
 
-        return HttpServerResponse.jsonUnsafe(projectsWithSessions);
+        return HttpServerResponse.jsonUnsafe(projectListItems);
       }, Effect.catch(respondWithReadFailure));
 
       const listArchive = Effect.fn("AgentApiView.listArchive", {root: true})(function* () {
@@ -246,6 +250,12 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         return HttpServerResponse.jsonUnsafe(reviewComments);
       }, Effect.catch(respondWithReadFailure));
 
+      const listSkills = Effect.fn("AgentApiView.listSkills", {root: true})(function* () {
+        const skillList = yield* skillController.listSkillsForSessionsView;
+
+        return HttpServerResponse.jsonUnsafe(skillList);
+      }, Effect.catch(respondWithReadFailure));
+
       yield* httpRouter.addAll([
         HttpRouter.route("GET", AGENT_API_ROUTES.COMMANDS, listCommands()),
         HttpRouter.route("POST", AGENT_API_ROUTES.COMMAND, runCommand),
@@ -253,6 +263,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         HttpRouter.route("GET", AGENT_API_ROUTES.ARCHIVE, listArchive()),
         HttpRouter.route("GET", AGENT_API_ROUTES.AGENTS, listAgents()),
         HttpRouter.route("GET", AGENT_API_ROUTES.SETTINGS, listSettings()),
+        HttpRouter.route("GET", AGENT_API_ROUTES.SKILLS, listSkills()),
         HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_IMPORTABLE_SESSIONS, listImportableSessions()),
         HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_BRANCHES, listProjectBranches()),
         HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_LEFTOVERS, listProjectLeftovers()),
@@ -271,12 +282,14 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
   public static readonly layer = Layer.effect(this, this.make()).pipe(
     Layer.provide([
       AgentController.layer,
+      ProjectController.layer,
       PullRequestController.layer,
       ReviewCommentController.layer,
       SessionController.layer,
       SessionImportController.layer,
       SessionProcessController.layer,
       SettingsController.layer,
+      SkillController.layer,
       WorktreeController.layer,
       RegisterCommandMiddleware.layer
     ])

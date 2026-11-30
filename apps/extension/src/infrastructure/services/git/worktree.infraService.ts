@@ -50,8 +50,8 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           );
           const [standardOutput, errorOutput, exitCode] = yield* Effect.all(
             [
-              Stream.mkString(Stream.decodeText(gitProcess.stdout)),
-              Stream.mkString(Stream.decodeText(gitProcess.stderr)),
+              gitProcess.stdout.pipe(Stream.decodeText(), Stream.mkString),
+              gitProcess.stderr.pipe(Stream.decodeText(), Stream.mkString),
               gitProcess.exitCode
             ],
             {concurrency: "unbounded"}

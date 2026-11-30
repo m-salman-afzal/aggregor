@@ -12,12 +12,18 @@ import {SETTING_KEYS} from "@pkg/constants/src/settings.constant.ts";
 import {SESSION_OPEN_PLACES} from "@pkg/constants/src/terminal.constant.ts";
 
 const AgentSettingDtoSchema = Schema.Struct({
-  args: Schema.optionalKey(Schema.Array(Schema.String)),
+  args: Schema.String.pipe(Schema.Array, Schema.optionalKey),
   command: Schema.optionalKey(Schema.NonEmptyString),
   env: Schema.optionalKey(EnvironmentVariablesValueObjectSchema),
   icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(AGENT_ICON.FILE_PATTERN))),
   name: Schema.optionalKey(Schema.NonEmptyString),
-  resumeArgs: Schema.optionalKey(Schema.Array(Schema.String))
+  resumeArgs: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+  skillFolders: Schema.optionalKey(
+    Schema.Struct({
+      global: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+      project: Schema.String.pipe(Schema.Array, Schema.optionalKey)
+    })
+  )
 });
 
 // Each aggregorApp.* setting in package.json's contributes.configuration, typed as it declares it.

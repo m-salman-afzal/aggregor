@@ -1115,7 +1115,7 @@ export class SessionService extends Context.Service<SessionService>()(
       // Showing another session's folder changes the workspace's folders but lists the same projects; a failed read passes.
       const watchProjectListChanges = Effect.fn("SessionService.watchProjectListChanges")(function* () {
         const listedProjectsKeyResults = Stream.concat(
-          Stream.fromEffect(Effect.result(readListedProjectsKey())),
+          readListedProjectsKey().pipe(Effect.result, Stream.fromEffect),
           Stream.mapEffect(workspaceInfraService.workspaceFolderChanges, () => Effect.result(readListedProjectsKey()))
         );
         const changedKeyResults = Stream.changesWith(

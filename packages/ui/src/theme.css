@@ -44,6 +44,11 @@
   --color-lift-1: color-mix(in oklab, var(--shade) calc((var(--level) + 1) * var(--level-step)), var(--background));
   --color-lift-2: color-mix(in oklab, var(--shade) calc((var(--level) + 2) * var(--level-step)), var(--background));
   --color-lift-3: color-mix(in oklab, var(--shade) calc((var(--level) + 3) * var(--level-step)), var(--background));
+  --color-open-depth: color-mix(
+    in oklab,
+    var(--shade) calc(var(--open-depth) * var(--open-depth-step)),
+    var(--background)
+  );
   --color-hairline: var(--hairline);
   --color-status-blocked: var(--status-blocked);
   --color-status-done: var(--status-done);
@@ -108,6 +113,9 @@
   --radius: 0.5rem;
   --level: 0;
   --level-step: 10%;
+  /* An open collapsible's shade climbs a small step per nesting depth, so ten nested open rows stay apart and soft. */
+  --open-depth: 1;
+  --open-depth-step: 3%;
   --hairline: color-mix(in srgb, var(--foreground) 14%, transparent);
   --status-blocked: var(--vscode-terminal-ansiYellow);
   --status-done: var(--vscode-terminal-ansiGreen);

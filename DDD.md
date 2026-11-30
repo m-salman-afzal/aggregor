@@ -188,9 +188,10 @@ file suffix. A function's name starts with a verb that says what it does (`makeS
 packages/
   constants/src/                           one file per feature, each with its command ids, labels, notices, error
                                            texts and the feature's other constants: app, commitMessage, database,
-                                           git, agent, agentApi (and the agent skill's text), process, project,
-                                           reviewComment, session, sessionAlert, sessionsView, settings, terminal,
-                                           tmux, vscode (VS Code's own command ids and settings), workspace
+                                           git, agent, agentApi, process, project, reviewComment, session,
+                                           sessionAlert, sessionsView, settings, skill (and the agent skill's skills
+                                           CLI command lines), terminal, tmux, vscode (VS Code's own command
+                                           ids and settings), workspace
   errors/src/taggedErrors.utils.ts         TaggedErrors: a file's errors as the keys of one class, each keeping its
                                            own tag and type, built when the file loads
   lint/src/                                the repo's lint setup: base/ per file type, layers/ the DDD layering
@@ -234,7 +235,7 @@ apps/extension/src/
                                            IReviewCommentRepository: the base calls
       agent/
         agent.entity.ts                  AgentEntity (id, name, command, args, resumeArgs, environmentVariables,
-                                           icon): an agent CLI,
+                                           icon, globalSkillFolders, projectSkillFolders): an agent CLI,
                                            from the settings, not a BaseEntity
         agent.repository.interface.ts    IAgentRepository: findAll, findById; AgentNotFoundError
     valueObjects/                          EntityIdValueObject (a branded UUID v7), ProjectPathValueObject (branded),
@@ -273,6 +274,8 @@ apps/extension/src/
       agentTask.domainService.ts           getAgentTaskKind: what an agent's task is, from its id
       reviewComment.domainService.ts       findReviewCommentsInFolder, formatReviewPrompt: which review comments a
                                            folder holds, and how they read in an agent's prompt
+      skill.domainService.ts               isSkillVersionOlder: whether an installed skill's version is older than
+                                           the app's
   application/
     services/
       base.service.ts                      BaseService.makeForRepository(repository): addEntity, findEntityById,
@@ -331,8 +334,12 @@ apps/extension/src/
                                            SessionNotShownError
       settings.service.ts                  updateSetting (one aggregorApp setting in the user's settings, returning
                                            its previous value), getSettings
-      agentSkill.service.ts                installAgentSkill: writes the agent skill's text for Claude Code and the
-                                           other agents
+      skill.service.ts                     listSkills (the global skills and each listed project's, read from each
+                                           agent's skill folders, folders that resolve to one real folder merged
+                                           into one skill with every agent that loads it), openSkill;
+                                           installAgentSkill and updateAgentSkill (the skills CLI in the setup
+                                           terminal; NpxUnavailableError), isAgentSkillInstalled,
+                                           checkAgentSkillVersion, watchAgentSkillInstalls
     dtos/
       session.dto.ts                       SessionListItemDto, ProjectSessionsDto (a project's row with its sessions'
                                            rows, and its worktrees in the Sessions list), WorktreeListItemDto,
@@ -357,6 +364,8 @@ apps/extension/src/
       sessionProcess.dto.ts                SessionProcessesDto (TerminalProcessesDto, FolderShellProcessesDto,
                                            SessionProcessDto),
                                            WatchSessionProcessesRequestDto
+      skill.dto.ts                         SkillListDto (SkillListItemDto, SkillGroupDto: a project's skills),
+                                           OpenSkillRequestDto, AgentSkillVersionDto
       reviewComment.dto.ts                 ReviewCommentDto, ReviewCommentChangeDto, and a request DTO per review
                                            comment use case
     interfaces/                            each with the errors and types its signatures name
@@ -419,7 +428,9 @@ apps/extension/src/
       settings.config.interface.ts         readSettings, readSessionSettings, readAlertSettings, readAggregorSettings,
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
-      agentSkill.infraService.interface.ts writeAgentSkill
+      skill.infraService.interface.ts      listGlobalSkillFolders, listProjectSkillFolders, openSkillFile,
+                                           readInstalledSkillVersion, readAppVersion; SkillFolder,
+                                           SkillFileNotOpenedError, SkillNotInstalledError
   infrastructure/
     database/models/                       a Drizzle table per file (SessionTableModel...); base.model.ts:
                                            BASE_COLUMNS, the shared columns
@@ -440,9 +451,10 @@ apps/extension/src/
                                            line: add, list, remove, rename, merge checks and deletion, and the
                                            untracked files a new worktree gets
       os/shellCommand.infraService.ts      ShellCommandInfraService: looks commands up on PATH
-      os/agentSkill.infraService.ts        AgentSkillInfraService: writes skills/aggregor/SKILL.md in Claude Code's
-                                           folder (~/.claude, or $CLAUDE_CONFIG_DIR) and in ~/.agents, each only when
-                                           its text differs; a failed write is logged
+      os/skill.infraService.ts             SkillInfraService: reads the agents' skill folders (each folder once),
+                                           each skill's folder name, real path and files (without node_modules or
+                                           .git), and an installed skill's frontmatter version and the extension's;
+                                           opens a skill's file in an editor tab through VsCodeApi
       process/                             ProcessInfraService (process.infraService.ts): psProcess.utils.ts lists
                                            every process with one ps call, linuxProcess.utils.ts picks a pane's
                                            cgroup, processTree.utils.ts a root's descendants
@@ -492,8 +504,7 @@ apps/extension/src/
                                            infrastructure's HttpServer for the agent API view), each merged under
                                            its level's span
       backgroundJobs.layer.ts              BackgroundJobs: its make starts every background job an application
-                                           service runs, syncSessionTabsWithTmux first, then the rest together,
-                                           agentSkillService.installAgentSkill among them
+                                           service runs, syncSessionTabsWithTmux first, then the rest together
       database.layer.ts                    Database (openDatabaseFile, migrateDatabase) and DatabaseLayer, built from
                                            them: opens ~/.aggregor/data/aggregor.db, foreign keys on, and applies the
                                            migrations in assets/migrations it hasn't run
@@ -521,19 +532,20 @@ apps/extension/src/
                                            run, which hands the failure's message back instead of showing it
     controllers/                           session, sessionImport, sessionProcess, agent, sessionAlert, project,
                                            folderShell, worktree, pullRequest, requiredTools, commitMessage,
-                                           reviewComment, settings: each
+                                           reviewComment, settings, skill: each
                                            registers its commands with their request DTOs' schemas, and each command
                                            calls one service with its decoded request; the views' reads, which
                                            decode their own input. app: Open Settings, which goes straight to
                                            @pkg/vscode
     errorMessages/                         session, sessionImport, project, folderShell, worktree, pullRequest,
-                                           requiredTools, commitMessage, reviewComment, settings: a failed command's
+                                           requiredTools, commitMessage, reviewComment, settings, skill: a failed
+                                           command's
                                            message, and the setting that fixes it; app: none, for commands that
                                            cannot fail
     views/sessions/                        SessionsView (sessions.view.ts): the webview view provider, the webview's
                                            messages and the commands it asks for; sessionsDrawing.utils.ts what it
                                            sends apps/webview (the Sessions and Archive lists' rows and their
-                                           changes, the installed agents, the view's badge, each list's count of
+                                           changes, the Skills list when the webview asks, the installed agents, the view's badge, each list's count of
                                            sessions waiting on the user, the look); sessionsPage.utils.ts the page (its HTML and content security
                                            policy) and the agent icons' webview URIs; sessions.view.type.ts the
                                            messages both ways, which apps/webview imports
@@ -543,6 +555,8 @@ apps/extension/src/
                                            button
     views/requiredToolsNotices/            RequiredToolsNoticesView: the notice that tmux or gh is missing, with its
                                            Install button, or each tool's install page
+    views/skillNotices/                    SkillNoticesView: the notice that the installed agent skill is older than
+                                           the extension, with its Update button
     views/folderShellProfile/              FolderShellProfileView: the Aggregor terminal profile's provider, which
                                            VS Code calls for every terminal it opens itself in Aggregor's workspace
     views/reviewComments/                  ReviewCommentsView: the comment controller, a thread per review comment
@@ -553,7 +567,7 @@ apps/extension/src/
                                            GET /commands and POST /commands/<id> through the command table, and the
                                            Sessions view's reads (projects, a project's next pages, archive,
                                            agents, a project's importable sessions, branches and leftovers, a
-                                           session's pull requests and processes, review comments), and
+                                           session's pull requests and processes, review comments, skills), and
                                            GET /settings
   extension.ts                             PresentationLayer: the controllers and views, merged under its span, on
                                            ApplicationLayer; activate, deactivate
