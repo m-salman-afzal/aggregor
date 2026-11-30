@@ -284,8 +284,8 @@ apps/extension/src/
                                            stopArchivedProjectSessionAgents, stopOngoingSessionAgents,
                                            stopArchivedSessionAgents, moveSessionUp, moveSessionDown (each session
                                            moves among its project's sessions in its own list);
-                                           the lists: listProjectsWithSessions and listProjectsWithArchivedSessions
-                                           (each project with its sessions' rows), getProjectSessions,
+                                           the lists: listProjectsWithArchivedSessions (each project
+                                           with its archived sessions' rows), getProjectSessions,
                                            getSessionListItem,
                                            watchSessionListChanges, watchViewedSessionIds, findViewedSessionId,
                                            listSessionsWaitingOnUser (the badge and each view's count);
@@ -580,9 +580,10 @@ apps/extension/tests/
   returns goes to the command's error message, and the middleware shows it (`CommandErrorMessage`); the error message's
   type covers every failure its services return, so a new one fails to compile until it has a message. A command that
   only drives VS Code and reads no data, Open Settings, has no service: `AppController` calls `VscodeUtils`' helper.
-- A view registers VS Code's providers and draws what its controllers return. It assembles nothing: a list arrives whole
-  from one use case (`listProjectsWithSessions` returns each project's row with its sessions' rows), and the view adds
-  only what VS Code alone can make, such as an agent icon's webview URI.
+- A view registers VS Code's providers and draws what its controllers return. It assembles nothing: each part arrives
+  whole from one use case (`getProjectSessions` returns a project's row with its sessions' rows, `listProjects` the
+  listed projects the Sessions list posts first), and the view adds only what VS Code alone can make, such as an agent
+  icon's webview URI.
 - The Sessions view is a webview: the view reads the lists through its controllers and sends them to `apps/webview`,
   which keeps the rows it was sent and draws them. The webview asks the view to run a command on a row with the row's
   key as the request DTO's own field, `{sessionId}` or `{projectPath}`, and the view runs it with `executeCommand` when

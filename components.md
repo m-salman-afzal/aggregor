@@ -366,12 +366,12 @@ the theme and the base components.
 - **What it is:** components copied into the app by a CLI, styled with Tailwind, over a headless library.
 - **What we use:** the CLI (`npx shadcn@4.23.0 add`, run on `packages/ui`) with `packages/ui/components.json`: the
   `base-nova` style on Base UI, its components in `packages/ui/src/components/base` (button, collapsible, dropdown menu,
-  context menu, dialog, input, tabs, and the combobox with the input group and textarea it brings), which lint checks
-  only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows; the CLI writes its
-  imports without the `.tsx` the webview's typecheck needs, so they are added by hand; `class-variance-authority` 0.7.1
-  for the button's variants, with Renovate's abandoned-package warning off for it, and `cn` 0.5.2, shadcn's class-name
-  merge, which the webview's own components use too. The theme's tokens read VS Code's theme variables
-  (`packages/ui/src/theme.css`).
+  context menu, dialog, input, tabs, skeleton, and the combobox with the input group and textarea it brings), which lint
+  checks only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows; the CLI
+  writes its imports without the `.tsx` the webview's typecheck needs, so they are added by hand;
+  `class-variance-authority` 0.7.1 for the button's variants, with Renovate's abandoned-package warning off for it, and
+  `cn` 0.5.2, shadcn's class-name merge, which the webview's own components use too. The theme's tokens read VS Code's
+  theme variables (`packages/ui/src/theme.css`).
 - **Why:** "The webview is React with shadcn on Base UI".
 - **Alternatives:** that decision.
 

@@ -336,6 +336,7 @@ const startSessionAsking = (askingContext: AskingContext, commandArgument: RowCo
   const projectRow = askingContext.projectRows.find((listedRow) => listedRow.projectListItem.path === projectPath);
   const isChoiceLeft =
     projectRow === undefined ||
+    projectRow.areSessionsLoading ||
     projectRow.worktrees !== undefined ||
     isAgentChoiceShown(askingContext.agentRows, askingContext.skipAgentPicker);
   if (!isChoiceLeft) {

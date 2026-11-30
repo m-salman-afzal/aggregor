@@ -960,21 +960,6 @@ export class SessionService extends Context.Service<SessionService>()(
         return shownPageCount === undefined ? SESSION_PAGES.FIRST_PAGE_COUNT : shownPageCount;
       });
 
-      const listProjectsWithLifecycleSessions = Effect.fn("SessionService.listProjectsWithLifecycleSessions")(
-        function* (lifecycle: SessionLifecycleValueObject, request: ListProjectSessionsRequestDto) {
-          const projectListItems = yield* projectService.listProjects;
-
-          return yield* Effect.forEach(
-            projectListItems,
-            (projectListItem) =>
-              Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
-                makeProjectSessions(projectListItem, lifecycle, shownPageCount)
-              ),
-            {concurrency: SESSION_PAGES.PROJECT_READ_CONCURRENCY}
-          );
-        }
-      );
-
       const getProjectSessions = Effect.fn("SessionService.getProjectSessions")(function* (
         request: GetProjectSessionsRequestDto
       ) {
@@ -983,18 +968,17 @@ export class SessionService extends Context.Service<SessionService>()(
         return yield* makeProjectSessions(projectListItem, SESSION_LIFECYCLES.ONGOING, request.shownPageCount);
       });
 
-      const listProjectsWithSessions = Effect.fn("SessionService.listProjectsWithSessions")(function* (
-        request: ListProjectSessionsRequestDto
-      ) {
-        return yield* listProjectsWithLifecycleSessions(SESSION_LIFECYCLES.ONGOING, request);
-      });
-
       const listProjectsWithArchivedSessions = Effect.fn("SessionService.listProjectsWithArchivedSessions")(function* (
         request: ListProjectSessionsRequestDto
       ) {
-        const projectsWithArchivedSessions = yield* listProjectsWithLifecycleSessions(
-          SESSION_LIFECYCLES.ARCHIVED,
-          request
+        const projectListItems = yield* projectService.listProjects;
+        const projectsWithArchivedSessions = yield* Effect.forEach(
+          projectListItems,
+          (projectListItem) =>
+            Effect.flatMap(findShownPageCount(request, projectListItem.path), (shownPageCount) =>
+              makeProjectSessions(projectListItem, SESSION_LIFECYCLES.ARCHIVED, shownPageCount)
+            ),
+          {concurrency: SESSION_PAGES.PROJECT_READ_CONCURRENCY}
         );
 
         return Array.filter(
@@ -1382,7 +1366,6 @@ export class SessionService extends Context.Service<SessionService>()(
         getProjectSessions,
         getSessionListItem,
         listProjectsWithArchivedSessions,
-        listProjectsWithSessions,
         listSessionsWaitingOnUser: listSessionsWaitingOnUser(),
         moveSessionDown,
         moveSessionUp,

@@ -53,6 +53,10 @@ export class ProjectController extends Context.Service<ProjectController>()(
         yield* projectService.saveProjectSettings(request);
       });
 
+      const listProjectsForSessionsView = Effect.fn("ProjectController.listProjectsForSessionsView")(function* () {
+        return yield* projectService.listProjects;
+      });
+
       yield* registerCommandMiddleware.registerCommand(
         PROJECT_COMMANDS.ADD,
         addProjectsAskingForFolders,
@@ -81,6 +85,7 @@ export class ProjectController extends Context.Service<ProjectController>()(
 
       return {
         addProjectsAskingForFolders: addProjectsAskingForFolders(),
+        listProjectsForSessionsView: listProjectsForSessionsView(),
         moveChosenProjectDown,
         moveChosenProjectUp,
         removeChosenProject,

@@ -64,6 +64,25 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
+/* The fade-in waits, so a quick load never flashes a loader; the pulse starts after it, since both move the opacity. */
+@theme {
+  --animate-skeleton-in: skeleton-in 200ms ease-out 150ms both;
+  --animate-skeleton-in-and-pulse:
+    skeleton-in 200ms ease-out 150ms both, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 350ms infinite;
+
+  @keyframes skeleton-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes skeleton-pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
+}
+
 :root {
   --background: var(--vscode-sideBar-background);
   --foreground: var(--vscode-sideBar-foreground, var(--vscode-foreground));

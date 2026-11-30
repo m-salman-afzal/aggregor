@@ -9,7 +9,12 @@ export const keepApplyingActions = (actionGroups: readonly (readonly (false | Ro
     .map((actionGroup) => actionGroup.filter((rowAction): rowAction is RowAction => rowAction !== false))
     .filter((actionGroup) => actionGroup.length > 0);
 
-export const listProjectActionGroups = (projectListItem: ProjectListItemDto, listId: SessionListId) =>
+// Stopping asks first only for the running agents it knows, so it waits until the project's sessions are read.
+export const listProjectActionGroups = (
+  projectListItem: ProjectListItemDto,
+  listId: SessionListId,
+  areSessionsLoading: boolean
+) =>
   listId === SESSION_LISTS.ARCHIVE
     ? [[ROW_ACTIONS.STOP_ARCHIVED_PROJECT_AGENTS]]
     : keepApplyingActions([
@@ -17,7 +22,7 @@ export const listProjectActionGroups = (projectListItem: ProjectListItemDto, lis
           projectListItem.canMoveUp && ROW_ACTIONS.MOVE_PROJECT_UP,
           projectListItem.canMoveDown && ROW_ACTIONS.MOVE_PROJECT_DOWN
         ],
-        [ROW_ACTIONS.STOP_PROJECT_AGENTS, ROW_ACTIONS.ARCHIVE_PROJECT_SESSIONS],
+        [!areSessionsLoading && ROW_ACTIONS.STOP_PROJECT_AGENTS, ROW_ACTIONS.ARCHIVE_PROJECT_SESSIONS],
         [ROW_ACTIONS.IMPORT_SESSIONS],
         [ROW_ACTIONS.PROJECT_SETTINGS, projectListItem.isAdded && ROW_ACTIONS.REMOVE_PROJECT]
       ]);

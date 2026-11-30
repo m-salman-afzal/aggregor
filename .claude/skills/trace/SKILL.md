@@ -25,7 +25,8 @@ find ~/.config/Code/logs -name "Aggregor App.log" -printf '%T+ %s %p\n' | sort |
 - F5's Extension Development Host logs under the same tree, in its own session folder.
 - The headless test window: `node .claude/skills/verify-in-vscode/vscode.ts log`.
 
-Pick the window whose file grew when the user saw the problem; ask which window when several did.
+Pick the window whose file grew when the user saw the problem; ask which window when several did. The 5 MB before the
+current file are in `Aggregor App.1.log` beside it; Aggregor deletes anything older.
 
 ## 2. Check that it holds spans
 

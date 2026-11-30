@@ -19,6 +19,7 @@ export interface SessionRowData {
 }
 
 export interface ProjectRowData {
+  readonly areSessionsLoading: boolean;
   readonly hasLeftovers?: boolean;
   readonly projectListItem: ProjectListItemDto;
   readonly sessionPage: SessionPageDto;
@@ -62,7 +63,10 @@ export type SessionsViewMessage =
     }
   | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN; readonly leftovers: ProjectLeftoversDto}
   | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_DRAWN; readonly projectRow: ProjectRowData}
-  | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.PROJECTS_DRAWN; readonly projectRows: readonly ProjectRowData[]}
+  | {
+      readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_LIST_DRAWN;
+      readonly projectRows: readonly ProjectRowData[];
+    }
   | {
       readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.PULL_REQUESTS_DRAWN;
       readonly pullRequests: SessionPullRequestsDto;

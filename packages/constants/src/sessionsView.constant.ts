@@ -31,7 +31,7 @@ export const SESSIONS_VIEW_MESSAGE_TAGS = {
   IMPORTABLE_SESSIONS_DRAWN: "ImportableSessionsDrawn",
   LEFTOVERS_DRAWN: "LeftoversDrawn",
   PROJECT_DRAWN: "ProjectDrawn",
-  PROJECTS_DRAWN: "ProjectsDrawn",
+  PROJECT_LIST_DRAWN: "ProjectListDrawn",
   PULL_REQUESTS_DRAWN: "PullRequestsDrawn",
   SESSION_DRAWN: "SessionDrawn",
   SESSION_PROCESSES_DRAWN: "SessionProcessesDrawn",
