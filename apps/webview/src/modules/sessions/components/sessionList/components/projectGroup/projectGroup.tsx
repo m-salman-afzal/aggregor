@@ -33,7 +33,7 @@ export const ProjectGroup = (props: ProjectGroupProps) => {
             className="size-3.5 shrink-0 text-muted-foreground group-data-panel-open:rotate-90 motion-ok:transition-transform motion-ok:duration-200"
           />
           <span className="truncate">{props.projectRow.projectListItem.name}</span>
-          <CountBadge count={projectGroupView.sessionCount} />
+          {!projectGroupView.areSessionsLoading && <CountBadge count={projectGroupView.sessionCount} />}
           {projectGroupView.hasLeftovers && <LeftoverDot />}
         </CollapsibleTrigger>
       </RowActions>

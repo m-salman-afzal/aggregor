@@ -97,4 +97,7 @@ Each is an `enhancement` issue, built when users ask for it:
 ## Later
 
 Read-only diffs for SSH sessions in the local window, per-turn checkpoints, screen-based status for agents without OSC
-7501, cloud hosts through SSH config, and VS Code's agent sessions API if it becomes stable.
+7501, cloud hosts through SSH config, VS Code's agent sessions API if it becomes stable, and resuming each session with
+the command its agent reports through OSC 7577, the
+[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume), in place of `resumeArgs`, once an
+agent reports one.

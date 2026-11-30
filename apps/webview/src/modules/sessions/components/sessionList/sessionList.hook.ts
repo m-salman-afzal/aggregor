@@ -1,4 +1,8 @@
-import {LIST_ACTION_GROUPS, LIST_INLINE_ACTIONS, SESSIONS_LABELS} from "@/modules/sessions/sessions.constant.ts";
+import {
+  listListActionGroups,
+  selectIsAnyProjectLoading
+} from "@/modules/sessions/components/sessionList/sessionList.utils.ts";
+import {LIST_INLINE_ACTIONS, SESSIONS_LABELS} from "@/modules/sessions/sessions.constant.ts";
 import {runCommandOnHost} from "@/modules/sessions/sessions.service.ts";
 import {useSessionsStore} from "@/modules/sessions/stores/sessions/sessions.store.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
@@ -18,6 +22,7 @@ export const useSessionList = (props: UseSessionListProps) => {
   const projectRows = useSessionsStore({
     selectFromState: (sessionsState) => (isArchive ? sessionsState.archiveProjectRows : sessionsState.projectRows)
   });
+  const isAnyProjectLoading = useSessionsStore({selectFromState: selectIsAnyProjectLoading});
   const waitingCount = useSessionsStore({
     selectFromState: (sessionsState) => sessionsState.waitingCounts[props.listId]
   });
@@ -30,7 +35,7 @@ export const useSessionList = (props: UseSessionListProps) => {
   };
 
   return {
-    actionGroups: LIST_ACTION_GROUPS[props.listId],
+    actionGroups: listListActionGroups(props.listId, isAnyProjectLoading),
     addProject,
     inlineActions: LIST_INLINE_ACTIONS[props.listId],
     isOpen,

@@ -12,6 +12,7 @@ import {
   LogLevel,
   ProgressLocation,
   Range,
+  RelativePattern,
   TabInputTerminal,
   TerminalExitReason,
   TerminalProfile,
@@ -44,8 +45,10 @@ export class VsCodeApi extends Context.Service<
     readonly FileDecoration: typeof FileDecoration;
     readonly getConfiguration: (settingsSection: string) => Effect.Effect<WorkspaceConfiguration>;
     readonly LogLevel: typeof LogLevel;
+    readonly logUri: Uri;
     readonly ProgressLocation: typeof ProgressLocation;
     readonly Range: typeof Range;
+    readonly RelativePattern: typeof RelativePattern;
     readonly TabInputTerminal: typeof TabInputTerminal;
     readonly TerminalExitReason: typeof TerminalExitReason;
     readonly TerminalProfile: typeof TerminalProfile;
@@ -60,34 +63,40 @@ export class VsCodeApi extends Context.Service<
     readonly WorkspaceEdit: typeof WorkspaceEdit;
   }
 >()("@pkg/vscode/vscode.api/VsCodeApi") {
+  private static readonly vsCodeModuleMembers = {
+    commands,
+    CommentMode,
+    comments,
+    ConfigurationTarget,
+    DataTransferItem,
+    env,
+    EventEmitter,
+    extensions,
+    FileDecoration,
+    LogLevel,
+    ProgressLocation,
+    Range,
+    RelativePattern,
+    TabInputTerminal,
+    TerminalExitReason,
+    TerminalProfile,
+    ThemeColor,
+    ThemeIcon,
+    TreeItem,
+    TreeItemCollapsibleState,
+    Uri,
+    ViewColumn,
+    window,
+    workspace,
+    WorkspaceEdit
+  };
+
   public static readonly layer = (extensionContext: ExtensionContext) =>
     Layer.succeed(VsCodeApi, {
-      commands,
-      CommentMode,
-      comments,
-      ConfigurationTarget,
-      DataTransferItem,
-      env,
-      EventEmitter,
+      ...VsCodeApi.vsCodeModuleMembers,
       extensionId: extensionContext.extension.id,
-      extensions,
       extensionUri: extensionContext.extensionUri,
-      FileDecoration,
       getConfiguration: (settingsSection) => Effect.sync(() => workspace.getConfiguration(settingsSection)),
-      LogLevel,
-      ProgressLocation,
-      Range,
-      TabInputTerminal,
-      TerminalExitReason,
-      TerminalProfile,
-      ThemeColor,
-      ThemeIcon,
-      TreeItem,
-      TreeItemCollapsibleState,
-      Uri,
-      ViewColumn,
-      window,
-      workspace,
-      WorkspaceEdit
+      logUri: extensionContext.logUri
     });
 }

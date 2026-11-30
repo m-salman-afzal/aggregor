@@ -142,9 +142,10 @@ rather than logging it. Work a layer starts in the background, such as a watcher
 F5 starts the extension at trace level, with its data in `~/.aggregorDev` (`AGGREGOR_HOME` in `.vscode/launch.json`),
 apart from the installed extension's `~/.aggregor`; elsewhere, the `aggregorApp.traceLogging` setting writes every line
 at Info, led by its own level, or pick the level with **Developer: Set Log Level...**. VS Code also writes the channel
-to `<logs>/window<n>/exthost/SalmanAfzal.aggregor-app/Aggregor App.log`, so a run's trace can be read from disk; the
-`trace` skill (`.claude/skills/trace`) reads it to find a problem's cause and files the issue. Callbacks VS Code makes
-per row or per spinner frame (tree items, badges, the spinner) run untraced.
+to `<logs>/window<n>/exthost/SalmanAfzal.aggregor-app/Aggregor App.log`, keeping only the newest 5 to 10 MB (that file
+and `Aggregor App.1.log`), so a run's trace can be read from disk; the `trace` skill (`.claude/skills/trace`) reads it
+to find a problem's cause and files the issue. Callbacks VS Code makes per row or per spinner frame (tree items, badges,
+the spinner) run untraced.
 
 `decisions/backgroundJobs.md` lists every job no command started: each poll, schedule, watcher, `forkScoped` stream,
 process left running, and call that leaves the machine, with its interval (scheduled, on event or always running), what

@@ -70,9 +70,11 @@ How a session out of view gets the user's attention: notifications and badge cou
 - **Decision:** each list's header in the webview shows the number of its sessions waiting on the user (a finished turn
   unseen, a question, a failure) as a small badge in the waiting colour while there are any. The activity bar's badge
   counts both lists, and shows from any other tab.
-- **Solution:** the view reads `listSessionsWaitingOnUser` on every change of the session list;
-  `countViewSessionsWaitingOnUser` in `sessionsDrawing.utils.ts` picks a list's sessions by `isArchived`, and the view
-  sends both counts in `WaitingCountsDrawn`.
+- **Solution:** the view reads `listSessionsWaitingOnUser` on every change of the session list, untraced, since it reads
+  every stored session's status. It returns a `SessionWaitingOnUserDto` per waiting session, its name, status and list,
+  and no row: a row reads its worktree's diff from git, which a count has no use for; `countViewSessionsWaitingOnUser`
+  in `sessionsDrawing.utils.ts` picks a list's sessions by `isArchived`, and the view sends both counts in
+  `WaitingCountsDrawn`.
 - **Alternatives considered:** the count in the view's name, `Sessions (2)`, which VS Code's header repeated beside the
   container's name; the view's description, too faint to read and hidden while the view is collapsed.
 

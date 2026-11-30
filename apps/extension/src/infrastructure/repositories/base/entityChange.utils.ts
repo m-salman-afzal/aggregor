@@ -44,26 +44,6 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
       const database = yield* makeWithDefaults();
       const repositoryUtils = yield* RepositoryUtils;
 
-      const readStartingChangeCursor = Effect.fn("EntityChangeUtils.readStartingChangeCursor")(
-        function* <Entity>(entityTable: EntityTable<Entity>) {
-          const latestStampsRows = yield* database
-            .select({
-              highestSortId: max(entityTable.tableModel.sortId),
-              latestUpdatedAt: max(entityTable.tableModel.updatedAt)
-            })
-            .from(entityTable.tableModel);
-          const [latestWriteStamps] = yield* Schema.decodeUnknownEffect(LatestWriteRowsSchema)(latestStampsRows);
-          const changeCursor: ChangeCursor = {
-            highestSortId: latestWriteStamps.highestSortId === null ? 0 : latestWriteStamps.highestSortId,
-            latestRowsAsJson: new Map(),
-            latestUpdatedAt: latestWriteStamps.latestUpdatedAt === null ? "" : latestWriteStamps.latestUpdatedAt
-          };
-
-          return changeCursor;
-        },
-        Effect.mapError((cause) => IBaseRepositoryErrors.DatabaseReadError.make({cause}))
-      );
-
       const readRowsWrittenSince = Effect.fn("EntityChangeUtils.readRowsWrittenSince")(function* <
         Entity extends BaseEntity
       >(entityTable: EntityTable<Entity>, writtenSince: string) {
@@ -88,6 +68,38 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
 
         return Array.getSuccesses(changedRowResults);
       });
+
+      // The rows already stored at the starting instant count as seen, so the first check doesn't report them as changes.
+      const readStartingChangeCursor = Effect.fn("EntityChangeUtils.readStartingChangeCursor")(
+        function* <Entity extends BaseEntity>(entityTable: EntityTable<Entity>) {
+          const latestStampsRows = yield* database
+            .select({
+              highestSortId: max(entityTable.tableModel.sortId),
+              latestUpdatedAt: max(entityTable.tableModel.updatedAt)
+            })
+            .from(entityTable.tableModel);
+          const [latestWriteStamps] = yield* Schema.decodeUnknownEffect(LatestWriteRowsSchema)(latestStampsRows);
+          const latestUpdatedAt = latestWriteStamps.latestUpdatedAt === null ? "" : latestWriteStamps.latestUpdatedAt;
+          const rowsWrittenLast = yield* readRowsWrittenSince(entityTable, latestUpdatedAt);
+          const rowsAtStartingInstant = Array.filter(
+            rowsWrittenLast,
+            (writtenRow) => writtenRow.updatedAt === latestUpdatedAt
+          );
+          const changeCursor: ChangeCursor = {
+            highestSortId: latestWriteStamps.highestSortId === null ? 0 : latestWriteStamps.highestSortId,
+            latestRowsAsJson: new Map(
+              Array.map(
+                rowsAtStartingInstant,
+                (writtenRow) => [writtenRow.entity.id, writtenRow.storedRowJson] as const
+              )
+            ),
+            latestUpdatedAt
+          };
+
+          return changeCursor;
+        },
+        Effect.mapError((cause) => IBaseRepositoryErrors.DatabaseReadError.make({cause}))
+      );
 
       const advanceChangeCursor = Effect.fn("EntityChangeUtils.advanceChangeCursor")(function* <
         Entity extends BaseEntity

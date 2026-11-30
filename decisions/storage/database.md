@@ -119,13 +119,16 @@ The SQLite tables, their rows and how they are read.
   those it already read unchanged at that same millisecond, and calls a row placed when its `sortId` is above every one
   it saw (new, or moved; `added` before), removed when it has `deletedAt`, else updated. It publishes each as an
   `EntityChange`, whose kind is `EntityChangeKindValueObject` (`ENTITY_CHANGE_KINDS`); a failed look leaves the cursor
-  where it was. One small query per write, no copy of the data, and a status shows within a quarter second. A clock that
-  steps back could hide a write until the row's next one; the counter column is the fix if that ever shows.
+  where it was. A feed starts with the rows stored at its starting millisecond counted as read
+  (`readStartingChangeCursor`), so its first look reports only what was written after the window opened. One small query
+  per write, no copy of the data, and a status shows within a quarter second. A clock that steps back could hide a write
+  until the row's next one; the counter column is the fix if that ever shows.
 - **Alternatives considered:** re-reading when the window regains focus, which misses every status change while you look
   at the window. Watching the WAL file, which a checkpoint recreates and which doesn't exist before the first write. A
   socket from the binary, planned for later. Re-reading every row into a copy per window on each change (the first
   build), which the view then diffed. A change counter column kept by a trigger: exact and immune to the clock, but a
-  column and triggers on every table.
+  column and triggers on every table. A feed starting with no row counted as read (built first): the first look after
+  every start reported each table's newest row as changed, and the newest project drew the whole session list again.
 
 ## One column per dimension
 

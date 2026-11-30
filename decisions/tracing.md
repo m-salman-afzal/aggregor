@@ -73,6 +73,24 @@ Span names, the trace log, and the skill that reads it.
   Aggregor's own in `~/.aggregor`, a second log to rotate; replacing each handled `Effect.void` with a log line, which
   the failed span already records.
 
+## The trace log keeps its newest 5 to 10 MB
+
+- **Problem:** VS Code writes the log output channel to the extension's log folder as `Aggregor App.log` and rotates it
+  every 5 MB into `Aggregor App.1.log`, the newest, up to `Aggregor App.6.log`: seven files and 35 MB per window. An
+  extension can't configure the size or the count.
+- **Decision:** keep `Aggregor App.log` and `Aggregor App.1.log` and delete every higher-numbered rotated file, once
+  when the window's extension starts and each time VS Code creates a rotated file. Since VS Code rotates at 5 MB, what
+  is kept is 5 to 10 MB rather than exactly 10. It runs whether or not trace logging is on: with it off the log barely
+  grows, and there is no switch to keep in sync.
+- **Solution:** `TraceLog`, which owns the channel, creates the log folder (VS Code makes it on the channel's first
+  write), watches it with a `RelativePattern` on `ExtensionContext.logUri` for `Aggregor App.*.log`, and on start and on
+  each create lists the folder and deletes each `Aggregor App.<n>.log` with `n` above `ROTATED_TRACE_LOGS.KEPT_COUNT`
+  (1) through `workspace.fs`. A failure to list or delete is logged at Debug and never stops logging or startup.
+  Deleting fires no create, so it never runs itself again.
+- **Alternatives considered:** turning trace logging off by default, which the user wants kept on; a timer that checks
+  the folder, which polls for nothing most of the time; counting bytes in the logger itself, which duplicates VS Code's
+  rotation without replacing it.
+
 ## The trace skill reads a trace and files its issue
 
 - **Problem:** finding a cause meant knowing where VS Code keeps each window's log, how to read span lines, and which of
