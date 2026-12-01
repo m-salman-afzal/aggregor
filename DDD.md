@@ -347,7 +347,8 @@ apps/extension/src/
                                            startAvailableVersionCheck (hourly), readAvailableVersion,
                                            watchAvailableVersion, openAppUpdate
     dtos/
-      session.dto.ts                       SessionListItemDto, ProjectSessionsDto (a project's row with its sessions'
+      session.dto.ts                       SessionListItemDto with its SessionBranchDtos (the session's branches,
+                                           each with its pull request), ProjectSessionsDto (a project's row with its sessions'
                                            rows, and its worktrees in the Sessions list), WorktreeListItemDto,
                                            SessionListChangeDto, SessionWaitingOnUserDto (a waiting session's name,
                                            status and list, for the badge), and a request DTO per session use case
@@ -420,7 +421,9 @@ apps/extension/src/
                                            hasUpstream, findFreeBranchName, renameBranch, hasChanges,
                                            removeWorktree, isMadeByAggregor, listLocalBranches, pruneRemote,
                                            isBranchMerged, deleteBranch,
-                                           findWorktreesRootPath, readDiffStats; GitWorktree,
+                                           findWorktreesRootPath, readDiffStats, readBranchDiffStats,
+                                           listVisitedBranchNames (the branches a folder had checked out since a
+                                           time, from git's files); GitWorktree,
                                            WorktreeBranch, WorktreeDiffStats, NotGitRepositoryError, WorktreeCreateFailedError,
                                            BranchRenameFailedError, WorktreeHasChangesError,
                                            WorktreeRemoveFailedError, BranchDeleteFailedError,

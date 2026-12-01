@@ -20,6 +20,7 @@ export const PullRequestInput = (props: PullRequestInputProps) => {
         linkedSession={props.userInput.linkedSession}
         onCancel={props.onCancel}
         pullRequests={props.userInput.pullRequests.pullRequests}
+        submitLabel={props.userInput.submitLabel}
       />
     );
 

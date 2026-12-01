@@ -2,7 +2,7 @@ import {Context, Schema} from "effect";
 
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
-import type {Effect} from "effect";
+import type {DateTime, Effect} from "effect";
 
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
 
@@ -98,11 +98,21 @@ export class IWorktreeInfraService extends Context.Service<
     readonly listLocalBranches: (
       projectPath: ProjectPathValueObject
     ) => Effect.Effect<readonly WorktreeBranch[], IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
+    // The branches this folder has had checked out since then that still exist, oldest first, from git's files alone.
+    readonly listVisitedBranchNames: (
+      checkoutPath: ProjectPathValueObject,
+      visitedSince: DateTime.Utc
+    ) => Effect.Effect<readonly string[], IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
     readonly listWorktrees: (
       projectPath: ProjectPathValueObject
     ) => Effect.Effect<readonly GitWorktree[], IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
     // Network: refreshes which upstreams are gone; offline, nothing changes.
     readonly pruneRemote: (projectPath: ProjectPathValueObject) => Effect.Effect<void>;
+    readonly readBranchDiffStats: (
+      checkoutPath: ProjectPathValueObject,
+      branchName: string,
+      baseBranchName: string
+    ) => Effect.Effect<WorktreeDiffStats, IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
     readonly readBranchName: (
       worktreePath: ProjectPathValueObject
     ) => Effect.Effect<string, IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;

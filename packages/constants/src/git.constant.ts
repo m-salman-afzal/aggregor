@@ -7,6 +7,8 @@ export const GIT_EXTENSION = {
 export const GIT_COMMAND = {
   BRANCH_REF_PREFIX: "refs/heads/",
   COMMAND: "git",
+  // A linked worktree's git folder names the repository's own in this file; branches live in the repository's.
+  COMMON_DIRECTORY_FILE_NAME: "commondir",
   // The extension host has no terminal to answer a credential prompt; git fails instead of waiting.
   ENVIRONMENT: {GIT_TERMINAL_PROMPT: "0"},
   // A big fetch outlasts the prune timeout; killed midway, it keeps nothing and the next one starts over.
@@ -15,11 +17,15 @@ export const GIT_COMMAND = {
   // A linked worktree's .git is a file naming its folder in the repository's .git; that folder holds its HEAD.
   GITDIR_PREFIX: "gitdir: ",
   HEAD_FILE_NAME: "HEAD",
+  HEAD_LOG_BRANCH_PREFIXES: ["checkout: moving from ", "Branch: renamed "],
+  HEAD_LOG_BRANCH_SEPARATOR: " to ",
+  HEAD_LOG_PATH: "logs/HEAD",
   HEAD_REF_PREFIX: "ref: refs/heads/",
   HEAD_START_POINT: "HEAD",
   MAX_COUNTED_FILE_BYTES: 1_000_000,
   NEW_FILE_READ_CONCURRENCY: 8,
   ORIGIN_BRANCH_PREFIX: "origin/",
+  PACKED_REFERENCES_FILE_NAME: "packed-refs",
   PORCELAIN_BRANCH_PREFIX: "branch refs/heads/",
   PORCELAIN_WORKTREE_PREFIX: "worktree ",
   // An unreachable origin, or an ssh key waiting for its passphrase, would hold the cleanup dialog.

@@ -26,8 +26,7 @@ export class PullRequestErrorMessage extends Context.Service<PullRequestErrorMes
             InvalidSettingsError: (error) => ({message: SESSION_ERRORS.INVALID_SETTINGS(error.reason)}),
             NotGitRepositoryError: () => ({message: WORKTREE_ERRORS.NOT_GIT_REPOSITORY}),
             PullRequestNotFoundError: () => ({message: GITHUB_CLI_ERRORS.PULL_REQUEST_NOT_FOUND}),
-            SessionNotFoundError: () => ({message: SESSION_ERRORS.NOT_FOUND}),
-            SessionNotInWorktreeError: () => ({message: WORKTREE_ERRORS.NOT_IN_WORKTREE})
+            SessionNotFoundError: () => ({message: SESSION_ERRORS.NOT_FOUND})
           });
         }
       );
