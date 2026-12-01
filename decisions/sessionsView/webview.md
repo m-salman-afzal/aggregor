@@ -64,10 +64,12 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** the first line is the title after its status's icon (colour per status, a spinner while working), then
   what the agent says it is doing (its progress and message), smaller and muted, taking only the room the title leaves
   and cut to fit, so it reads as secondary to the title; the second line the agent's icon, 18px so agents tell apart at
-  a glance (its name in the icon's tooltip), then the pull request, the diff counts and last the worktree's branch,
-  which alone is cut to fit, so the hover buttons over the row's end hide only the branch's end, which its tooltip holds
-  whole. No status word, since the icon says it; the tooltip has the status and message whole with the project's path.
-  The session in front stands out: its title in the strongest text and its row shaded, while every other row's title and
+  a glance (its name in the icon's tooltip), then the pending comments' count, the checked-out branch's pull request,
+  its diff counts and last the branch's name, which alone is cut to fit, so the hover buttons over the row's end hide
+  only the branch's end and the count of the session's other branches after it. The branch's whole name is in its
+  tooltip, or in the session's list of branches (see "A session's branches open in a list from its row's second line").
+  No status word, since the icon says it; the tooltip has the status and message whole with the project's path. The
+  session in front stands out: its title in the strongest text and its row shaded, while every other row's title and
   agent icon are faded until the row is hovered. A status's icon keeps its colour either way, since it is the signal. A
   project's name, which folds its sessions away, ends with a muted count of its sessions in that list.
 - **Alternatives considered:** the progress and message on the second line after the branch and diff counts, which
@@ -363,6 +365,34 @@ The Sessions view drawn in a webview of our own.
 - **Alternatives considered:** the shell under its project's header, which has no place for a worktree's shell; counting
   the folder's archived sessions too, 14 on a busy project, most of them out of sight; counting only the sessions whose
   agent runs, while a stopped session still opens the same shell.
+
+## A session's branches open in a list from its row's second line
+
+- **Problem:** a session can go through several branches, each with its pull request, and its row has room for one. A
+  chip per pull request grows with their number: five cut the branch's name to a letter at the side bar's width.
+- **Decision:** the row's second line stays as it was, for the branch checked out: its pull request, its changed lines
+  and its name, then `+3` when the session has three other branches. That group is one target: resting the pointer on it
+  for 300 ms, or a click, opens a list under it with a line per branch of the session, oldest first: the pull request's
+  icon, number and title, or "No pull request", then the branch's name and its changed lines, and a green dot on the
+  branch checked out. A line with a pull request opens it and closes the list. A click anywhere else on the row still
+  opens the session. A session with one branch and no pull request has no list, and its row is as before. A root
+  session's row shows no branch name, so with other branches it shows a branch icon before the count.
+- **Solution:** `sessionBranches/`, under the row's open button: `SessionBranches` draws the group
+  (`SessionBranchSummary`) and, when there is a list, wraps it in `@pkg/ui`'s `Popover`, shadcn's on Base UI's, added
+  with this. The trigger is a span (`nativeButton={false}`), since it sits in the row's button, with `openOnHover` and
+  `delay={300}`. Base UI makes it a tab stop, where Enter opens the list and puts the focus on its first pull request,
+  and Escape closes it. While it has a list, the group's parts take no pointer events and the span's empty `title` hides
+  the row's tooltip, so no native tooltip covers the list. The list is drawn in a portal, and React still passes its
+  clicks up to the row's button, so `useSessionOpenButton` leaves a click inside `[data-session-branches]` alone. The
+  list is as wide as its longest line, up to the side bar's width. The pending comments' count moved before the group,
+  so the group is unbroken and the count stays clear of the hover buttons.
+- **Alternatives considered:** overlapped chips, one per pull request (above); the pull request's symbol alone with a
+  count, which hid the number, lines and branch the row already showed; a card over the session's tab drawn by tmux,
+  turned down for its look; a button in the terminal tab's title strip, where VS Code (1.148) lets no webview into a
+  menu or popover, only fixed text; a quick pick, which cannot colour its icons, and a status bar item's hover card, far
+  from the row; the session's dropdown under its row, which shows only while its agent runs; the list on a click alone,
+  or on hover alone; the word "here" on the checked-out branch's line, in place of the dot; the pending comments' count
+  left between the lines and the branch, which split the group in two.
 
 ## A redraw reads only what its change could alter, and a list reads 8 projects at a time
 
