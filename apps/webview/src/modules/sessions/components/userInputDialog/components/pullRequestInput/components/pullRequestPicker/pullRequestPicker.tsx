@@ -10,6 +10,7 @@ interface PullRequestPickerProps {
   readonly linkedSession: SessionListItemDto;
   readonly onCancel: () => void;
   readonly pullRequests: readonly ListedPullRequestDto[];
+  readonly submitLabel: string;
 }
 
 export const PullRequestPicker = (props: PullRequestPickerProps) => {
@@ -23,7 +24,7 @@ export const PullRequestPicker = (props: PullRequestPickerProps) => {
         onChoose={pullRequestPickerView.chooseOption}
         options={pullRequestPickerView.pullRequestOptions}
       />
-      <FormButtons onCancel={props.onCancel} submitLabel={GITHUB_CLI_LABELS.LINK} />
+      <FormButtons onCancel={props.onCancel} submitLabel={props.submitLabel} />
     </form>
   );
 };

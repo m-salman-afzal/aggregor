@@ -12,6 +12,7 @@ import {
   askHostForImportableSessions,
   askHostForLeftovers,
   askHostForPullRequests,
+  openSessionBranchPullRequest,
   runCommandOnHost
 } from "@/modules/sessions/sessions.service.ts";
 import {SESSION_IMPORT_LABELS} from "@pkg/constants/src/agentHistory.constant.ts";
@@ -244,9 +245,50 @@ const linkPullRequestAsking = (askingContext: AskingContext, commandArgument: Ro
       });
     },
     pullRequests: undefined,
+    submitLabel: GITHUB_CLI_LABELS.LINK,
     title: GITHUB_CLI_LABELS.LINK_PULL_REQUEST(linkedSession.displayName)
   });
   askHostForPullRequests(linkedSession.sessionId);
+};
+
+const listPullRequestBranches = (sessionListItem: SessionListItemDto) =>
+  sessionListItem.branches.flatMap((sessionBranch) =>
+    sessionBranch.pullRequest === undefined
+      ? []
+      : [{...sessionBranch.pullRequest, branchName: sessionBranch.branchName}]
+  );
+
+// A session whose branches have several pull requests asks which one to open.
+const openPullRequestAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
+  const openedSession = findSessionListItem(askingContext, commandArgument.sessionId);
+  if (openedSession === undefined) return;
+  const pullRequestBranches = listPullRequestBranches(openedSession);
+  const openChosenPullRequest = (pullRequestNumber: number) => {
+    const chosenBranch = openedSession.branches.find(
+      (sessionBranch) => sessionBranch.pullRequest?.number === pullRequestNumber
+    );
+    if (chosenBranch !== undefined) openSessionBranchPullRequest(openedSession.sessionId, chosenBranch);
+  };
+  const [onlyPullRequestBranch] = pullRequestBranches;
+  if (onlyPullRequestBranch === undefined) {
+    runCommandOnHost(GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST, commandArgument);
+
+    return;
+  }
+  if (pullRequestBranches.length === 1) {
+    openChosenPullRequest(onlyPullRequestBranch.number);
+
+    return;
+  }
+
+  askingContext.showUserInput({
+    _tag: USER_INPUT_TAGS.PULL_REQUEST,
+    linkedSession: openedSession,
+    onLink: openChosenPullRequest,
+    pullRequests: {pullRequests: pullRequestBranches, sessionId: openedSession.sessionId},
+    submitLabel: GITHUB_CLI_LABELS.OPEN,
+    title: GITHUB_CLI_LABELS.OPEN_PULL_REQUEST(openedSession.displayName)
+  });
 };
 
 const findListedProject = (askingContext: AskingContext, commandArgument: RowCommandArgument) =>
@@ -369,6 +411,9 @@ const copySessionId = (askingContext: AskingContext, commandArgument: RowCommand
 const askingActions: Partial<Record<RowAction["commandId"], AskingAction>> = {
   [GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST]: (askingContext, _rowAction, commandArgument) => {
     linkPullRequestAsking(askingContext, commandArgument);
+  },
+  [GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST]: (askingContext, _rowAction, commandArgument) => {
+    openPullRequestAsking(askingContext, commandArgument);
   },
   [PROJECT_COMMANDS.SAVE_SETTINGS]: (askingContext, _rowAction, commandArgument) => {
     editProjectSettings(askingContext, commandArgument);

@@ -20,7 +20,9 @@ export const listSessionActionGroups = (sessionListItem: SessionListItemDto, isI
     ],
     [sessionListItem.isAgentRunning && ROW_ACTIONS.STOP_AGENT],
     [
-      sessionListItem.pullRequest !== undefined && ROW_ACTIONS.OPEN_PULL_REQUEST,
+      (sessionListItem.pullRequest !== undefined ||
+        sessionListItem.branches.some((sessionBranch) => sessionBranch.pullRequest !== undefined)) &&
+        ROW_ACTIONS.OPEN_PULL_REQUEST,
       isInGitProject &&
         (sessionListItem.isPullRequestLinked ? ROW_ACTIONS.CHANGE_PULL_REQUEST : ROW_ACTIONS.LINK_PULL_REQUEST),
       sessionListItem.isPullRequestLinked && ROW_ACTIONS.UNLINK_PULL_REQUEST

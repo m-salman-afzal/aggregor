@@ -61,6 +61,7 @@ export type UserInput =
       readonly linkedSession: SessionListItemDto;
       readonly onLink: (pullRequestNumber: number) => void;
       readonly pullRequests: SessionPullRequestsDto | undefined;
+      readonly submitLabel: string;
       readonly title: string;
     }
   | {

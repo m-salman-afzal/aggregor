@@ -394,6 +394,20 @@ The Sessions view drawn in a webview of our own.
   or on hover alone; the word "here" on the checked-out branch's line, in place of the dot; the pending comments' count
   left between the lines and the branch, which split the group in two.
 
+## Open Pull Request asks which one when a session's branches have several
+
+- **Problem:** the list of a session's branches opens from its row, by pointer or by Tab and Enter, but the row's … menu
+  and its right-click menu opened only the checked-out branch's pull request.
+- **Decision:** Open Pull Request shows when any of the session's branches has a pull request. With one, it opens that
+  one, as before; with several, it opens the dialog Link Pull Request uses, listing them with the checked-out one marked
+  Current and chosen, and its Open button opens the chosen one.
+- **Solution:** `openPullRequestAsking` in `rowActions.utils.ts` builds the dialog's list from the row's `branches`, so
+  it needs no gh call. The `PullRequestInput` dialog takes its submit button's label (`submitLabel`), Link or Open.
+  `openSessionBranchPullRequest` in `sessions.service.ts` sends the open command for a branch, the branch's name only
+  when it is not the one checked out; the row's list of branches uses it too.
+- **Alternatives considered:** a submenu of pull requests under Open Pull Request, which needs nested items in both
+  menus, larger than reusing the dialog; leaving the menu to the checked-out branch, since the list is a tab stop.
+
 ## A redraw reads only what its change could alter, and a list reads 8 projects at a time
 
 - **Problem:** in 72 minutes of one window's trace the view redrew 128 times and spent 25 s doing it, 17 s of that in
