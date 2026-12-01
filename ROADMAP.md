@@ -34,6 +34,7 @@ solution and what was turned down.
 - [x] Change a session's working tree: the project root, a new worktree or an existing one, restarting its agent there;
       Unlink Worktree moves it back to the root
 - [x] Link a pull request to a session, change it or unlink it
+- [x] A session's branches in a list from its row, each with its pull request and changed lines
 - [x] One Install for whatever of tmux and gh is missing, through the system's package manager
 - [x] Import a project's earlier Claude Code, Codex, OpenCode and Copilot conversations as sessions
 - [x] Folder shells in tmux: one Aggregor terminal a window, on the shell of the project's or the session's folder,

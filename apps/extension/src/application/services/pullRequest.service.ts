@@ -22,6 +22,7 @@ import type {
   UnlinkSessionPullRequestRequestDto
 } from "@/dtos/pullRequest.dto.ts";
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
+import type {PullRequestLookup} from "@/interfaces/gitHubCli.infraService.interface.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
 
 export class PullRequestService extends Context.Service<PullRequestService>()(
@@ -40,7 +41,10 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
         request: OpenSessionPullRequestRequestDto
       ) {
         const session = yield* sessionService.findSession(request.sessionId);
-        const pullRequestLookup = yield* sessionService.findSessionPullRequestLookup(session);
+        const pullRequestLookup: PullRequestLookup =
+          request.branchName === undefined
+            ? yield* sessionService.findSessionPullRequestLookup(session)
+            : {folderPath: session.workingFolderPath, pullRequestReference: request.branchName};
         const pullRequest = yield* gitHubCliInfraService.findPullRequest(pullRequestLookup);
         const pullRequestSettings = yield* settingsConfig.readPullRequestSettings;
         yield* Effect.annotateCurrentSpan({openPullRequestIn: pullRequestSettings.openPullRequestIn});
@@ -100,14 +104,15 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
         return Stream.as(gitHubCliInfraService.gitHubCliSignedOutProblems, undefined);
       });
 
-      const refreshSessionPullRequest = Effect.fn("PullRequestService.refreshSessionPullRequest")(
-        function* (session: SessionEntity) {
-          const pullRequestLookup = yield* sessionService.findSessionPullRequestLookup(session);
+      const refreshSessionPullRequest = Effect.fn("PullRequestService.refreshSessionPullRequest")(function* (
+        session: SessionEntity
+      ) {
+        const pullRequestLookups = yield* sessionService.findSessionPullRequestLookups(session);
 
-          yield* gitHubCliInfraService.refreshPullRequest(pullRequestLookup);
-        },
-        Effect.catchTags({NotGitRepositoryError: () => Effect.void, SessionNotInWorktreeError: () => Effect.void})
-      );
+        yield* Effect.forEach(pullRequestLookups, (pullRequestLookup) =>
+          gitHubCliInfraService.refreshPullRequest(pullRequestLookup)
+        );
+      });
 
       // A row is written for many reasons, so a turn's end is a new status change to finished or idle.
       const isNewTurnEnd = Effect.fn("PullRequestService.isNewTurnEnd")(function* (

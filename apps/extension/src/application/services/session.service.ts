@@ -14,12 +14,14 @@ import {
 import {Path} from "effect/Path";
 
 import {AgentTaskDomainService} from "@/domainServices/agentTask.domainService.ts";
+import {EntityIdDomainService} from "@/domainServices/entityId.domainService.ts";
 import {ReviewCommentDomainService} from "@/domainServices/reviewComment.domainService.ts";
 import {SessionDomainService} from "@/domainServices/session.domainService.ts";
 import {SortOrderDomainService} from "@/domainServices/sortOrder.domainService.ts";
 import {WorktreeDomainService} from "@/domainServices/worktree.domainService.ts";
 import {
   ProjectSessionsDtoSchema,
+  SessionBranchDtoSchema,
   SessionListChangeDtoSchema,
   SessionListItemDtoSchema,
   SessionPageDtoSchema,
@@ -70,6 +72,7 @@ import type {
   RenameSessionBranchRequestDto,
   RenameSessionRequestDto,
   SessionListChangeDto,
+  SessionPullRequestDto,
   StopArchivedProjectSessionAgentsRequestDto,
   StopProjectSessionAgentsRequestDto,
   StopSessionAgentRequestDto,
@@ -84,7 +87,11 @@ import type {ReviewCommentEntity} from "@/entities/reviewComment/reviewComment.e
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
 import type {PullRequestLookup} from "@/interfaces/gitHubCli.infraService.interface.ts";
 import type {SessionTabRequest} from "@/interfaces/terminal.infraService.interface.ts";
-import type {GitWorktree, IWorktreeInfraServiceErrors} from "@/interfaces/worktree.infraService.interface.ts";
+import type {
+  GitWorktree,
+  IWorktreeInfraServiceErrors,
+  WorktreeDiffStats
+} from "@/interfaces/worktree.infraService.interface.ts";
 import type {AgentTaskValueObject} from "@/valueObjects/agentTask.valueObject.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
@@ -109,6 +116,16 @@ interface SessionWorkingTree {
 interface SessionMoves {
   readonly canMoveDown: boolean;
   readonly canMoveUp: boolean;
+}
+
+interface SessionBranchNames {
+  readonly branchNames: readonly string[];
+  readonly checkedOutBranchName: string;
+}
+
+interface CheckedOutBranchFields {
+  readonly diffStats?: WorktreeDiffStats;
+  readonly pullRequest?: SessionPullRequestDto;
 }
 
 interface SessionListFilter {
@@ -147,6 +164,7 @@ export class SessionService extends Context.Service<SessionService>()(
       const projectService = yield* ProjectService;
       const worktreeService = yield* WorktreeService;
       const agentTaskDomainService = yield* AgentTaskDomainService;
+      const entityIdDomainService = yield* EntityIdDomainService;
       const reviewCommentDomainService = yield* ReviewCommentDomainService;
       const sessionDomainService = yield* SessionDomainService;
       const sortOrderDomainService = yield* SortOrderDomainService;
@@ -643,16 +661,31 @@ export class SessionService extends Context.Service<SessionService>()(
       });
 
       // A session from before baseBranchName was stored, or in a worktree Aggregor didn't make, counts from the project's branch.
+      const findSessionBaseBranchName = Effect.fn("SessionService.findSessionBaseBranchName")(function* (
+        session: SessionEntity
+      ) {
+        return session.baseBranchName === undefined
+          ? yield* worktreeInfraService.readBranchName(session.projectPath)
+          : session.baseBranchName;
+      });
+
       const readSessionDiffStats = Effect.fn("SessionService.readSessionDiffStats")(function* (
         session: SessionEntity,
         worktreePath: ProjectPathValueObject
       ) {
-        const baseBranchName =
-          session.baseBranchName === undefined
-            ? yield* worktreeInfraService.readBranchName(session.projectPath)
-            : session.baseBranchName;
+        const baseBranchName = yield* findSessionBaseBranchName(session);
 
         return yield* worktreeInfraService.readDiffStats(worktreePath, baseBranchName);
+      });
+
+      const readSessionBranchDiffStats = Effect.fn("SessionService.readSessionBranchDiffStats")(function* (
+        session: SessionEntity,
+        worktreePath: ProjectPathValueObject,
+        branchName: string
+      ) {
+        const baseBranchName = yield* findSessionBaseBranchName(session);
+
+        return yield* worktreeInfraService.readBranchDiffStats(worktreePath, branchName, baseBranchName);
       });
 
       const findSessionPullRequestLookup = Effect.fn("SessionService.findSessionPullRequestLookup")(function* (
@@ -666,24 +699,18 @@ export class SessionService extends Context.Service<SessionService>()(
 
           return linkedPullRequestLookup;
         }
-        const worktreePath = session.worktreePath;
-        if (worktreePath === undefined) return yield* SessionServiceErrors.SessionNotInWorktreeError.make();
         const branchPullRequestLookup: PullRequestLookup = {
-          folderPath: worktreePath,
-          pullRequestReference: yield* worktreeInfraService.readBranchName(worktreePath)
+          folderPath: session.workingFolderPath,
+          pullRequestReference: yield* worktreeInfraService.readBranchName(session.workingFolderPath)
         };
 
         return branchPullRequestLookup;
       });
 
-      const findSessionPullRequestFields = Effect.fn("SessionService.findSessionPullRequestFields")(function* (
-        session: SessionEntity
+      const findPullRequestField = Effect.fn("SessionService.findPullRequestField")(function* (
+        pullRequestLookup: PullRequestLookup
       ) {
-        const pullRequestLookupResult = yield* Effect.result(findSessionPullRequestLookup(session));
-        if (Result.isFailure(pullRequestLookupResult)) return {};
-        const pullRequestResult = yield* Effect.result(
-          gitHubCliInfraService.findPullRequest(pullRequestLookupResult.success)
-        );
+        const pullRequestResult = yield* Effect.result(gitHubCliInfraService.findPullRequest(pullRequestLookup));
 
         return Result.match(pullRequestResult, {
           onFailure: () => ({}),
@@ -695,6 +722,15 @@ export class SessionService extends Context.Service<SessionService>()(
             })
           })
         });
+      });
+
+      const findSessionPullRequestFields = Effect.fn("SessionService.findSessionPullRequestFields")(function* (
+        session: SessionEntity
+      ) {
+        const pullRequestLookupResult = yield* Effect.result(findSessionPullRequestLookup(session));
+        if (Result.isFailure(pullRequestLookupResult)) return {};
+
+        return yield* findPullRequestField(pullRequestLookupResult.success);
       });
 
       const findSessionWorktreeFields = Effect.fn("SessionService.findSessionWorktreeFields")(function* (
@@ -709,6 +745,97 @@ export class SessionService extends Context.Service<SessionService>()(
           ...Result.match(diffStatsResult, {onFailure: () => ({}), onSuccess: (diffStats) => ({diffStats})}),
           ...Result.match(branchNameResult, {onFailure: () => ({}), onSuccess: (branchName) => ({branchName})})
         };
+      });
+
+      const listSessionBranchNames = Effect.fn("SessionService.listSessionBranchNames")(function* (
+        session: SessionEntity
+      ) {
+        const checkedOutBranchName = yield* worktreeInfraService.readBranchName(session.workingFolderPath);
+        const sessionStartedAt = yield* entityIdDomainService.getEntityIdCreatedAt(session.id);
+        const visitedBranchNamesResult = yield* Effect.result(
+          worktreeInfraService.listVisitedBranchNames(session.workingFolderPath, sessionStartedAt)
+        );
+        const sessionBranchNames: SessionBranchNames = {
+          branchNames: Array.dedupe([...Result.getOrElse(visitedBranchNamesResult, () => []), checkedOutBranchName]),
+          checkedOutBranchName
+        };
+
+        return sessionBranchNames;
+      });
+
+      const findBranchDiffStatsField = Effect.fn("SessionService.findBranchDiffStatsField")(function* (
+        session: SessionEntity,
+        branchName: string
+      ) {
+        const worktreePath = session.worktreePath;
+        if (worktreePath === undefined) return {};
+        const diffStatsResult = yield* Effect.result(readSessionBranchDiffStats(session, worktreePath, branchName));
+
+        return Result.match(diffStatsResult, {onFailure: () => ({}), onSuccess: (diffStats) => ({diffStats})});
+      });
+
+      const makeOtherSessionBranch = Effect.fn("SessionService.makeOtherSessionBranch")(function* (
+        session: SessionEntity,
+        branchName: string
+      ) {
+        return SessionBranchDtoSchema.make({
+          ...(yield* findPullRequestField({folderPath: session.workingFolderPath, pullRequestReference: branchName})),
+          ...(yield* findBranchDiffStatsField(session, branchName)),
+          branchName,
+          isCheckedOut: false
+        });
+      });
+
+      // The checked-out branch shows what the row already read, so its pull request is the linked one when there is one.
+      const findSessionBranches = Effect.fn("SessionService.findSessionBranches")(function* (
+        session: SessionEntity,
+        checkedOutBranchFields: CheckedOutBranchFields
+      ) {
+        const sessionBranchNamesResult = yield* Effect.result(listSessionBranchNames(session));
+        if (Result.isFailure(sessionBranchNamesResult)) return [];
+        const sessionBranchNames = sessionBranchNamesResult.success;
+
+        return yield* Effect.forEach(sessionBranchNames.branchNames, (branchName) =>
+          branchName === sessionBranchNames.checkedOutBranchName
+            ? Effect.succeed(SessionBranchDtoSchema.make({...checkedOutBranchFields, branchName, isCheckedOut: true}))
+            : makeOtherSessionBranch(session, branchName)
+        );
+      });
+
+      const findSessionGitFields = Effect.fn("SessionService.findSessionGitFields")(function* (session: SessionEntity) {
+        const worktreeFields = yield* findSessionWorktreeFields(session);
+        const pullRequestFields = yield* findSessionPullRequestFields(session);
+
+        return {
+          ...worktreeFields,
+          ...pullRequestFields,
+          branches: yield* findSessionBranches(session, {...worktreeFields, ...pullRequestFields})
+        };
+      });
+
+      const findSessionPullRequestLookups = Effect.fn("SessionService.findSessionPullRequestLookups")(function* (
+        session: SessionEntity
+      ) {
+        const sessionPullRequestLookupResult = yield* Effect.result(findSessionPullRequestLookup(session));
+        const sessionPullRequestLookups: readonly PullRequestLookup[] = Result.match(sessionPullRequestLookupResult, {
+          onFailure: () => [],
+          onSuccess: (sessionPullRequestLookup) => [sessionPullRequestLookup]
+        });
+        const sessionBranchNamesResult = yield* Effect.result(listSessionBranchNames(session));
+        if (Result.isFailure(sessionBranchNamesResult)) return sessionPullRequestLookups;
+        const sessionBranchNames = sessionBranchNamesResult.success;
+        const otherBranchNames = Array.filter(
+          sessionBranchNames.branchNames,
+          (branchName) => branchName !== sessionBranchNames.checkedOutBranchName
+        );
+
+        return [
+          ...sessionPullRequestLookups,
+          ...Array.map(otherBranchNames, (branchName): PullRequestLookup => ({
+            folderPath: session.workingFolderPath,
+            pullRequestReference: branchName
+          }))
+        ];
       });
 
       const findAgentConversationIdField = Effect.fn("SessionService.findAgentConversationIdField")(function* (
@@ -783,8 +910,7 @@ export class SessionService extends Context.Service<SessionService>()(
         return SessionListItemDtoSchema.make({
           ...sessionMoves,
           ...(yield* findSessionAgentFields(session)),
-          ...(yield* findSessionWorktreeFields(session)),
-          ...(yield* findSessionPullRequestFields(session)),
+          ...(yield* findSessionGitFields(session)),
           ...(yield* findSessionReviewCommentFields(session)),
           displayName: session.displayName,
           isAgentRunning: sessionStatus.isAgentRunning,
@@ -1362,6 +1488,7 @@ export class SessionService extends Context.Service<SessionService>()(
         createSession,
         findSession,
         findSessionPullRequestLookup,
+        findSessionPullRequestLookups,
         findViewedSessionId: findViewedSessionId(),
         getProjectSessions,
         getSessionListItem,

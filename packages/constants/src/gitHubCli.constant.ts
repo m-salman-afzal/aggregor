@@ -40,6 +40,8 @@ export const GITHUB_CLI_LABELS = {
   LINK_PULL_REQUEST: (displayName: string) => `Link a pull request to "${displayName}"`,
   LISTING: "Listing the repository's pull requests…",
   NONE_LISTED: "gh found no pull requests in this repository.",
+  OPEN: "Open",
+  OPEN_PULL_REQUEST: (displayName: string) => `Open a pull request of "${displayName}"`,
   PULL_REQUEST_OPTION: (pullRequestNumber: number, pullRequestTitle: string) =>
     `#${pullRequestNumber} ${pullRequestTitle}`,
   PULL_REQUEST_SECTION: "Pull request",

@@ -27,6 +27,15 @@ export const SessionPullRequestDtoSchema = Schema.Struct({
 
 export type SessionPullRequestDto = typeof SessionPullRequestDtoSchema.Type;
 
+export const SessionBranchDtoSchema = Schema.Struct({
+  branchName: Schema.String,
+  diffStats: Schema.optional(SessionDiffStatsDtoSchema),
+  isCheckedOut: Schema.Boolean,
+  pullRequest: Schema.optional(SessionPullRequestDtoSchema)
+});
+
+export type SessionBranchDto = typeof SessionBranchDtoSchema.Type;
+
 export const SessionTaskDtoSchema = Schema.Struct({
   displayName: Schema.String,
   kind: AgentTaskKindValueObjectSchema,
@@ -41,6 +50,7 @@ export type SessionTaskDto = typeof SessionTaskDtoSchema.Type;
 export const SessionListItemDtoSchema = Schema.Struct({
   agentConversationId: Schema.optional(Schema.String),
   agentName: Schema.optional(Schema.String),
+  branches: Schema.Array(SessionBranchDtoSchema),
   branchName: Schema.optional(Schema.String),
   canMoveDown: Schema.Boolean,
   canMoveUp: Schema.Boolean,

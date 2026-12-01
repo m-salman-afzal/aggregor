@@ -1,7 +1,7 @@
 import {homedir} from "node:os";
 
 import {NodeServices} from "@effect/platform-node";
-import {Array, Context, Effect, Layer, Result, Schema, Stream, String} from "effect";
+import {Array, Context, DateTime, Effect, Layer, Result, Schema, Stream, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {sumAll} from "effect/Number";
 import {Path} from "effect/Path";
@@ -208,6 +208,93 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           return String.startsWith(GIT_COMMAND.HEAD_REF_PREFIX)(head)
             ? String.slice(GIT_COMMAND.HEAD_REF_PREFIX.length)(head)
             : String.slice(0, GIT_COMMAND.SHORT_HASH_LENGTH)(head);
+        },
+        Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
+      );
+
+      const readFileStringOrEmpty = Effect.fn("WorktreeInfraService.readFileStringOrEmpty")(function* (
+        filePath: string
+      ) {
+        return yield* Effect.orElseSucceed(fileSystem.readFileString(filePath), () => "");
+      });
+
+      const findCommonDirectoryPath = Effect.fn("WorktreeInfraService.findCommonDirectoryPath")(function* (
+        gitDirectoryPath: string
+      ) {
+        const commonDirectoryFile = yield* readFileStringOrEmpty(
+          path.join(gitDirectoryPath, GIT_COMMAND.COMMON_DIRECTORY_FILE_NAME)
+        );
+        const commonDirectoryRelativePath = String.trim(commonDirectoryFile);
+
+        return commonDirectoryRelativePath === ""
+          ? gitDirectoryPath
+          : path.resolve(gitDirectoryPath, commonDirectoryRelativePath);
+      });
+
+      // A line is `<old> <new> <name> <email> <epoch seconds> <timezone>\t<message>`, and the name can hold spaces.
+      const listHeadLogBranchNames = Effect.fn("WorktreeInfraService.listHeadLogBranchNames")(function* (
+        headLog: string,
+        visitedSinceSeconds: number
+      ) {
+        const loggedBranchNames = Array.flatMap(String.split(headLog, "\n"), (headLogLine) => {
+          const [logHeader, logMessage = ""] = String.split(headLogLine, "\t");
+          const epochSeconds = Number(String.split(logHeader, " ").at(-2));
+          if (!Number.isFinite(epochSeconds) || epochSeconds < visitedSinceSeconds) return [];
+
+          return Array.flatMap(GIT_COMMAND.HEAD_LOG_BRANCH_PREFIXES, (branchMovePrefix) =>
+            String.startsWith(branchMovePrefix)(logMessage)
+              ? String.split(String.slice(branchMovePrefix.length)(logMessage), GIT_COMMAND.HEAD_LOG_BRANCH_SEPARATOR)
+              : []
+          );
+        });
+
+        return Array.dedupe(
+          Array.map(loggedBranchNames, (loggedBranchName) =>
+            String.startsWith(GIT_COMMAND.BRANCH_REF_PREFIX)(loggedBranchName)
+              ? String.slice(GIT_COMMAND.BRANCH_REF_PREFIX.length)(loggedBranchName)
+              : loggedBranchName
+          )
+        );
+      });
+
+      // A loose ref must be a file, since refs/heads/stack is a folder while stack/x exists.
+      const keepExistingBranchNames = Effect.fn("WorktreeInfraService.keepExistingBranchNames")(function* (
+        commonDirectoryPath: string,
+        branchNames: readonly string[]
+      ) {
+        const packedReferences = yield* readFileStringOrEmpty(
+          path.join(commonDirectoryPath, GIT_COMMAND.PACKED_REFERENCES_FILE_NAME)
+        );
+        const packedReferenceNames = new Set(
+          Array.map(String.split(packedReferences, "\n"), (packedReferenceLine) =>
+            String.split(packedReferenceLine, " ").at(-1)
+          )
+        );
+
+        return yield* Effect.filter(branchNames, (branchName) => {
+          const branchReferenceName = `${GIT_COMMAND.BRANCH_REF_PREFIX}${branchName}`;
+
+          return packedReferenceNames.has(branchReferenceName)
+            ? Effect.succeed(true)
+            : Effect.orElseSucceed(
+                Effect.map(
+                  fileSystem.stat(path.join(commonDirectoryPath, branchReferenceName)),
+                  (referenceInfo) => referenceInfo.type === "File"
+                ),
+                () => false
+              );
+        });
+      });
+
+      // No git process, since a session's row reads its branches on every redraw.
+      const listVisitedBranchNames = Effect.fn("WorktreeInfraService.listVisitedBranchNames")(
+        function* (checkoutPath: ProjectPathValueObject, visitedSince: DateTime.Utc) {
+          const gitDirectoryPath = yield* findGitDirectoryPath(checkoutPath);
+          const commonDirectoryPath = yield* findCommonDirectoryPath(gitDirectoryPath);
+          const headLog = yield* readFileStringOrEmpty(path.join(gitDirectoryPath, GIT_COMMAND.HEAD_LOG_PATH));
+          const visitedBranchNames = yield* listHeadLogBranchNames(headLog, DateTime.toEpochSeconds(visitedSince));
+
+          return yield* keepExistingBranchNames(commonDirectoryPath, visitedBranchNames);
         },
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
@@ -551,6 +638,21 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
 
+      const readBranchDiffStats = Effect.fn("WorktreeInfraService.readBranchDiffStats")(
+        function* (checkoutPath: ProjectPathValueObject, branchName: string, baseBranchName: string) {
+          const numstatOutput = yield* runGitCommand(checkoutPath, [
+            "diff",
+            "--numstat",
+            `${baseBranchName}...${branchName}`,
+            "--"
+          ]);
+          const branchDiffStats: WorktreeDiffStats = yield* sumNumstatLines(numstatOutput);
+
+          return branchDiffStats;
+        },
+        Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
+      );
+
       return IWorktreeInfraService.of({
         copyIncludedFiles,
         createWorktree,
@@ -565,8 +667,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         listBranchNames,
         listIncludedFiles,
         listLocalBranches,
+        listVisitedBranchNames,
         listWorktrees,
         pruneRemote,
+        readBranchDiffStats,
         readBranchName,
         readDiffStats,
         removeWorktree,

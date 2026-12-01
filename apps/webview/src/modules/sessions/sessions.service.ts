@@ -1,6 +1,8 @@
 import {APPEARANCE} from "@/modules/sessions/sessions.constant.ts";
+import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW_MESSAGE_TAGS} from "@pkg/constants/src/sessionsView.constant.ts";
 
+import type {SessionBranchDto} from "@/dtos/session.dto.ts";
 import type {SessionListId} from "@/modules/sessions/sessions.type.ts";
 import type {CommandRequest, SessionsViewMessage, SessionsWebviewMessage} from "@/views/sessions/sessions.view.type.ts";
 
@@ -61,6 +63,13 @@ export const runCommandOnHost = (commandId: string, commandArgument?: CommandReq
     commandArgument === undefined
       ? {_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND, commandId}
       : {_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND, commandArgument, commandId}
+  );
+};
+
+export const openSessionBranchPullRequest = (sessionId: string, sessionBranch: SessionBranchDto) => {
+  runCommandOnHost(
+    GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+    sessionBranch.isCheckedOut ? {sessionId} : {branchName: sessionBranch.branchName, sessionId}
   );
 };
 

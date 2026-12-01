@@ -182,8 +182,12 @@ export const VIEW_BADGE_LABELS = {
 } as const;
 
 export const SESSION_ROW_LABELS = {
+  BRANCHES_HEADING: "This session's branches",
+  CHECKED_OUT: "Checked out here",
   DIFF_STATS_TOOLTIP: (changedFileCount: number, insertionCount: number, deletionCount: number) =>
     `Since the base branch: files changed ${changedFileCount}, lines added ${insertionCount}, lines deleted ${deletionCount}`,
+  NO_PULL_REQUEST: "No pull request",
+  OTHER_BRANCH_COUNT: (otherBranchCount: number) => `+${otherBranchCount}`,
   PULL_REQUEST: (pullRequestNumber: number) => `#${pullRequestNumber}`,
   PULL_REQUEST_TOOLTIP: (pullRequestTitle: string, stateLabel: string) =>
     `${pullRequestTitle} · ${stateLabel} · click to open`,

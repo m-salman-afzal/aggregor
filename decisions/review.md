@@ -146,10 +146,10 @@ Commenting on code lines, and sending the comments to a session's agent.
 
 - **Problem:** nothing outside the editor said that comments were waiting, or for which session, and a send picked its
   session by a rule the user could not see.
-- **Decision:** a session's row shows the number of pending comments under its working folder, beside its pull request
-  and diff stats, and a click on the number sends them to that session: the same paste, not sent, and the session comes
-  into view. The row names the target, so this send skips the last-in-view rule. Every ongoing session in a folder shows
-  the folder's count, since any of them can take the comments; an archived session shows none.
+- **Decision:** a session's row shows the number of pending comments under its working folder, after its agent's icon,
+  and a click on the number sends them to that session: the same paste, not sent, and the session comes into view. The
+  row names the target, so this send skips the last-in-view rule. Every ongoing session in a folder shows the folder's
+  count, since any of them can take the comments; an archived session shows none.
 - **Solution:** `SessionListItemDto.pendingReviewCommentCount`, which `SessionService` works out with
   `ReviewCommentDomainService.findReviewCommentsInFolder`, the rule Send uses. A comment added or removed redraws the
   rows of the sessions in its folder, through one more source of `watchSessionListChanges`. The webview's chip runs
