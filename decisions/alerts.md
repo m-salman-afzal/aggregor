@@ -63,6 +63,20 @@ How a session out of view gets the user's attention: notifications and badge cou
     contributors to try.
   - Removing `notifyOn` until it is wanted: kept, so the states can be picked.
 
+## A notification leads with what the session needs
+
+- **Problem:** each notification read as a sentence (`shop-web #1 needs approval: Allow git push?`), so what it asks of
+  the user sat in its middle, after the session's name.
+- **Decision:** its headline starts with one word for what the session needs, then the session's name: `Approval:`,
+  `Question:` and `Sign in:` for the waits whose kind the agent reports, `Waiting:` for a wait of no reported kind, and
+  `Done:`, `Error:`, `Exited:`, `Idle:`, `Working:` and `No status:` for the other states. The agent's message follows
+  after a bar in VS Code's notification (`Approval: shop-web #1 | Allow git push?`) and as the body of the desktop one.
+- **Solution:** `SESSION_ALERT_HEADLINES` and `SESSION_ALERT_BLOCKED_HEADLINES` in `sessionAlert.constant.ts` hold the
+  texts; `SessionAlertsView.showInWindow` joins the message with `|`, since a colon already follows the word.
+- **Alternatives considered:** the word and the message alone (`Approval: Allow git push?`), which drops which session
+  asks; fewer words, such as one `Needs you:` for every wait, which hides whether to approve, answer or sign in; a dash
+  or an arrow (`->`) before the message (built first and second), which looked out of place in the notification.
+
 ## Each list's header counts its sessions waiting on you
 
 - **Problem:** the activity-bar badge counts the sessions waiting on the user in both lists, so with archived agents

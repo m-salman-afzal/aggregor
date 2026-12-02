@@ -93,6 +93,7 @@ export const ERRORS_CLASS_BANS = [
 
 const NON_VERB_FIRST_WORD = "/^(to|as|from|with|of|into)[A-Z]/";
 const TRAILING_PREPOSITION = "/[a-z](Of|In|To|For|From|With|Into|On|By)$/";
+const TRAILING_MANNER = "/[a-z](Asking|Confirming|Prompting)$/";
 const FUNCTION_VALUE =
   ":matches([init.type=/^(ArrowFunctionExpression|FunctionExpression)$/], [init.callee.callee.property.name='fn'])";
 const NON_VERB_NAME_MESSAGE =
@@ -120,6 +121,17 @@ export const VERB_FIRST_NAME_BANS = [
       `FunctionDeclaration[id.name=${TRAILING_PREPOSITION}], ` +
       `:matches(TSMethodSignature, MethodDefinition)[key.name=${TRAILING_PREPOSITION}], ` +
       `TSPropertySignature[key.name=${TRAILING_PREPOSITION}][typeAnnotation.typeAnnotation.type='TSFunctionType']`
+  },
+  {
+    message:
+      "End a function's name with what it does, not with how it gets there (asking, confirming, prompting): " +
+      "`askForSessionName`, not `renameSessionAsking`, and `stopAgentsWithConfirmation`, not `stopAgentsAsking`. The " +
+      "trailing word hides whether the function acts, asks first or only asks, so a reader has to open it to learn which.",
+    selector:
+      `VariableDeclarator[id.name=${TRAILING_MANNER}]${FUNCTION_VALUE}, ` +
+      `FunctionDeclaration[id.name=${TRAILING_MANNER}], ` +
+      `:matches(TSMethodSignature, MethodDefinition)[key.name=${TRAILING_MANNER}], ` +
+      `TSPropertySignature[key.name=${TRAILING_MANNER}][typeAnnotation.typeAnnotation.type='TSFunctionType']`
   },
   {
     message:

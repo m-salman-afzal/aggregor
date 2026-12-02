@@ -88,6 +88,28 @@
   }
 }
 
+/* The wave spreads mostly sideways: the Sessions header's buttons sit 2 pixels under the webview's top edge. */
+@theme {
+  --animate-ring-fade: ring-fade 2s ease-in-out infinite;
+  --animate-ring-wave: ring-wave 2s ease-out infinite;
+
+  @keyframes ring-fade {
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  @keyframes ring-wave {
+    from {
+      opacity: 0.8;
+    }
+    to {
+      opacity: 0;
+      scale: 1.5 1.12;
+    }
+  }
+}
+
 :root {
   --background: var(--vscode-sideBar-background);
   --foreground: var(--vscode-sideBar-foreground, var(--vscode-foreground));
