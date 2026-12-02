@@ -1,13 +1,13 @@
 import type {RowAction, UserInput} from "@/modules/sessions/sessions.type.ts";
 import type {AgentRowData, ProjectRowData, RowCommandArgument} from "@/views/sessions/sessions.view.type.ts";
 
-export type AskingAction = (
-  askingContext: AskingContext,
-  rowAction: RowAction,
-  commandArgument: RowCommandArgument
-) => void;
+export interface MenuGroup {
+  readonly groupKey: string;
+  readonly rowActions: readonly RowAction[];
+  readonly sharedRowLabel: string | undefined;
+}
 
-export interface AskingContext {
+export interface RowActionContext {
   readonly agentRows: readonly AgentRowData[];
   readonly archiveProjectRows: readonly ProjectRowData[];
   readonly projectRows: readonly ProjectRowData[];
@@ -16,8 +16,8 @@ export interface AskingContext {
   readonly skipAgentPicker: boolean;
 }
 
-export interface MenuGroup {
-  readonly groupKey: string;
-  readonly rowActions: readonly RowAction[];
-  readonly sharedRowLabel: string | undefined;
-}
+export type UserInputAction = (
+  rowActionContext: RowActionContext,
+  rowAction: RowAction,
+  commandArgument: RowCommandArgument
+) => void;

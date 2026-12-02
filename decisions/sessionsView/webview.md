@@ -401,7 +401,7 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** Open Pull Request shows when any of the session's branches has a pull request. With one, it opens that
   one, as before; with several, it opens the dialog Link Pull Request uses, listing them with the checked-out one marked
   Current and chosen, and its Open button opens the chosen one.
-- **Solution:** `openPullRequestAsking` in `rowActions.utils.ts` builds the dialog's list from the row's `branches`, so
+- **Solution:** `pickPullRequestToOpen` in `rowActions.utils.ts` builds the dialog's list from the row's `branches`, so
   it needs no gh call. The `PullRequestInput` dialog takes its submit button's label (`submitLabel`), Link or Open.
   `openSessionBranchPullRequest` in `sessions.service.ts` sends the open command for a branch, the branch's name only
   when it is not the one checked out; the row's list of branches uses it too.

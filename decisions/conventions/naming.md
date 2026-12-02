@@ -34,7 +34,10 @@ What things are called, and when a comment is worth it.
   a function whose name starts with `new`. React's `on…` callback props and a library's own option keys pass. A
   function's name also ends with what it does or works on: the same lint fails a function, method or port member whose
   name ends with `Of`, `In`, `To`, `For`, `From`, `With`, `Into`, `On` or `By` (`isAncestorOf`, `makeFor`), since the
-  thing the preposition points at is left out. `At` passes, as the end of a time's name (`recordViewedAt`).
+  thing the preposition points at is left out. `At` passes, as the end of a time's name (`recordViewedAt`). Nor does it
+  end with how it gets there: the same lint fails one ending with `Asking`, `Confirming` or `Prompting`
+  (`renameSessionAsking`), which hides whether it acts, asks first or only asks; `askFor…` names one that only asks,
+  `…WithConfirmation` one that acts and asks first when it must.
 - **Alternatives considered:** a list of allowed verbs, which would fail every verb not yet on it; prose only, which did
   not hold.
 
