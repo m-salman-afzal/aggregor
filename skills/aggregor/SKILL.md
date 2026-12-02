@@ -8,7 +8,7 @@ description:
   Aggregor's settings; or set VS Code up the way Aggregor is meant to look (side bar on the right, activity bar on top,
   panel at the bottom).
 metadata:
-  version: "0.0.28"
+  version: "0.0.29"
 ---
 
 # Aggregor
