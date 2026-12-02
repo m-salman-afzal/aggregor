@@ -23,8 +23,11 @@ solution and what was turned down.
 ## M3: worktrees and review
 
 - [x] Archive sessions you are done with, in an Archive view under Sessions
-- [ ] Sessions sidebar as a webview of our own design: one view with a dropdown per list (Sessions, Archive, later SSH
-      and snoozed), rows of up to three lines, menus, drag and drop and keyboard
+- [ ] Sessions view as a webview of our own design
+  - [x] One view with a dropdown per list (Sessions, Archive, Skills), rows of up to three lines, and menus
+  - [x] The view in the secondary side bar, beside Chat
+  - [ ] Drag and drop, and keyboard access beyond Tab and the menus' own keys
+  - [ ] SSH and snoozed lists
 - [x] Worktree mode: start a session in the project root or in a new git worktree; Remove deletes the worktree, and each
       project's cleanup deletes the leftover worktrees and the branches you pick, merged ones first
 - [x] Changed files and lines on each worktree session's row
@@ -33,6 +36,7 @@ solution and what was turned down.
 - [ ] Create a pull request from a session
 - [x] Change a session's working tree: the project root, a new worktree or an existing one, restarting its agent there;
       Unlink Worktree moves it back to the root
+- [x] A Source Control button that writes the commit message for the staged diff, then commits and pushes it
 - [x] Link a pull request to a session, change it or unlink it
 - [x] A session's branches in a list from its row, each with its pull request and changed lines
 - [x] One Install for whatever of tmux and gh is missing, through the system's package manager
@@ -52,6 +56,11 @@ solution and what was turned down.
   - [x] Comment on lines in an editor or a diff, and Send Comments to Session
   - [x] The pending comments' count and Send on the session's row
   - [ ] Comment on the agent's last reply
+- [x] Notifications led by what the session needs: `Approval: shop-web #1 | Allow git push?`
+- [x] A Skills list of every agent skill on the machine, with the agents that load each
+- [x] An `aggregor` agent skill and a local API, so agents can do what the Sessions view does
+- [x] What's New after each update, and an update button when a newer version is published
+- [x] Offer Aggregor's VS Code look once, and Apply Aggregor's Look… in the Sessions list's menu
 
 ## M4: tray
 
@@ -62,7 +71,7 @@ solution and what was turned down.
 ## M5: SSH
 
 - [ ] One command path for local and remote targets
-- [ ] SSH hosts in the sidebar, sessions running in tmux on the host
+- [ ] SSH hosts in the Sessions view, sessions running in tmux on the host
 - [ ] Live status for remote sessions
 - [ ] Remote changed files and "Open in Remote Window"
 
