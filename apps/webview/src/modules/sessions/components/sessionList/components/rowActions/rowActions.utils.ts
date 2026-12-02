@@ -23,8 +23,8 @@ import {SESSION_COMMANDS, SESSION_LABELS, SESSION_NOTICES} from "@pkg/constants/
 
 import type {SessionListItemDto} from "@/dtos/session.dto.ts";
 import type {
-  AskingAction,
-  AskingContext,
+  UserInputAction,
+  RowActionContext,
   MenuGroup
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.type.ts";
 import type {RowAction} from "@/modules/sessions/sessions.type.ts";
@@ -46,8 +46,8 @@ export const makeMenuGroups = (actionGroups: readonly (readonly RowAction[])[]):
     sharedRowLabel: findSharedRowLabel(actionGroup)
   }));
 
-const findSessionListItem = (askingContext: AskingContext, sessionId: string | undefined) =>
-  [...askingContext.projectRows, ...askingContext.archiveProjectRows]
+const findSessionListItem = (rowActionContext: RowActionContext, sessionId: string | undefined) =>
+  [...rowActionContext.projectRows, ...rowActionContext.archiveProjectRows]
     .flatMap((projectRow) => projectRow.sessionRows)
     .map((sessionRow) => sessionRow.sessionListItem)
     .find((sessionListItem) => sessionListItem.sessionId === sessionId);
@@ -58,22 +58,22 @@ const listSessionListItems = (projectRows: readonly ProjectRowData[], projectPat
     .flatMap((projectRow) => projectRow.sessionRows.map((sessionRow) => sessionRow.sessionListItem));
 
 const listStoppedSessionListItems = (
-  askingContext: AskingContext,
+  rowActionContext: RowActionContext,
   commandId: RowAction["commandId"],
   commandArgument: RowCommandArgument
 ) => {
   if (commandId === SESSION_COMMANDS.STOP_AGENT) {
-    const sessionListItem = findSessionListItem(askingContext, commandArgument.sessionId);
+    const sessionListItem = findSessionListItem(rowActionContext, commandArgument.sessionId);
 
     return sessionListItem === undefined ? [] : [sessionListItem];
   }
   if (commandId === SESSION_COMMANDS.STOP_PROJECT_AGENTS)
-    return listSessionListItems(askingContext.projectRows, commandArgument.projectPath);
+    return listSessionListItems(rowActionContext.projectRows, commandArgument.projectPath);
   if (commandId === SESSION_COMMANDS.STOP_ARCHIVED_PROJECT_AGENTS)
-    return listSessionListItems(askingContext.archiveProjectRows, commandArgument.projectPath);
-  if (commandId === SESSION_COMMANDS.STOP_ONGOING_AGENTS) return listSessionListItems(askingContext.projectRows);
+    return listSessionListItems(rowActionContext.archiveProjectRows, commandArgument.projectPath);
+  if (commandId === SESSION_COMMANDS.STOP_ONGOING_AGENTS) return listSessionListItems(rowActionContext.projectRows);
 
-  return listSessionListItems(askingContext.archiveProjectRows);
+  return listSessionListItems(rowActionContext.archiveProjectRows);
 };
 
 const makeStopAgentsQuestion = (runningAgentNames: readonly string[], turnRunningCount: number) => {
@@ -97,11 +97,11 @@ const makeStopAgentsQuestion = (runningAgentNames: readonly string[], turnRunnin
 };
 
 const askDestructiveQuestion = (
-  askingContext: AskingContext,
+  rowActionContext: RowActionContext,
   question: {readonly answer: {readonly consequence: string; readonly label: string}; readonly title: string},
   onConfirm: () => void
 ) => {
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.QUESTION,
     answers: [{...question.answer, answerId: question.answer.label, isDestructive: true}],
     onConfirm,
@@ -109,9 +109,13 @@ const askDestructiveQuestion = (
   });
 };
 
-const stopAgentsAsking = (askingContext: AskingContext, rowAction: RowAction, commandArgument: RowCommandArgument) => {
+const stopAgentsWithConfirmation = (
+  rowActionContext: RowActionContext,
+  rowAction: RowAction,
+  commandArgument: RowCommandArgument
+) => {
   const runningSessionListItems = listStoppedSessionListItems(
-    askingContext,
+    rowActionContext,
     rowAction.commandId,
     commandArgument
   ).filter((sessionListItem) => sessionListItem.isAgentRunning);
@@ -128,11 +132,11 @@ const stopAgentsAsking = (askingContext: AskingContext, rowAction: RowAction, co
   }
   const runningAgentNames = runningSessionListItems.map((sessionListItem) => sessionListItem.displayName);
 
-  askDestructiveQuestion(askingContext, makeStopAgentsQuestion(runningAgentNames, turnRunningCount), stopAgents);
+  askDestructiveQuestion(rowActionContext, makeStopAgentsQuestion(runningAgentNames, turnRunningCount), stopAgents);
 };
 
-const removeSessionAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const sessionListItem = findSessionListItem(askingContext, commandArgument.sessionId);
+const removeSessionWithConfirmation = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const sessionListItem = findSessionListItem(rowActionContext, commandArgument.sessionId);
   const removeSession = () => {
     runCommandOnHost(SESSION_COMMANDS.REMOVE, commandArgument);
   };
@@ -143,7 +147,7 @@ const removeSessionAsking = (askingContext: AskingContext, commandArgument: RowC
   }
 
   askDestructiveQuestion(
-    askingContext,
+    rowActionContext,
     {
       answer: {consequence: SESSION_NOTICES.REMOVE_STOPPING_AGENT, label: SESSION_LABELS.CONFIRM_REMOVE},
       title: SESSION_NOTICES.CONFIRM_REMOVE_RUNNING(sessionListItem.displayName)
@@ -152,11 +156,11 @@ const removeSessionAsking = (askingContext: AskingContext, commandArgument: RowC
   );
 };
 
-const renameSessionAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const sessionListItem = findSessionListItem(askingContext, commandArgument.sessionId);
+const askForSessionName = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const sessionListItem = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (sessionListItem === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.TEXT,
     onEnterText: (enteredText) => {
       runCommandOnHost(SESSION_COMMANDS.RENAME, {customName: enteredText, sessionId: sessionListItem.sessionId});
@@ -166,11 +170,11 @@ const renameSessionAsking = (askingContext: AskingContext, commandArgument: RowC
   });
 };
 
-const renameBranchAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const sessionListItem = findSessionListItem(askingContext, commandArgument.sessionId);
+const askForBranchName = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const sessionListItem = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (sessionListItem === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.TEXT,
     onEnterText: (enteredText) => {
       if (enteredText.trim() === "") return;
@@ -182,8 +186,8 @@ const renameBranchAsking = (askingContext: AskingContext, commandArgument: RowCo
 };
 
 // Moving restarts a running agent in the new folder, so it asks only when that would cut a turn short.
-const moveSessionAsking = (
-  askingContext: AskingContext,
+const moveSessionWithConfirmation = (
+  rowActionContext: RowActionContext,
   movedSession: SessionListItemDto,
   moveCommand: {readonly commandArgument: CommandRequest; readonly commandId: RowAction["commandId"]}
 ) => {
@@ -197,7 +201,7 @@ const moveSessionAsking = (
   }
 
   askDestructiveQuestion(
-    askingContext,
+    rowActionContext,
     {
       answer: {consequence: SESSION_NOTICES.RESTART_AGENT_MID_TURN_CONSEQUENCE, label: SESSION_LABELS.RESTART_AGENT},
       title: SESSION_NOTICES.CONFIRM_RESTART_AGENT(movedSession.displayName)
@@ -206,16 +210,16 @@ const moveSessionAsking = (
   );
 };
 
-const changeWorkingTreeAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const movedSession = findSessionListItem(askingContext, commandArgument.sessionId);
+const askForWorkingTree = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const movedSession = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (movedSession === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.WORKING_TREE,
     branches: undefined,
     movedSession,
     onMove: (changeWorkingTreeRequest) => {
-      moveSessionAsking(askingContext, movedSession, {
+      moveSessionWithConfirmation(rowActionContext, movedSession, {
         commandArgument: changeWorkingTreeRequest,
         commandId: SESSION_COMMANDS.CHANGE_WORKING_TREE
       });
@@ -224,18 +228,21 @@ const changeWorkingTreeAsking = (askingContext: AskingContext, commandArgument: 
   });
 };
 
-const unlinkWorktreeAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const movedSession = findSessionListItem(askingContext, commandArgument.sessionId);
+const unlinkWorktreeWithConfirmation = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const movedSession = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (movedSession === undefined) return;
 
-  moveSessionAsking(askingContext, movedSession, {commandArgument, commandId: SESSION_COMMANDS.UNLINK_WORKTREE});
+  moveSessionWithConfirmation(rowActionContext, movedSession, {
+    commandArgument,
+    commandId: SESSION_COMMANDS.UNLINK_WORKTREE
+  });
 };
 
-const linkPullRequestAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const linkedSession = findSessionListItem(askingContext, commandArgument.sessionId);
+const askForPullRequestToLink = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const linkedSession = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (linkedSession === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.PULL_REQUEST,
     linkedSession,
     onLink: (pullRequestNumber) => {
@@ -259,8 +266,8 @@ const listPullRequestBranches = (sessionListItem: SessionListItemDto) =>
   );
 
 // A session whose branches have several pull requests asks which one to open.
-const openPullRequestAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const openedSession = findSessionListItem(askingContext, commandArgument.sessionId);
+const pickPullRequestToOpen = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const openedSession = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (openedSession === undefined) return;
   const pullRequestBranches = listPullRequestBranches(openedSession);
   const openChosenPullRequest = (pullRequestNumber: number) => {
@@ -281,7 +288,7 @@ const openPullRequestAsking = (askingContext: AskingContext, commandArgument: Ro
     return;
   }
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.PULL_REQUEST,
     linkedSession: openedSession,
     onLink: openChosenPullRequest,
@@ -291,16 +298,16 @@ const openPullRequestAsking = (askingContext: AskingContext, commandArgument: Ro
   });
 };
 
-const findListedProject = (askingContext: AskingContext, commandArgument: RowCommandArgument) =>
-  askingContext.projectRows
+const findListedProject = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) =>
+  rowActionContext.projectRows
     .map((projectRow) => projectRow.projectListItem)
     .find((listedProject) => listedProject.path === commandArgument.projectPath);
 
-const editProjectSettings = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const projectListItem = findListedProject(askingContext, commandArgument);
+const editProjectSettings = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const projectListItem = findListedProject(rowActionContext, commandArgument);
   if (projectListItem === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.PROJECT_SETTINGS,
     onSave: (settings) => {
       runCommandOnHost(PROJECT_COMMANDS.SAVE_SETTINGS, {projectPath: projectListItem.path, settings});
@@ -310,11 +317,11 @@ const editProjectSettings = (askingContext: AskingContext, commandArgument: RowC
   });
 };
 
-const cleanUpLeftoversAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const projectListItem = findListedProject(askingContext, commandArgument);
+const askForLeftoversToDelete = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const projectListItem = findListedProject(rowActionContext, commandArgument);
   if (projectListItem === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.CLEAN_UP,
     leftovers: undefined,
     onDelete: (chosenLeftovers) => {
@@ -326,15 +333,15 @@ const cleanUpLeftoversAsking = (askingContext: AskingContext, commandArgument: R
   askHostForLeftovers(projectListItem.path);
 };
 
-const importSessionsAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const projectListItem = findListedProject(askingContext, commandArgument);
+const askForSessionsToImport = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const projectListItem = findListedProject(rowActionContext, commandArgument);
   if (projectListItem === undefined) return;
 
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.IMPORT_SESSIONS,
     importableSessions: undefined,
     onImport: (importedSessions) => {
-      askingContext.revealSessionsProject(projectListItem.path);
+      rowActionContext.revealSessionsProject(projectListItem.path);
       runCommandOnHost(SESSION_COMMANDS.IMPORT, {importedSessions, projectPath: projectListItem.path});
     },
     projectPath: projectListItem.path,
@@ -343,30 +350,30 @@ const importSessionsAsking = (askingContext: AskingContext, commandArgument: Row
   askHostForImportableSessions(projectListItem.path);
 };
 
-const startSession = (askingContext: AskingContext, newSessionRequest: CommandRequest) => {
+const startSession = (rowActionContext: RowActionContext, newSessionRequest: CommandRequest) => {
   if (typeof newSessionRequest.projectPath === "string")
-    askingContext.revealSessionsProject(newSessionRequest.projectPath);
+    rowActionContext.revealSessionsProject(newSessionRequest.projectPath);
   runCommandOnHost(SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT, newSessionRequest);
 };
 
-const showNewSessionInput = (askingContext: AskingContext, projectPath: string | undefined) => {
+const showNewSessionInput = (rowActionContext: RowActionContext, projectPath: string | undefined) => {
   askForBranchesWhenNeeded(
     undefined,
-    findDefaultChoices(projectPath, askingContext.projectRows, askingContext.agentRows)
+    findDefaultChoices(projectPath, rowActionContext.projectRows, rowActionContext.agentRows)
   );
-  askingContext.showUserInput({
+  rowActionContext.showUserInput({
     _tag: USER_INPUT_TAGS.NEW_SESSION,
     branches: undefined,
     chosenProjectPath: projectPath,
     onStart: (newSessionRequest) => {
-      startSession(askingContext, newSessionRequest);
+      startSession(rowActionContext, newSessionRequest);
     },
     title: SESSION_LABELS.NEW_SESSION
   });
 };
 
-const startSessionAsking = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const [onlyProjectRow] = askingContext.projectRows;
+const startSessionOrAskForChoices = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const [onlyProjectRow] = rowActionContext.projectRows;
   if (onlyProjectRow === undefined) {
     runCommandOnHost(PROJECT_COMMANDS.ADD);
 
@@ -374,32 +381,32 @@ const startSessionAsking = (askingContext: AskingContext, commandArgument: RowCo
   }
   const projectPath =
     commandArgument.projectPath ??
-    (askingContext.projectRows.length === 1 ? onlyProjectRow.projectListItem.path : undefined);
-  const projectRow = askingContext.projectRows.find((listedRow) => listedRow.projectListItem.path === projectPath);
+    (rowActionContext.projectRows.length === 1 ? onlyProjectRow.projectListItem.path : undefined);
+  const projectRow = rowActionContext.projectRows.find((listedRow) => listedRow.projectListItem.path === projectPath);
   const isChoiceLeft =
     projectRow === undefined ||
     projectRow.areSessionsLoading ||
     projectRow.worktrees !== undefined ||
-    isAgentChoiceShown(askingContext.agentRows, askingContext.skipAgentPicker);
+    isAgentChoiceShown(rowActionContext.agentRows, rowActionContext.skipAgentPicker);
   if (!isChoiceLeft) {
     const projectChoices = {
       baseBranchName: CURRENT_COMMIT_OPTION_ID,
       projectPath: projectRow.projectListItem.path,
       workingTree: findDefaultWorkingTree(projectRow)
     };
-    startSession(askingContext, makeNewSessionRequest(projectChoices, undefined));
+    startSession(rowActionContext, makeNewSessionRequest(projectChoices, undefined));
 
     return;
   }
-  showNewSessionInput(askingContext, projectPath);
+  showNewSessionInput(rowActionContext, projectPath);
 };
 
-const copySessionId = (askingContext: AskingContext, commandArgument: RowCommandArgument) => {
-  const sessionListItem = findSessionListItem(askingContext, commandArgument.sessionId);
+const copySessionId = (rowActionContext: RowActionContext, commandArgument: RowCommandArgument) => {
+  const sessionListItem = findSessionListItem(rowActionContext, commandArgument.sessionId);
   if (sessionListItem === undefined || sessionListItem.agentConversationId === undefined) return;
   const agentConversationId = sessionListItem.agentConversationId;
   navigator.clipboard.writeText(agentConversationId).catch(() => {
-    askingContext.showUserInput({
+    rowActionContext.showUserInput({
       _tag: USER_INPUT_TAGS.TEXT,
       onEnterText: () => undefined,
       title: SESSIONS_LABELS.COPY_SESSION_ID_FAILED,
@@ -408,61 +415,61 @@ const copySessionId = (askingContext: AskingContext, commandArgument: RowCommand
   });
 };
 
-const askingActions: Partial<Record<RowAction["commandId"], AskingAction>> = {
-  [GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST]: (askingContext, _rowAction, commandArgument) => {
-    linkPullRequestAsking(askingContext, commandArgument);
+const userInputActions: Partial<Record<RowAction["commandId"], UserInputAction>> = {
+  [GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
+    askForPullRequestToLink(rowActionContext, commandArgument);
   },
-  [GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST]: (askingContext, _rowAction, commandArgument) => {
-    openPullRequestAsking(askingContext, commandArgument);
+  [GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
+    pickPullRequestToOpen(rowActionContext, commandArgument);
   },
-  [PROJECT_COMMANDS.SAVE_SETTINGS]: (askingContext, _rowAction, commandArgument) => {
-    editProjectSettings(askingContext, commandArgument);
+  [PROJECT_COMMANDS.SAVE_SETTINGS]: (rowActionContext, _rowAction, commandArgument) => {
+    editProjectSettings(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.CHANGE_WORKING_TREE]: (askingContext, _rowAction, commandArgument) => {
-    changeWorkingTreeAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.CHANGE_WORKING_TREE]: (rowActionContext, _rowAction, commandArgument) => {
+    askForWorkingTree(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.IMPORT]: (askingContext, _rowAction, commandArgument) => {
-    importSessionsAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.IMPORT]: (rowActionContext, _rowAction, commandArgument) => {
+    askForSessionsToImport(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT]: (askingContext, _rowAction, commandArgument) => {
-    startSessionAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT]: (rowActionContext, _rowAction, commandArgument) => {
+    startSessionOrAskForChoices(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.REMOVE]: (askingContext, _rowAction, commandArgument) => {
-    removeSessionAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.REMOVE]: (rowActionContext, _rowAction, commandArgument) => {
+    removeSessionWithConfirmation(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.RENAME]: (askingContext, _rowAction, commandArgument) => {
-    renameSessionAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.RENAME]: (rowActionContext, _rowAction, commandArgument) => {
+    askForSessionName(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.RENAME_BRANCH]: (askingContext, _rowAction, commandArgument) => {
-    renameBranchAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.RENAME_BRANCH]: (rowActionContext, _rowAction, commandArgument) => {
+    askForBranchName(rowActionContext, commandArgument);
   },
-  [SESSION_COMMANDS.STOP_AGENT]: stopAgentsAsking,
-  [SESSION_COMMANDS.STOP_ARCHIVED_AGENTS]: stopAgentsAsking,
-  [SESSION_COMMANDS.STOP_ARCHIVED_PROJECT_AGENTS]: stopAgentsAsking,
-  [SESSION_COMMANDS.STOP_ONGOING_AGENTS]: stopAgentsAsking,
-  [SESSION_COMMANDS.STOP_PROJECT_AGENTS]: stopAgentsAsking,
-  [SESSION_COMMANDS.UNLINK_WORKTREE]: (askingContext, _rowAction, commandArgument) => {
-    unlinkWorktreeAsking(askingContext, commandArgument);
+  [SESSION_COMMANDS.STOP_AGENT]: stopAgentsWithConfirmation,
+  [SESSION_COMMANDS.STOP_ARCHIVED_AGENTS]: stopAgentsWithConfirmation,
+  [SESSION_COMMANDS.STOP_ARCHIVED_PROJECT_AGENTS]: stopAgentsWithConfirmation,
+  [SESSION_COMMANDS.STOP_ONGOING_AGENTS]: stopAgentsWithConfirmation,
+  [SESSION_COMMANDS.STOP_PROJECT_AGENTS]: stopAgentsWithConfirmation,
+  [SESSION_COMMANDS.UNLINK_WORKTREE]: (rowActionContext, _rowAction, commandArgument) => {
+    unlinkWorktreeWithConfirmation(rowActionContext, commandArgument);
   },
-  [WEBVIEW_ACTIONS.COPY_SESSION_ID]: (askingContext, _rowAction, commandArgument) => {
-    copySessionId(askingContext, commandArgument);
+  [WEBVIEW_ACTIONS.COPY_SESSION_ID]: (rowActionContext, _rowAction, commandArgument) => {
+    copySessionId(rowActionContext, commandArgument);
   },
-  [WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS]: (askingContext, _rowAction, commandArgument) => {
-    cleanUpLeftoversAsking(askingContext, commandArgument);
+  [WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS]: (rowActionContext, _rowAction, commandArgument) => {
+    askForLeftoversToDelete(rowActionContext, commandArgument);
   }
 };
 
-export const runRowActionAsking = (
-  askingContext: AskingContext,
+export const runRowAction = (
+  rowActionContext: RowActionContext,
   rowAction: RowAction,
   commandArgument: RowCommandArgument | undefined
 ) => {
-  const askingAction = askingActions[rowAction.commandId];
-  if (askingAction === undefined) {
+  const userInputAction = userInputActions[rowAction.commandId];
+  if (userInputAction === undefined) {
     runCommandOnHost(rowAction.commandId, commandArgument);
 
     return;
   }
 
-  askingAction(askingContext, rowAction, commandArgument ?? {});
+  userInputAction(rowActionContext, rowAction, commandArgument ?? {});
 };
