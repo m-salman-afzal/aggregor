@@ -1,10 +1,10 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Schema} from "effect";
 
 import {UpdateSettingRequestDtoSchema} from "@/dtos/settings.dto.ts";
 import {SettingsErrorMessage} from "@/errorMessages/settings.errorMessage.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
 import {SettingsService} from "@/services/settings.service.ts";
-import {SETTINGS_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
+import {SETTINGS_COMMANDS, VSCODE_LOOK_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
 
 import type {UpdateSettingRequestDto} from "@/dtos/settings.dto.ts";
 
@@ -26,6 +26,20 @@ export class SettingsController extends Context.Service<SettingsController>()(
         return yield* settingsService.getSettings;
       });
 
+      const applyVsCodeLookWhenAsked = Effect.fn("SettingsController.applyVsCodeLookWhenAsked")(function* () {
+        return yield* settingsService.applyVsCodeLook;
+      });
+
+      const readVsCodeLookForSessionsView = Effect.fn("SettingsController.readVsCodeLookForSessionsView")(function* () {
+        return yield* settingsService.readVsCodeLook;
+      });
+
+      yield* registerCommandMiddleware.registerCommand({
+        commandId: VSCODE_LOOK_COMMANDS.APPLY,
+        controller: applyVsCodeLookWhenAsked,
+        getCommandErrorMessage: settingsErrorMessage.getSettingsCommandErrorMessage,
+        requestSchema: Schema.Void
+      });
       yield* registerCommandMiddleware.registerCommand({
         commandId: SETTINGS_COMMANDS.UPDATE_SETTING,
         controller: updateChosenSetting,
@@ -35,6 +49,7 @@ export class SettingsController extends Context.Service<SettingsController>()(
 
       return {
         getSettingsForAgentApi: getSettingsForAgentApi(),
+        readVsCodeLookForSessionsView: readVsCodeLookForSessionsView(),
         updateChosenSetting
       };
     })

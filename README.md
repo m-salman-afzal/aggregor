@@ -60,7 +60,8 @@ which worktree it works in and its pull request.
 
 ## Get started
 
-Open **Aggregor** in the activity bar, press **+** on a project, pick an agent and where it works, and start.
+Open **Aggregor** in the secondary side bar, beside Chat, press **+** on a project, pick an agent and where it works,
+and start.
 
 The full roadmap is in [ROADMAP.md](ROADMAP.md), and problems go in
 [issues](https://github.com/m-salman-afzal/aggregor/issues). To work on Aggregor, read [AGENTS.md](AGENTS.md).

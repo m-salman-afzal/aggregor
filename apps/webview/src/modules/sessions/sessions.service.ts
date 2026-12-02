@@ -10,6 +10,7 @@ interface WebviewState {
   readonly collapsedListIds: readonly SessionListId[];
   readonly collapsedProjectKeys: readonly string[];
   readonly isAgentSkillOffered: boolean;
+  readonly isVsCodeLookOffered: boolean;
   readonly isWorktreeTrustHintHidden: boolean;
   readonly openDropdownSessionIds: readonly string[];
   readonly viewedSessionId?: string | undefined;
@@ -87,6 +88,7 @@ export const readWebviewState = (): WebviewState => {
     collapsedListIds: savedState?.collapsedListIds ?? [SESSION_LISTS.ARCHIVE],
     collapsedProjectKeys: savedState?.collapsedProjectKeys ?? [],
     isAgentSkillOffered: savedState?.isAgentSkillOffered ?? false,
+    isVsCodeLookOffered: savedState?.isVsCodeLookOffered ?? false,
     isWorktreeTrustHintHidden: savedState?.isWorktreeTrustHintHidden ?? false,
     openDropdownSessionIds: savedState?.openDropdownSessionIds ?? [],
     viewedSessionId: savedState?.viewedSessionId

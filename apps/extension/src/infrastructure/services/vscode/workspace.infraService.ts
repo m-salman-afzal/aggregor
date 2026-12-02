@@ -69,6 +69,7 @@ interface WorkspaceFolderToAdd {
 }
 
 class WorkspaceInfraServiceErrors extends TaggedErrors({
+  AlignPanelFailedError: {cause: Schema.Unknown},
   FolderSelectFailedError: {cause: Schema.Unknown},
   NoCopiedProjectSettingsError: {},
   NoIncomingProjectSettingsError: {},
@@ -1032,7 +1033,18 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         Effect.orElseSucceed(() => false)
       );
 
+      const alignPanelRight = Effect.fn("WorkspaceInfraService.alignPanelRight")(
+        function* () {
+          yield* Effect.tryPromise({
+            catch: (cause) => WorkspaceInfraServiceErrors.AlignPanelFailedError.make({cause}),
+            try: () => vsCodeApi.commands.executeCommand(VS_CODE_COMMANDS.ALIGN_PANEL_RIGHT)
+          });
+        },
+        Effect.ignore({log: "Warn", message: "Could not align the panel to the right"})
+      );
+
       return {
+        alignPanelRight: alignPanelRight(),
         isExistingFolder,
         listWorkspaceFolderProjects: listWorkspaceFolderProjects(),
         removeProjectFolder,

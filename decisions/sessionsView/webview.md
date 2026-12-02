@@ -484,3 +484,18 @@ The Sessions view drawn in a webview of our own.
   that VS Code showed the page at once (built second), it showed about 50 ms after the page started, but its three
   made-up projects gave way to the real headers and their skeleton rows a moment later: two skeletons in a row, with the
   layout shifting between them. The bar only from the page's `Ready`, which leaves out the time the page takes to load.
+
+## The view sits in the secondary side bar, beside Chat
+
+- **Problem:** Aggregor's look puts the primary side bar on the right, so the view, in the activity bar's container, sat
+  on the right with Explorer, while Chat took the left, where the user wants the sessions.
+- **Decision:** the view's container is contributed to the secondary side bar, which VS Code puts on the side opposite
+  the primary one: on the left with Aggregor's look, beside Chat, while Explorer, Search and Source Control stay on the
+  right.
+- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.148 and
+  later), where the container shows as a tab at the top of the side bar. A user who declines the look keeps the primary
+  side bar on the left, so the view shows on the right; VS Code remembers where each user drags a view, so anyone who
+  moved it keeps their place.
+- **Alternatives considered:** the activity bar, as before, which puts the view on the right with the look; dropping
+  `workbench.sideBar.location` from the look, which keeps the view on the left for everyone but moves the files back to
+  the left.

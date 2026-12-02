@@ -1,3 +1,4 @@
+import {QuestionDetailList} from "@/modules/sessions/components/userInputDialog/components/questionDetailList.tsx";
 import {APP_LABELS} from "@pkg/constants/src/app.constant.ts";
 import {Button} from "@pkg/ui/src/components/base/button.tsx";
 import {DialogDescription} from "@pkg/ui/src/components/base/dialog.tsx";
@@ -19,6 +20,7 @@ export const QuestionInput = (props: QuestionInputProps) => (
         <span key={answer.answerId}>{answer.consequence}</span>
       ))}
     </DialogDescription>
+    {props.userInput.details === undefined ? undefined : <QuestionDetailList details={props.userInput.details} />}
     <div className="flex flex-wrap justify-end gap-2">
       <Button onClick={props.onCancel} size="sm" variant="soft">
         {props.userInput.cancelLabel ?? APP_LABELS.CANCEL}

@@ -15,6 +15,7 @@ import {
   SESSIONS_WEBVIEW_COMMANDS,
   SESSIONS_WEBVIEW_MESSAGE_TAGS
 } from "@pkg/constants/src/sessionsView.constant.ts";
+import {VSCODE_LOOK} from "@pkg/constants/src/settings.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
@@ -121,6 +122,13 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view's agents", drawError))
       );
 
+      const redrawVsCodeLook = Effect.fn("SessionsView.redrawVsCodeLook")(
+        function* () {
+          yield* sessionsDrawingUtils.drawVsCodeLook;
+        },
+        Effect.catchTag("WebviewNotShownError", () => Effect.void)
+      );
+
       const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate")(
         function* () {
           yield* sessionsDrawingUtils.drawAppUpdate;
@@ -225,6 +233,16 @@ export class SessionsView extends Context.Service<SessionsView>()(
         );
       });
 
+      const watchVsCodeLookChanges = Effect.fn("SessionsView.watchVsCodeLookChanges")(function* () {
+        const configChanges = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.workspace.onDidChangeConfiguration);
+
+        return Stream.filter(configChanges, (configChange) =>
+          Array.some(VSCODE_LOOK.SETTINGS, (lookSetting) =>
+            configChange.affectsConfiguration(`${lookSetting.settingsSection}.${lookSetting.settingKey}`)
+          )
+        );
+      });
+
       // Polled every 2 seconds, so its redraws go untraced.
       const startSessionProcessRedraws = Effect.fn("SessionsView.startSessionProcessRedraws")(function* () {
         const sessionProcessReadings = yield* sessionProcessController.watchSessionProcessesForSessionsView(
@@ -248,9 +266,11 @@ export class SessionsView extends Context.Service<SessionsView>()(
           AGENT_SETTINGS.DEFAULT_AGENT,
           AGENT_SETTINGS.SKIP_AGENT_PICKER
         ]);
+        const vsCodeLookChanges = yield* watchVsCodeLookChanges();
 
         yield* Effect.forkScoped(Stream.runForEach(appearanceChanges, () => redrawAppearance()));
         yield* Effect.forkScoped(Stream.runForEach(agentSettingChanges, () => redrawAgents()));
+        yield* Effect.forkScoped(Stream.runForEach(vsCodeLookChanges, () => redrawVsCodeLook()));
       });
 
       yield* registerWebviewViewProvider();
