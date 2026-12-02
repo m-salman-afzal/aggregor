@@ -5,6 +5,7 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
+import {VSCODE_LOOK_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
 import {AGENT_SKILL_COMMANDS, SKILL_COMMANDS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
 import {VS_CODE_COMMANDS} from "@pkg/constants/src/vscode.constant.ts";
@@ -40,6 +41,7 @@ export const SESSIONS_VIEW_MESSAGE_TAGS = {
   SESSION_PROCESSES_DRAWN: "SessionProcessesDrawn",
   SKILLS_DRAWN: "SkillsDrawn",
   VIEWED_SESSION_CHANGED: "ViewedSessionChanged",
+  VSCODE_LOOK_DRAWN: "VsCodeLookDrawn",
   WAITING_COUNTS_DRAWN: "WaitingCountsDrawn",
   WHATS_NEW_SHOWN: "WhatsNewShown"
 } as const;
@@ -97,6 +99,7 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
   TERMINAL_COMMANDS.OPEN_SESSION_FOLDER_TERMINAL,
   VS_CODE_COMMANDS.MANAGE_WORKSPACE_TRUST,
+  VSCODE_LOOK_COMMANDS.APPLY,
   WHATS_NEW_COMMANDS.MARK_SEEN,
   WHATS_NEW_COMMANDS.OPEN_APP_UPDATE,
   WHATS_NEW_COMMANDS.SHOW,

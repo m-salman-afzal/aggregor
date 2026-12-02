@@ -1,6 +1,7 @@
 import type {ProjectSettingsDto} from "@/dtos/project.dto.ts";
 import type {ImportedSessionDto} from "@/dtos/sessionImport.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
+import type {VsCodeLookDto} from "@/dtos/settings.dto.ts";
 import type {SkillListDto} from "@/dtos/skill.dto.ts";
 import type {ChosenLeftovers, SessionListId, UserInput} from "@/modules/sessions/sessions.type.ts";
 import type {
@@ -26,6 +27,7 @@ export interface SessionsData {
   readonly isAgentSkillOffered: boolean;
   readonly isDrawn: boolean;
   readonly isSkillListOpen: boolean;
+  readonly isVsCodeLookOffered: boolean;
   readonly isWorkspaceTrustEnabled: boolean;
   readonly isWorktreeTrustHintHidden: boolean;
   readonly openDropdownSessionIds: ReadonlySet<string>;
@@ -36,6 +38,7 @@ export interface SessionsData {
   readonly styleNonce: string | undefined;
   readonly userInput: undefined | UserInput;
   readonly viewedSessionId: string | undefined;
+  readonly vsCodeLook: undefined | VsCodeLookDto;
   readonly waitingCounts: Readonly<Record<SessionListId, number>>;
   readonly whatsNewReleases: readonly WhatsNewReleaseRowData[];
 }

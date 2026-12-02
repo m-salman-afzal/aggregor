@@ -68,6 +68,7 @@ export type UserInput =
       readonly _tag: typeof USER_INPUT_TAGS.QUESTION;
       readonly answers: readonly UserInputAnswer[];
       readonly cancelLabel?: string;
+      readonly details?: readonly UserInputDetail[];
       readonly onConfirm: () => void;
       readonly title: string;
     }
@@ -89,6 +90,11 @@ export interface UserInputAnswer {
   readonly answerId: string;
   readonly consequence: string;
   readonly isDestructive: boolean;
+  readonly label: string;
+}
+
+export interface UserInputDetail {
+  readonly description: string;
   readonly label: string;
 }
 

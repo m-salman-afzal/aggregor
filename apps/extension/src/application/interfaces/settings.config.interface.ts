@@ -34,6 +34,7 @@ export interface Settings {
 
 export class ISettingsConfigErrors extends TaggedErrors({
   InvalidSettingsError: {reason: Schema.String},
+  SettingNotRegisteredError: {settingKey: Schema.String, settingsSection: Schema.String},
   SettingSaveFailedError: {cause: Schema.Unknown, settingKey: Schema.String, settingsSection: Schema.String}
 }) {}
 
@@ -45,6 +46,11 @@ export class ISettingsConfig extends Context.Service<
     readonly readPullRequestSettings: Effect.Effect<PullRequestSettings, ISettingsConfigErrors["InvalidSettingsError"]>;
     readonly readSessionSettings: Effect.Effect<SessionSettings, ISettingsConfigErrors["InvalidSettingsError"]>;
     readonly readSettings: Effect.Effect<Settings, ISettingsConfigErrors["InvalidSettingsError"]>;
+    // The value in effect, from the user's, a workspace's or VS Code's default; a setting this VS Code lacks fails.
+    readonly readVsCodeSettingValue: (
+      settingsSection: string,
+      settingKey: string
+    ) => Effect.Effect<unknown, ISettingsConfigErrors["SettingNotRegisteredError"]>;
     readonly saveDefaultAgentId: (agentId: AgentIdValueObject) => Effect.Effect<void>;
     readonly saveUserSetting: (
       settingsSection: string,

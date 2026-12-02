@@ -5,6 +5,7 @@ import {ProjectController} from "@/controllers/project.controller.ts";
 import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {SessionController} from "@/controllers/session.controller.ts";
 import {SessionImportController} from "@/controllers/sessionImport.controller.ts";
+import {SettingsController} from "@/controllers/settings.controller.ts";
 import {SkillController} from "@/controllers/skill.controller.ts";
 import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
@@ -64,6 +65,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       const pullRequestController = yield* PullRequestController;
       const sessionController = yield* SessionController;
       const sessionImportController = yield* SessionImportController;
+      const settingsController = yield* SettingsController;
       const skillController = yield* SkillController;
       const whatsNewController = yield* WhatsNewController;
       const worktreeController = yield* WorktreeController;
@@ -350,6 +352,11 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.APPEARANCE_DRAWN, accentColor, fontSize});
       });
 
+      const drawVsCodeLook = Effect.fn("SessionsDrawingUtils.drawVsCodeLook")(function* () {
+        const vsCodeLook = yield* settingsController.readVsCodeLookForSessionsView;
+        yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.VSCODE_LOOK_DRAWN, vsCodeLook});
+      });
+
       const makeAgentRow = Effect.fn("SessionsDrawingUtils.makeAgentRow")(function* (agentListItem: AgentListItemDto) {
         const webviewView = yield* findShownWebviewView();
         const agentRow: AgentRowData = {
@@ -470,6 +477,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
             drawArchive(),
             drawViewedSession(),
             drawAppUpdate(),
+            drawVsCodeLook(),
             Effect.ignore(drawWhatsNewOnLoad(), {log: "Warn", message: "Could not show What's New"}),
             Effect.ignore(drawWaitingCounts(), {
               log: "Debug",
@@ -495,6 +503,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         drawSessionProcesses,
         drawSkills: drawSkills(),
         drawViewedSession: drawViewedSession(),
+        drawVsCodeLook: drawVsCodeLook(),
         drawWaitingCounts: drawWaitingCounts(),
         setShownWebviewView,
         showWhatsNew: showWhatsNew()
@@ -509,6 +518,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       PullRequestController.layer,
       SessionController.layer,
       SessionImportController.layer,
+      SettingsController.layer,
       SkillController.layer,
       WhatsNewController.layer,
       WorktreeController.layer,

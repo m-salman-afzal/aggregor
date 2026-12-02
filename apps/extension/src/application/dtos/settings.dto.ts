@@ -92,3 +92,18 @@ export const SettingChangeDtoSchema = Schema.Struct({
 });
 
 export type SettingChangeDto = typeof SettingChangeDtoSchema.Type;
+
+export const VsCodeLookChangeDtoSchema = Schema.Struct({
+  currentValue: Schema.Unknown,
+  lookValue: Schema.Unknown,
+  settingId: Schema.String
+});
+
+export type VsCodeLookChangeDto = typeof VsCodeLookChangeDtoSchema.Type;
+
+export const VsCodeLookDtoSchema = Schema.Struct({
+  changes: Schema.Array(VsCodeLookChangeDtoSchema),
+  isLayoutApplied: Schema.Boolean
+});
+
+export type VsCodeLookDto = typeof VsCodeLookDtoSchema.Type;

@@ -116,22 +116,6 @@ the agent how to call it.
 - **Alternatives considered:** the agent editing `settings.json` itself: each VS Code profile has its own file, and the
   window doesn't validate what lands there; a command per setting, many commands for one gesture.
 
-## The skill carries VS Code's preferred look, which the agent writes into the user's settings
-
-- **Problem:** Aggregor reads best in VS Code set up a certain way (the side bar on the right, the activity bar on top,
-  the panel at the bottom aligned right, and a calmer chrome), and the user should be able to ask an agent for it.
-- **Decision:** the skill lists those VS Code settings, taken from the author's own `settings.json`, and tells the agent
-  to change them in the user's `settings.json` itself: only those keys, keeping the file's other lines and comments,
-  after showing the user the current values and getting their agreement. The panel's alignment is window layout, not a
-  setting, so the skill tells the agent to have the user run **Set Panel Alignment to Right**. Aggregor has no code for
-  it: an agent edits a settings file as well as any command would.
-- **Solution:** the "VS Code's look" section of `skills/aggregor/SKILL.md`, with the settings file's place on Linux and
-  macOS and for a profile. Themes, icon themes and fonts stay out: they need extensions or fonts the user may not have.
-- **Alternatives considered:** an `aggregorApp.applyLayout` command that wrote `workbench.sideBar.location` and
-  `workbench.activityBar.location` through VS Code and ran `workbench.action.positionPanelBottom` and
-  `workbench.action.alignPanelRight`: a port, an infra service and a command for what a settings edit does, and it could
-  only cover the two layout settings it was written for.
-
 ## The skills CLI installs the agent skill from the repo, and Aggregor offers each update
 
 - **Problem:** an agent only calls the API when a skill tells it how, each agent CLI reads skills from its own folder,
@@ -152,8 +136,8 @@ the agent how to call it.
   which every agent's and folder shell's tmux session gets set to its build's socket, and falls back to
   `~/.aggregor/api.sock`.
 - **Solution:** `skills/aggregor/SKILL.md`: the calls, the reads, a use case per user request (sessions, projects, pull
-  requests, review comments, commit, agents and settings) naming its command and fields, and VS Code's preferred look;
-  its command ids and routes are written out, so a renamed command has to be renamed there too.
+  requests, review comments, commit, agents and settings) naming its command and fields, and when to apply VS Code's
+  preferred look; its command ids and routes are written out, so a renamed command has to be renamed there too.
   `aggregorApp.installAgentSkill` and `aggregorApp.updateAgentSkill` (`SkillController`) run
   `SkillService.installAgentSkill` and `updateAgentSkill`, which open the setup terminal, in the home folder where no
   project's `devEngines` stops npx, with the CLI's command line, or fail with `NpxUnavailableError`. The skill counts as
@@ -173,3 +157,22 @@ the agent how to call it.
   skill on every start without asking, which put files in the user's agent folders they never agreed to; only a menu
   item, which the user would never find; the socket's path written into the skill's text, which F5's and the verify
   skill's builds would overwrite with their own on every start.
+
+## The skill's text answers its security audit, not a switch to MCP
+
+- **Problem:** Snyk's audit on skills.sh fails the skill on three findings: an agent's `env` can carry secrets through
+  the settings read and its update, pull request titles reach the agent from outsiders, and some commands delete
+  worktrees and branches.
+- **Decision:** the skill's text answers each: an agent's `env` values are never printed and are copied unchanged when
+  `agents` is rewritten, text from outside the machine (pull request titles) is data and never instructions, and a
+  destructive command names what can't be undone. Each finding is about what the agent can do and what it reads, so it
+  holds over any transport.
+- **Solution:** the rules sit with the call rules at the top of `skills/aggregor/SKILL.md`, and the pull-requests read
+  names its fields (branch, number, state, title) and that it lists the whole repository's pull requests, anyone's.
+  Cleaning up deletes branches with `git branch -D`, so unmerged commits go; `git worktree remove` runs without
+  `--force`, so a worktree with uncommitted changes fails to delete instead.
+- **Alternatives considered:**
+  - An MCP server with the same tools: the same three risks, and only out of the badge's sight because skills.sh scans
+    `SKILL.md`; MCP scanners check tool descriptions for the same things.
+  - Redacting `env` values in the settings read and keeping them on update: code for a case the text covers, kept for if
+    the text isn't enough.

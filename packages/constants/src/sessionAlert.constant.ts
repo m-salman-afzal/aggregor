@@ -6,19 +6,19 @@ export const SESSION_ALERT_LABELS = {
 } as const;
 
 export const SESSION_ALERT_HEADLINES = {
-  blocked: (displayName: string) => `${displayName} is waiting for you`,
-  done: (displayName: string) => `${displayName} finished`,
-  error: (displayName: string) => `${displayName} stopped with an error`,
-  exited: (displayName: string) => `${displayName}'s agent exited`,
-  idle: (displayName: string) => `${displayName} is idle`,
-  unknown: (displayName: string) => `${displayName} stopped reporting its status`,
-  working: (displayName: string) => `${displayName} is working`
+  blocked: (displayName: string) => `Waiting: ${displayName}`,
+  done: (displayName: string) => `Done: ${displayName}`,
+  error: (displayName: string) => `Error: ${displayName}`,
+  exited: (displayName: string) => `Exited: ${displayName}`,
+  idle: (displayName: string) => `Idle: ${displayName}`,
+  unknown: (displayName: string) => `No status: ${displayName}`,
+  working: (displayName: string) => `Working: ${displayName}`
 } as const;
 
 export const SESSION_ALERT_BLOCKED_HEADLINES = {
-  auth: (displayName: string) => `${displayName} needs you to sign in`,
-  permission: (displayName: string) => `${displayName} needs approval`,
-  question: (displayName: string) => `${displayName} has a question`
+  auth: (displayName: string) => `Sign in: ${displayName}`,
+  permission: (displayName: string) => `Approval: ${displayName}`,
+  question: (displayName: string) => `Question: ${displayName}`
 } as const;
 
 export const DESKTOP_NOTIFICATION = {

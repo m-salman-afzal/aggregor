@@ -15,6 +15,7 @@ import {
   ImportIcon,
   ListPlusIcon,
   LinkIcon,
+  PaletteIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
@@ -32,6 +33,7 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW} from "@pkg/constants/src/sessionsView.constant.ts";
+import {VSCODE_LOOK_COMMANDS, VSCODE_LOOK_LABELS} from "@pkg/constants/src/settings.constant.ts";
 import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
 import {WHATS_NEW_COMMANDS, WHATS_NEW_LABELS} from "@pkg/constants/src/whatsNew.constant.ts";
@@ -86,6 +88,11 @@ const MOVE_ROW_LABEL = "Move";
 
 export const ROW_ACTIONS = {
   ADD_PROJECT: {commandId: PROJECT_COMMANDS.ADD, icon: FolderPlusIcon, label: PROJECT_LABELS.ADD_FOLDERS},
+  APPLY_VSCODE_LOOK: {
+    commandId: VSCODE_LOOK_COMMANDS.APPLY,
+    icon: PaletteIcon,
+    label: VSCODE_LOOK_LABELS.APPLY_MENU
+  },
   ARCHIVE: {commandId: SESSION_COMMANDS.ARCHIVE, icon: ArchiveIcon, label: "Archive"},
   ARCHIVE_ONGOING: {commandId: SESSION_COMMANDS.ARCHIVE_ONGOING, icon: ArchiveIcon, label: "Archive All Sessions"},
   ARCHIVE_PROJECT_SESSIONS: {
@@ -230,11 +237,6 @@ export const LIST_ACTION_GROUPS = {
     [ROW_ACTIONS.SHOW_WHATS_NEW]
   ]
 } as const;
-
-export const SESSIONS_ACTION_GROUPS_WITH_AGENT_SKILL = [
-  ...LIST_ACTION_GROUPS[SESSION_LISTS.SESSIONS],
-  [ROW_ACTIONS.INSTALL_AGENT_SKILL]
-] as const;
 
 // A panel clips what it holds while it moves, so focus rings inside it are drawn inset.
 export const COLLAPSIBLE_PANEL =

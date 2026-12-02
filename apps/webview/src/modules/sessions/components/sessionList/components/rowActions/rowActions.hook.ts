@@ -6,7 +6,7 @@ import {
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {
   makeMenuGroups,
-  runRowActionAsking
+  runRowAction
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.utils.ts";
 import {useSessionsStore} from "@/modules/sessions/stores/sessions/sessions.store.ts";
 
@@ -29,9 +29,10 @@ export const useRowActions = (props: UseRowActionsProps) => {
   });
   const showUserInput = useSessionsStore({selectFromState: (sessionsState) => sessionsState.showUserInput});
   const skipAgentPicker = useSessionsStore({selectFromState: (sessionsState) => sessionsState.skipAgentPicker});
+  const vsCodeLook = useSessionsStore({selectFromState: (sessionsState) => sessionsState.vsCodeLook});
   const runAction = (rowAction: RowAction) => {
-    runRowActionAsking(
-      {agentRows, archiveProjectRows, projectRows, revealSessionsProject, showUserInput, skipAgentPicker},
+    runRowAction(
+      {agentRows, archiveProjectRows, projectRows, revealSessionsProject, showUserInput, skipAgentPicker, vsCodeLook},
       rowAction,
       props.commandArgument
     );

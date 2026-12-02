@@ -46,14 +46,17 @@
   published release can sit unused while the dialog only speaks once it is installed.
 - **Decision:** at the window's start and every hour, the extension asks the Marketplace, the source VS Code installs
   updates from, for Aggregor's published versions; while the newest is newer than the installed one, the Sessions list's
-  header leads with a pulsing button in the accent's colour (a still ring when the user asked for less motion). Clicking
-  it opens Aggregor's page in the Extensions view, where VS Code's own Update installs it, and after the reload the
-  What's New dialog shows what it brought. A failed read keeps what the last one found and is retried the next hour.
+  header leads with a button in the accent's colour whose ring fades in and out while a wave leaves it every 2 seconds,
+  spreading as it fades, like a ping (a still ring when the user asked for less motion). Clicking it opens Aggregor's
+  page in the Extensions view, where VS Code's own Update installs it, and after the reload the What's New dialog shows
+  what it brought. A failed read keeps what the last one found and is retried the next hour.
 - **Solution:** `AppVersionInfraService.listPublishedVersions` posts the Marketplace's public `extensionquery` with
   Effect's `HttpClient` and reads every platform VSIX's version; `WhatsNewService.startAvailableVersionCheck`, a
   background job, repeats `checkAvailableVersion` hourly into a `SubscriptionRef`, which the Sessions view draws as
   `AppUpdateDrawn`. The button is `ROW_ACTIONS.OPEN_APP_UPDATE` with `isPulsing`, added by `listListInlineActions`, and
-  runs `aggregorApp.openAppUpdate`, which runs VS Code's `extension.open`.
+  runs `aggregorApp.openAppUpdate`, which runs VS Code's `extension.open`. `PULSING_ACTION_BUTTON` draws the ring and
+  the wave as the button's `::before` and `::after`, with `@pkg/ui`'s `animate-ring-fade` and `animate-ring-wave`.
 - **Alternatives considered:** GitHub's latest release, which can be ahead of the Marketplace by the 5 to 15 minutes the
   Marketplace takes, so the button would point at an update VS Code can't find yet; installing the update from the
-  button with `workbench.extensions.installExtension`, which skips VS Code's own page and its changelog.
+  button with `workbench.extensions.installExtension`, which skips VS Code's own page and its changelog; the whole
+  button pulsing (built first), which dimmed its icon and drew too little notice.

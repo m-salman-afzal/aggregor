@@ -294,32 +294,33 @@ The Sessions view drawn in a webview of our own.
 
 - **Problem:** a session's agent can run sub-agents and background shells that the row's one status hides, and the
   processes it starts (the next steps) need a place too.
-- **Decision:** a chevron in a box of its own, drawn and lit on hover as the row's other buttons are, under the row's
-  status icon, on its second line, opens a panel under the row, inside its list item, with a Tasks section: each task's
-  status icon, an icon for what it is (a sub-agent, a background shell, a remote agent, a teammate, a workflow, a
-  monitor, an MCP task, or other), its title (or its id when it has none), and its progress and message. The chevron
-  shows while the session's agent runs, since its terminal always has processes to show (see "A session's terminal
-  processes show in its dropdown"). Which sessions have it open is kept with the folds, in the webview's state, so a
-  reload keeps them open.
+- **Decision:** a chevron in a box of its own, shaded only under the pointer, open or not, under the row's status icon,
+  on its second line, opens a panel under the row, inside its list item, with a Tasks section: each task's status icon,
+  an icon for what it is (a sub-agent, a background shell, a remote agent, a teammate, a workflow, a monitor, an MCP
+  task, or other), its title (or its id when it has none), and its progress and message. The chevron shows while the
+  session's agent runs, since its terminal always has processes to show (see "A session's terminal processes show in its
+  dropdown"). Which sessions have it open is kept with the folds, in the webview's state, so a reload keeps them open.
 - **Solution:** the session list item carries `tasks` as `SessionTaskDto`s, built by `SessionService` from the row's
   `tasks` column. `getAgentTaskKind` reads a task's kind from its id's first letter, Claude Code's own table (`a`
   sub-agent, `b` shell, `r` remote agent, `t` teammate, `w` workflow, `m` and `s` monitors, `k` MCP task), since OSC
   7501 carries no kind for a task; an id it doesn't list, or a change in Claude's ids, shows the other icon.
   `getSessionTasks` drops a task whose title is the one the agent reports for itself: OpenCode (2.3.2) reports its own
   conversation again as a task, under an id of its own (`ses_…`, not the one Aggregor starts it with). The row is a
-  `Collapsible` rendered as its `<li>`; `sessionDropdownToggle.tsx` is its trigger, the design system's soft icon
-  `Button`, beside the row's own button since a button can't hold one, and `sessionDropdown/` its panel, which folds
-  with the projects' `COLLAPSIBLE_PANEL` and draws its sections from `components/sessionTaskList/` and
-  `components/terminalProcessList/`. The row's open button moved into `sessionOpenButton/` with its hook, the title and
-  detail lines it draws and their constants, keeping the row and its hook short. The store keeps
-  `openDropdownSessionIds`.
+  `Collapsible` rendered as its `<li>`; `sessionDropdownToggle.tsx` is its trigger, the design system's ghost icon
+  `Button` (with its open state's shade taken off), beside the row's own button since a button can't hold one, and
+  `sessionDropdown/` its panel, which folds with the projects' `COLLAPSIBLE_PANEL` and draws its sections from
+  `components/sessionTaskList/` and `components/terminalProcessList/`. The row's open button moved into
+  `sessionOpenButton/` with its hook, the title and detail lines it draws and their constants, keeping the row and its
+  hook short. The store keeps `openDropdownSessionIds`.
 - **Alternatives considered:** dropping a task whose id holds the session's conversation id, which OpenCode's echo
   doesn't; dropping OpenCode's `ses_` ids, one agent's id format in the domain; the kind read only for the Claude agent,
   which its settings key can't tell apart; storing the report's `app` with each task, a pty and column change while
   Claude is the only agent that reports tasks; a popover beside the row, which covers the rows under it and closes on
   the first click elsewhere; the chevron in the row's left gutter, which crowds the brand bar of the row in front; the
   chevron inside the row's text, which nests a button in a button; the chevron only while the session has tasks, which
-  hid every other agent's terminal; the bare chevron (built first), a 16-pixel target with no edge to aim at.
+  hid every other agent's terminal; the bare chevron (built first), a 16-pixel target with no edge to aim at; the box
+  always drawn, as the row's other buttons are (built second), whose constant shade read as one more control on a row
+  that already has its own.
 
 ## A session's terminal processes show in its dropdown
 
@@ -401,7 +402,7 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** Open Pull Request shows when any of the session's branches has a pull request. With one, it opens that
   one, as before; with several, it opens the dialog Link Pull Request uses, listing them with the checked-out one marked
   Current and chosen, and its Open button opens the chosen one.
-- **Solution:** `openPullRequestAsking` in `rowActions.utils.ts` builds the dialog's list from the row's `branches`, so
+- **Solution:** `pickPullRequestToOpen` in `rowActions.utils.ts` builds the dialog's list from the row's `branches`, so
   it needs no gh call. The `PullRequestInput` dialog takes its submit button's label (`submitLabel`), Link or Open.
   `openSessionBranchPullRequest` in `sessions.service.ts` sends the open command for a branch, the branch's name only
   when it is not the one checked out; the row's list of branches uses it too.
@@ -484,3 +485,18 @@ The Sessions view drawn in a webview of our own.
   that VS Code showed the page at once (built second), it showed about 50 ms after the page started, but its three
   made-up projects gave way to the real headers and their skeleton rows a moment later: two skeletons in a row, with the
   layout shifting between them. The bar only from the page's `Ready`, which leaves out the time the page takes to load.
+
+## The view sits in the secondary side bar, beside Chat
+
+- **Problem:** Aggregor's look puts the primary side bar on the right, so the view, in the activity bar's container, sat
+  on the right with Explorer, while Chat took the left, where the user wants the sessions.
+- **Decision:** the view's container is contributed to the secondary side bar, which VS Code puts on the side opposite
+  the primary one: on the left with Aggregor's look, beside Chat, while Explorer, Search and Source Control stay on the
+  right.
+- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.148 and
+  later), where the container shows as a tab at the top of the side bar. A user who declines the look keeps the primary
+  side bar on the left, so the view shows on the right; VS Code remembers where each user drags a view, so anyone who
+  moved it keeps their place.
+- **Alternatives considered:** the activity bar, as before, which puts the view on the right with the look; dropping
+  `workbench.sideBar.location` from the look, which keeps the view on the left for everyone but moves the files back to
+  the left.

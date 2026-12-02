@@ -182,10 +182,11 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
 ## User settings
 
 - **Holds:** `aggregorApp.defaultAgent`, the agent New Session offers first; any `aggregorApp.*` setting an agent
-  changes.
+  changes; the VS Code settings of Aggregor's look (`VSCODE_LOOK`) that differed when the user applied it.
 - **Written by:** `SettingsConfig.saveDefaultAgentId`, when the user clicks an agent's **Set as Default** in the picker,
-  and `SettingsConfig.saveUserSetting`, when the agent API runs `aggregorApp.updateSetting`, into the user's
-  `settings.json` through VS Code.
+  and `SettingsConfig.saveUserSetting`, when the agent API runs `aggregorApp.updateSetting` or anything runs
+  `aggregorApp.applyVsCodeLook` (the Sessions view's Apply, or an agent), into the user's `settings.json` through VS
+  Code.
 - **Read by:** `SessionService`, through `ISettingsConfig.readSessionSettings`, each time New Session runs; VS Code and
   each feature for the rest, and `GET /settings`.
 - **Cleaned up:** by the user, like any setting.
@@ -195,10 +196,10 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
 - **Holds:** the lists the user folded away in the Sessions view (the Archive, until the user opens it), the projects
   folded away in each list, keyed by the list and the project's path, the id of the last session in front, whose row
   stays marked, whether the user hid New Session's worktree trust hint (Don't show again), and whether the view has
-  offered the agent skill.
+  offered the agent skill and Aggregor's VS Code look.
 - **Written by:** `apps/webview`'s `sessions.store.ts`, through `sessions.service.ts` and the webview API's `setState`,
   each time a list or a project folds or unfolds, another session comes to the front, the hint is hidden, or the view
-  offers the agent skill.
+  offers the agent skill or the look.
 - **Read by:** the webview's `sessions.store.ts`, with `getState`, when its page loads, which it does again each time VS
   Code shows the view after hiding it.
 - **Why:** VS Code keeps a webview's state for it, so the view looks as it was left when its page reloads, without a

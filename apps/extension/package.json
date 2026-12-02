@@ -1,7 +1,7 @@
 {
   "name": "aggregor-app",
   "displayName": "Aggregor App",
-  "version": "0.0.28",
+  "version": "0.0.29",
   "private": true,
   "description": "Combines multiple coding agents.",
   "categories": [
@@ -470,7 +470,7 @@
       ]
     },
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "aggregorApp",
           "title": "Aggregor",

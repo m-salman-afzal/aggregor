@@ -108,6 +108,19 @@ export class SettingsConfig extends Context.Service<SettingsConfig>()(
         Effect.mapError((schemaError) => ISettingsConfigErrors.InvalidSettingsError.make({reason: schemaError.message}))
       );
 
+      const readVsCodeSettingValue = Effect.fn("SettingsConfig.readVsCodeSettingValue")(function* (
+        settingsSection: string,
+        settingKey: string
+      ) {
+        const config = yield* vsCodeApi.getConfiguration(settingsSection);
+        const settingInspection = config.inspect(settingKey);
+        if (settingInspection === undefined || settingInspection.defaultValue === undefined)
+          return yield* ISettingsConfigErrors.SettingNotRegisteredError.make({settingKey, settingsSection});
+        yield* Effect.annotateCurrentSpan({settingId: `${settingsSection}.${settingKey}`});
+
+        return config.get(settingKey);
+      });
+
       // Returns the effective value from before, which a workspace or folder setting may have set rather than the user's.
       const saveUserSetting = Effect.fn("SettingsConfig.saveUserSetting")(function* (
         settingsSection: string,
@@ -142,6 +155,7 @@ export class SettingsConfig extends Context.Service<SettingsConfig>()(
         readPullRequestSettings: readPullRequestSettings(),
         readSessionSettings: readSessionSettings(),
         readSettings: readSettings(),
+        readVsCodeSettingValue,
         saveDefaultAgentId,
         saveUserSetting
       };
