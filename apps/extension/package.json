@@ -470,7 +470,7 @@
       ]
     },
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "aggregorApp",
           "title": "Aggregor",

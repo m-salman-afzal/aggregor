@@ -29,9 +29,10 @@ export const useRowActions = (props: UseRowActionsProps) => {
   });
   const showUserInput = useSessionsStore({selectFromState: (sessionsState) => sessionsState.showUserInput});
   const skipAgentPicker = useSessionsStore({selectFromState: (sessionsState) => sessionsState.skipAgentPicker});
+  const vsCodeLook = useSessionsStore({selectFromState: (sessionsState) => sessionsState.vsCodeLook});
   const runAction = (rowAction: RowAction) => {
     runRowAction(
-      {agentRows, archiveProjectRows, projectRows, revealSessionsProject, showUserInput, skipAgentPicker},
+      {agentRows, archiveProjectRows, projectRows, revealSessionsProject, showUserInput, skipAgentPicker, vsCodeLook},
       rowAction,
       props.commandArgument
     );

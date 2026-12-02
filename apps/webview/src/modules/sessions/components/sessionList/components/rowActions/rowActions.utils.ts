@@ -15,11 +15,13 @@ import {
   openSessionBranchPullRequest,
   runCommandOnHost
 } from "@/modules/sessions/sessions.service.ts";
+import {makeVsCodeLookQuestion} from "@/modules/sessions/sessions.utils.ts";
 import {SESSION_IMPORT_LABELS} from "@pkg/constants/src/agentHistory.constant.ts";
 import {LEFTOVER_LABELS, WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
 import {GITHUB_CLI_COMMANDS, GITHUB_CLI_LABELS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_SETTINGS_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {SESSION_COMMANDS, SESSION_LABELS, SESSION_NOTICES} from "@pkg/constants/src/session.constant.ts";
+import {VSCODE_LOOK_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
 
 import type {SessionListItemDto} from "@/dtos/session.dto.ts";
 import type {
@@ -450,6 +452,10 @@ const userInputActions: Partial<Record<RowAction["commandId"], UserInputAction>>
   [SESSION_COMMANDS.STOP_PROJECT_AGENTS]: stopAgentsWithConfirmation,
   [SESSION_COMMANDS.UNLINK_WORKTREE]: (rowActionContext, _rowAction, commandArgument) => {
     unlinkWorktreeWithConfirmation(rowActionContext, commandArgument);
+  },
+  [VSCODE_LOOK_COMMANDS.APPLY]: (rowActionContext) => {
+    if (rowActionContext.vsCodeLook !== undefined)
+      rowActionContext.showUserInput(makeVsCodeLookQuestion(rowActionContext.vsCodeLook));
   },
   [WEBVIEW_ACTIONS.COPY_SESSION_ID]: (rowActionContext, _rowAction, commandArgument) => {
     copySessionId(rowActionContext, commandArgument);

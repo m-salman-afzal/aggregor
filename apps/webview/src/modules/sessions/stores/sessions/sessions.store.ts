@@ -11,6 +11,7 @@ import {
   runCommandOnHost,
   saveWebviewState
 } from "@/modules/sessions/sessions.service.ts";
+import {makeVsCodeLookQuestion} from "@/modules/sessions/sessions.utils.ts";
 import {
   addOrRemoveFoldedKey,
   applyHostMessage,
@@ -44,6 +45,7 @@ let sessionsData: SessionsData = {
   isAgentSkillOffered: savedWebviewState.isAgentSkillOffered,
   isDrawn: false,
   isSkillListOpen: false,
+  isVsCodeLookOffered: savedWebviewState.isVsCodeLookOffered,
   isWorkspaceTrustEnabled: false,
   isWorktreeTrustHintHidden: savedWebviewState.isWorktreeTrustHintHidden,
   openDropdownSessionIds: new Set(savedWebviewState.openDropdownSessionIds),
@@ -54,6 +56,7 @@ let sessionsData: SessionsData = {
   styleNonce: readStyleNonce(),
   userInput: undefined,
   viewedSessionId: savedWebviewState.viewedSessionId,
+  vsCodeLook: undefined,
   waitingCounts: {[SESSION_LISTS.ARCHIVE]: 0, [SESSION_LISTS.SESSIONS]: 0},
   whatsNewReleases: []
 };
@@ -72,6 +75,7 @@ const setSessionsData = (nextSessionsData: SessionsData) => {
     nextSessionsData.collapsedListIds !== sessionsData.collapsedListIds ||
     nextSessionsData.collapsedProjectKeys !== sessionsData.collapsedProjectKeys ||
     nextSessionsData.isAgentSkillOffered !== sessionsData.isAgentSkillOffered ||
+    nextSessionsData.isVsCodeLookOffered !== sessionsData.isVsCodeLookOffered ||
     nextSessionsData.isWorktreeTrustHintHidden !== sessionsData.isWorktreeTrustHintHidden ||
     nextSessionsData.openDropdownSessionIds !== sessionsData.openDropdownSessionIds ||
     nextSessionsData.viewedSessionId !== sessionsData.viewedSessionId;
@@ -81,6 +85,7 @@ const setSessionsData = (nextSessionsData: SessionsData) => {
       collapsedListIds: [...nextSessionsData.collapsedListIds],
       collapsedProjectKeys: [...nextSessionsData.collapsedProjectKeys],
       isAgentSkillOffered: nextSessionsData.isAgentSkillOffered,
+      isVsCodeLookOffered: nextSessionsData.isVsCodeLookOffered,
       isWorktreeTrustHintHidden: nextSessionsData.isWorktreeTrustHintHidden,
       openDropdownSessionIds: [...nextSessionsData.openDropdownSessionIds],
       viewedSessionId: nextSessionsData.viewedSessionId
@@ -229,17 +234,27 @@ const offerAgentSkill = () => {
   });
 };
 
+// Asked once per view, after the agent skill; after Not now, only the Sessions menu offers it.
+const offerVsCodeLook = () => {
+  const vsCodeLook = sessionsData.vsCodeLook;
+  if (vsCodeLook === undefined || vsCodeLook.isLayoutApplied || sessionsData.isVsCodeLookOffered) return;
+  if (sessionsData.userInput !== undefined || sessionsData.whatsNewReleases.length > 0) return;
+  setSessionsData({...sessionsData, isVsCodeLookOffered: true, userInput: makeVsCodeLookQuestion(vsCodeLook)});
+};
+
 // Any way the dialog closes counts as seen, so it shows once per version.
 const closeWhatsNew = () => {
   setSessionsData({...sessionsData, whatsNewReleases: []});
   runCommandOnHost(WHATS_NEW_COMMANDS.MARK_SEEN);
   offerAgentSkill();
+  offerVsCodeLook();
 };
 
 // The store listens from its first import, before the view mounts, so no message is missed and no effect has to wait.
 listenToHost((sessionsViewMessage) => {
   setSessionsData(applyHostMessage(sessionsData, sessionsViewMessage));
   offerAgentSkill();
+  offerVsCodeLook();
 });
 askHostToDraw();
 

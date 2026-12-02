@@ -1,10 +1,13 @@
 import {
   listListActionGroups,
   listListInlineActions,
+  listSetUpActions,
   selectAvailableAppVersion,
   selectIsAgentSkillInstalled,
   selectIsAnyProjectLoading,
-  selectIsListOpen
+  selectIsListOpen,
+  selectIsVsCodeLookOfferable,
+  selectWaitingCount
 } from "@/modules/sessions/components/sessionList/sessionList.utils.ts";
 import {SESSIONS_LABELS} from "@/modules/sessions/sessions.constant.ts";
 import {runCommandOnHost} from "@/modules/sessions/sessions.service.ts";
@@ -25,11 +28,11 @@ export const useSessionList = (props: UseSessionListProps) => {
     selectFromState: (sessionsState) => (isArchive ? sessionsState.archiveProjectRows : sessionsState.projectRows)
   });
   const isAnyProjectLoading = useSessionsStore({selectFromState: selectIsAnyProjectLoading});
-  const waitingCount = useSessionsStore({
-    selectFromState: (sessionsState) => sessionsState.waitingCounts[props.listId]
-  });
+  const waitingCount = useSessionsStore({selectFromState: selectWaitingCount(props.listId)});
   const isAgentSkillInstalled = useSessionsStore({selectFromState: selectIsAgentSkillInstalled});
+  const isVsCodeLookOfferable = useSessionsStore({selectFromState: selectIsVsCodeLookOfferable});
   const availableAppVersion = useSessionsStore({selectFromState: selectAvailableAppVersion});
+  const setUpActions = listSetUpActions(props.listId, isAgentSkillInstalled, isVsCodeLookOfferable);
   const setListOpen = useSessionsStore({selectFromState: (sessionsState) => sessionsState.setListOpen});
   const addProject = () => {
     runCommandOnHost(PROJECT_COMMANDS.ADD);
@@ -39,7 +42,7 @@ export const useSessionList = (props: UseSessionListProps) => {
   };
 
   return {
-    actionGroups: listListActionGroups(props.listId, isAnyProjectLoading, isAgentSkillInstalled),
+    actionGroups: listListActionGroups(props.listId, isAnyProjectLoading, setUpActions),
     addProject,
     inlineActions: listListInlineActions(props.listId, availableAppVersion),
     isOpen,

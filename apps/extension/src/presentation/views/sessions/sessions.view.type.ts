@@ -6,6 +6,7 @@ import type {SessionPullRequestsDto} from "@/dtos/pullRequest.dto.ts";
 import type {SessionListItemDto, SessionPageDto, WorktreeListItemDto} from "@/dtos/session.dto.ts";
 import type {ImportableSessionsDto} from "@/dtos/sessionImport.dto.ts";
 import type {SessionProcessesDto} from "@/dtos/sessionProcess.dto.ts";
+import type {VsCodeLookDto} from "@/dtos/settings.dto.ts";
 import type {SkillListDto} from "@/dtos/skill.dto.ts";
 import type {ProjectBranchesDto, ProjectLeftoversDto} from "@/dtos/worktree.dto.ts";
 import type {
@@ -93,6 +94,7 @@ export type SessionsViewMessage =
     }
   | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.SKILLS_DRAWN; readonly skillList: SkillListDto}
   | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.VIEWED_SESSION_CHANGED; readonly sessionId: string}
+  | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.VSCODE_LOOK_DRAWN; readonly vsCodeLook: VsCodeLookDto}
   | {
       readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.WAITING_COUNTS_DRAWN;
       readonly archiveWaitingCount: number;

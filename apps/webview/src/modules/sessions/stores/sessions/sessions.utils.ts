@@ -134,6 +134,10 @@ const hostMessageReducers: {
     ...sessionsData,
     viewedSessionId: viewedSessionChanged.sessionId
   }),
+  [SESSIONS_VIEW_MESSAGE_TAGS.VSCODE_LOOK_DRAWN]: (sessionsData, vsCodeLookDrawn) => ({
+    ...sessionsData,
+    vsCodeLook: vsCodeLookDrawn.vsCodeLook
+  }),
   [SESSIONS_VIEW_MESSAGE_TAGS.WAITING_COUNTS_DRAWN]: (sessionsData, waitingCountsDrawn) => ({
     ...sessionsData,
     waitingCounts: {

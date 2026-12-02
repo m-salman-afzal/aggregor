@@ -1,3 +1,4 @@
+import type {VsCodeLookDto} from "@/dtos/settings.dto.ts";
 import type {RowAction, UserInput} from "@/modules/sessions/sessions.type.ts";
 import type {AgentRowData, ProjectRowData, RowCommandArgument} from "@/views/sessions/sessions.view.type.ts";
 
@@ -14,6 +15,7 @@ export interface RowActionContext {
   readonly revealSessionsProject: (projectPath: string) => void;
   readonly showUserInput: (userInput: UserInput) => void;
   readonly skipAgentPicker: boolean;
+  readonly vsCodeLook: undefined | VsCodeLookDto;
 }
 
 export type UserInputAction = (

@@ -59,10 +59,10 @@ database.
    `grep` the log for the command ID, a `failed:` outcome, or a `[warning]`/`[error]` line. That alone settles most
    checks.
 2. **Drive the window over CDP** for anything the user would see or click. Useful expressions:
-   - Open the Aggregor container, whose one pane is the Sessions view, which also loads its webview. Clicking its
-     activity-bar item toggles it, so click only when it is not already open; a badge's count can follow the name in its
-     label:
-     `(() => { const item = [...document.querySelectorAll(".activitybar .action-label")].find((element) => (element.getAttribute("aria-label") || "").startsWith("Aggregor")); if (!item.closest(".action-item").classList.contains("checked")) item.click(); return "open"; })()`
+   - Open the Aggregor container, whose one pane is the Sessions view, which also loads its webview. It is a tab in the
+     secondary side bar, beside Chat; clicking it toggles it, so click only when it is not already open; a badge's count
+     can follow the name in its label:
+     `(() => { const item = [...document.querySelectorAll(".auxiliarybar .action-label")].find((element) => (element.getAttribute("aria-label") || "").startsWith("Aggregor")); if (!item.closest(".action-item").classList.contains("checked")) item.click(); return "open"; })()`
    - The Sessions view is a webview, a page of its own: read and click it with `webview-eval`. It holds two lists,
      Sessions and Archive, each under a header that folds it; the Archive starts folded. Its text, lists, projects and
      sessions with each session's second line: `document.body.innerText`. The row of the session in front is the one
