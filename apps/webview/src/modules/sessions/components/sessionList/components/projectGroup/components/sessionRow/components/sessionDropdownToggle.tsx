@@ -7,14 +7,13 @@ import {CollapsibleTrigger} from "@pkg/ui/src/components/base/collapsible.tsx";
 // It lies over the row's button, under its status icon, rather than inside it, since a button can't hold one.
 export const SessionDropdownToggle = () => (
   <CollapsibleTrigger
-    className="data-panel-open:bg-lift-3"
     render={
       <Button
         aria-label={SESSION_DROPDOWN_TOGGLE_LABEL}
-        className="group/toggle absolute top-7 left-4 z-10 text-muted-foreground hover:text-foreground-strong aria-expanded:text-foreground-strong"
+        className="group/toggle absolute top-7 left-4 z-10 text-muted-foreground hover:text-foreground-strong aria-expanded:text-foreground-strong aria-expanded:not-hover:bg-transparent"
         size="icon-xs"
         title={SESSION_DROPDOWN_TOGGLE_LABEL}
-        variant="soft"
+        variant="ghost"
       />
     }>
     <ChevronRightIcon

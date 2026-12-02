@@ -50,7 +50,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
         headline: string
       ) {
         const alertText =
-          sessionAlert.statusMessage === undefined ? headline : `${headline}: ${sessionAlert.statusMessage}`;
+          sessionAlert.statusMessage === undefined ? headline : `${headline} | ${sessionAlert.statusMessage}`;
         const pickedAction = yield* Effect.promise(() =>
           vsCodeApi.window.showInformationMessage(alertText, SESSION_ALERT_LABELS.OPEN)
         );
