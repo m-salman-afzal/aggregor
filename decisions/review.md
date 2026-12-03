@@ -97,14 +97,21 @@ Commenting on code lines, and sending the comments to a session's agent.
 ## A comment is sent as `cite:`, its file and lines, then its text
 
 - **Decision:** plain text every agent reads, the path relative to the session's folder, comments in file and line order
-  with a blank line between them:
+  with a blank line between them, framed by a `-----Answer/Fix the following` line above and a `-----` line below, each
+  with an empty line outside it, so the comments stand apart from what the user types around them and the agent reads
+  them as its task:
 
   ```text
+
+  -----Answer/Fix the following
   cite: apps/extension/src/application/services/session.service.ts:374-376
   guard the archived case here
 
   cite: packages/ui/src/button.tsx:12
   why not the shared variant?
+
+  -----
+
   ```
 
   The lines are the ones each thread sits on when the comments are sent (see "A comment's thread follows its file's
@@ -112,7 +119,8 @@ Commenting on code lines, and sending the comments to a session's agent.
 
 - **Solution:** `ReviewCommentDomainService.formatReviewPrompt`.
 - **Alternatives considered:** Claude Code's `@file#374-376`, which the other agents don't read; XML blocks, as T3
-  Code's closed pull request built; sent comments kept as resolved threads, a history nothing reads.
+  Code's closed pull request built; the comments unframed, which ran into the text typed before and after the paste;
+  sent comments kept as resolved threads, a history nothing reads.
 
 ## A comment's thread follows its file's edits, and so do its stored lines
 

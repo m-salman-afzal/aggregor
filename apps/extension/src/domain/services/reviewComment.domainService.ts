@@ -8,6 +8,8 @@ const REVIEW_PROMPT_CITE_PREFIX = "cite: ";
 const REVIEW_PROMPT_LINE_RANGE_SEPARATOR = ":";
 const REVIEW_PROMPT_LINE_SEPARATOR = "\n";
 const REVIEW_PROMPT_BLOCK_SEPARATOR = "\n\n";
+const REVIEW_PROMPT_HEADER = "\n-----Answer/Fix the following:\n";
+const REVIEW_PROMPT_FOOTER = "\n\n-----\n";
 
 const ReviewCommentPromptOrder = Order.combine(
   Order.mapInput(Order.String, (reviewComment: ReviewCommentEntity) => reviewComment.filePath),
@@ -48,7 +50,7 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
           formatReviewPromptBlock(reviewComment, folderPath)
         );
 
-        return Array.join(reviewPromptBlocks, REVIEW_PROMPT_BLOCK_SEPARATOR);
+        return `${REVIEW_PROMPT_HEADER}${Array.join(reviewPromptBlocks, REVIEW_PROMPT_BLOCK_SEPARATOR)}${REVIEW_PROMPT_FOOTER}`;
       });
 
       return {findReviewCommentsInFolder, formatReviewPrompt};

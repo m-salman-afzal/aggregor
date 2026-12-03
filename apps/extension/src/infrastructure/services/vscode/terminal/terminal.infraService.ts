@@ -5,6 +5,7 @@ import {Array, Context, Effect, Layer, Result, Stream, SubscriptionRef} from "ef
 
 import {FolderShellTerminalUtils} from "@/infraServices/vscode/terminal/folderShellTerminal.utils.ts";
 import {TerminalUtils} from "@/infraServices/vscode/terminal/terminal.utils.ts";
+import {AggregorFolderUtils} from "@/infraUtils/aggregorFolder.utils.ts";
 import {ITerminalInfraService, ITerminalInfraServiceErrors} from "@/interfaces/terminal.infraService.interface.ts";
 import {AGENT_ICON} from "@pkg/constants/src/agent.constant.ts";
 import {SETUP_TERMINAL} from "@pkg/constants/src/requiredTools.constant.ts";
@@ -33,6 +34,8 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
       const vscodeUtils = yield* VscodeUtils;
       const terminalUtils = yield* TerminalUtils;
       const folderShellTerminalUtils = yield* FolderShellTerminalUtils;
+      const aggregorFolderUtils = yield* AggregorFolderUtils;
+      const aggregorFolderPath = yield* aggregorFolderUtils.getAggregorFolderPath;
       const sessionTerminals = terminalUtils.sessionTerminals;
 
       const findSessionTerminal = Effect.fn("TerminalInfraService.findSessionTerminal")(function* (
@@ -56,7 +59,8 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
           catch: (cause) => ITerminalInfraServiceErrors.TerminalLaunchFailedError.make({cause}),
           try: () =>
             vsCodeApi.window.createTerminal({
-              cwd: session.workingFolderPath,
+              // The first tab starts the tmux server in its folder, and tmux 3.8 ignores -c once that folder is deleted.
+              cwd: aggregorFolderPath,
               env: {[SESSION_ID_ENV]: session.id},
               iconPath: sessionTabRequest.isShared
                 ? vsCodeApi.Uri.joinPath(vsCodeApi.extensionUri, AGENT_ICON.DEFAULT)
@@ -313,6 +317,6 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
   }
 ) {
   public static readonly layer = Layer.effect(ITerminalInfraService, this.make()).pipe(
-    Layer.provide([TerminalUtils.layer, FolderShellTerminalUtils.layer, NodeServices.layer])
+    Layer.provide([TerminalUtils.layer, FolderShellTerminalUtils.layer, AggregorFolderUtils.layer, NodeServices.layer])
   );
 }
