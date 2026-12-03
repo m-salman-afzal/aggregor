@@ -151,6 +151,20 @@ Where a session's agent runs, its tab, and resuming it.
   - Bundling tmux in the VSIX: it means shipping and patching tmux, and macOS has no fully static build. `ROADMAP.md`'s
     M6 plans to bundle it after all, with libevent and ncurses linked in.
 
+## A session's tab starts in the Aggregor folder
+
+- **Problem:** a session's tab started in the session's folder, and the first tab to run tmux starts Aggregor's tmux
+  server, which keeps the folder it started in. Once that folder, a worktree, was deleted, tmux 3.8 ignored `-c` and
+  started every new pane in the deleted folder: agents failed with `aggregor-pty: No such file or directory`, and
+  folders' shells with `getcwd() failed`, until the server was killed.
+- **Decision:** the tab starts in the Aggregor folder, as the Aggregor terminal already does, so the server lives in a
+  folder that isn't deleted. The agent still runs in its session's folder, through tmux's `-c`.
+- **Solution:** `TerminalInfraService.launchSessionTerminal` sets the tab's `cwd` to the Aggregor folder. VS Code's
+  description beside a session tab's name shows that folder's name (`.aggregor`) rather than the session's folder.
+- **Alternatives considered:** the home folder, as the setup terminal uses, which is as stable but differs from the
+  Aggregor terminal; starting the server from the extension with a fixed folder before the first tab, which adds a step
+  to every start for what the tab's `cwd` already decides.
+
 ## tmux keeps a terminal running and shows it, nothing more
 
 - **Problem:** Aggregor uses tmux so an agent or a folder's shell outlives its terminal, and so one terminal can show
