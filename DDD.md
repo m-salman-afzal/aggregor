@@ -435,7 +435,8 @@ apps/extension/src/
       gitHubCli.infraService.interface.ts  findPullRequest, refreshPullRequest, pullRequestChangedFolderPaths,
                                            gitHubCliSignedOutProblems, openPullRequestInBrowser,
                                            openPullRequestInVsCode; PullRequestBranch, BranchPullRequest,
-                                           GitHubCliSignedOutError, PullRequestNotFoundError
+                                           GitHubCliSignedOutError, PullRequestNotFoundError,
+                                           PullRequestLookupFailedError
       settings.config.interface.ts         readSettings, readSessionSettings, readAlertSettings, readAggregorSettings,
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
@@ -513,7 +514,8 @@ apps/extension/src/
                                            Aggregor folder (NodeHttpServer, mode 0600), unless another window's server
                                            answers there; then, or when it can't listen, a server that serves nothing
       gitHubCli/                           GitHubCliInfraService: each worktree branch's pull request from gh, cached and
-                                           looked up in the background, again when the setup terminal closes;
+                                           looked up in the background, again when the setup terminal closes; gh
+                                           runs with the folder's git http.proxy;
                                            GitHubCliTransformer (gitHubCli.transformer.ts) reads gh's JSON
     config/settings.config.ts              SettingsConfig
     di/

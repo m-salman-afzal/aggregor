@@ -7,11 +7,16 @@ export const GITHUB_CLI_COMMANDS = {
 
 export const GITHUB_CLI = {
   COMMAND: "gh",
+  GIT_PROXY_SETTING: "http.proxy",
   LISTED_PULL_REQUEST_FIELDS: "number,state,isDraft,title,headRefName",
   LISTED_PULL_REQUEST_LIMIT: "100",
   LOOKUP_CONCURRENCY: 4,
   // gh waits on a locked keyring or a stuck network without end; its lookup gives up and frees its slot.
   LOOKUP_TIMEOUT: "15 seconds",
+  // gh's stderr for a branch without a pull request; any other failure leaves the question unanswered.
+  NO_PULL_REQUEST_OUTPUT: "no pull requests found",
+  // gh reads no git config; its HTTP client takes a proxy only from this variable.
+  PROXY_ENVIRONMENT_VARIABLE: "HTTPS_PROXY",
   PULL_REQUEST_FIELDS: "number,url,state,isDraft,title",
   REFRESH_INTERVAL_MS: 30_000,
   SIGN_IN_COMMAND_LINE: "gh auth login",
@@ -59,5 +64,7 @@ export const GITHUB_CLI_NOTICES = {
 } as const;
 
 export const GITHUB_CLI_ERRORS = {
+  PULL_REQUEST_LOOKUP_FAILED: (lookupProblem: string) =>
+    `gh couldn't check for this branch's pull request: ${lookupProblem}`,
   PULL_REQUEST_NOT_FOUND: "This session's branch has no pull request."
 } as const;

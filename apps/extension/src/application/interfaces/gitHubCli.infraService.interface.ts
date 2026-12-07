@@ -1,4 +1,4 @@
-import {Context} from "effect";
+import {Context, Schema} from "effect";
 
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
@@ -30,6 +30,7 @@ export interface ListedPullRequest {
 export class IGitHubCliInfraServiceErrors extends TaggedErrors({
   GitHubCliSignedOutError: {},
   PullRequestListFailedError: {},
+  PullRequestLookupFailedError: {reason: Schema.String},
   PullRequestNotFoundError: {}
 }) {}
 
@@ -39,7 +40,10 @@ export class IGitHubCliInfraService extends Context.Service<
     // The last lookup's answer; one not looked up yet is looked up, and pullRequestChangedFolderPaths tells when.
     readonly findPullRequest: (
       pullRequestLookup: PullRequestLookup
-    ) => Effect.Effect<BranchPullRequest, IGitHubCliInfraServiceErrors["PullRequestNotFoundError"]>;
+    ) => Effect.Effect<
+      BranchPullRequest,
+      IGitHubCliInfraServiceErrors["PullRequestLookupFailedError" | "PullRequestNotFoundError"]
+    >;
     readonly gitHubCliSignedOutProblems: Stream.Stream<IGitHubCliInfraServiceErrors["GitHubCliSignedOutError"]>;
     readonly listPullRequests: (
       folderPath: ProjectPathValueObject

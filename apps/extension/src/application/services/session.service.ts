@@ -126,6 +126,7 @@ interface SessionBranchNames {
 interface CheckedOutBranchFields {
   readonly diffStats?: WorktreeDiffStats;
   readonly pullRequest?: SessionPullRequestDto;
+  readonly pullRequestLookupProblem?: string;
 }
 
 interface SessionListFilter {
@@ -713,7 +714,13 @@ export class SessionService extends Context.Service<SessionService>()(
         const pullRequestResult = yield* Effect.result(gitHubCliInfraService.findPullRequest(pullRequestLookup));
 
         return Result.match(pullRequestResult, {
-          onFailure: () => ({}),
+          onFailure: (pullRequestError) =>
+            Match.valueTags(pullRequestError, {
+              PullRequestLookupFailedError: (lookupFailedError) => ({
+                pullRequestLookupProblem: lookupFailedError.reason
+              }),
+              PullRequestNotFoundError: () => ({})
+            }),
           onSuccess: (pullRequest) => ({
             pullRequest: SessionPullRequestDtoSchema.make({
               number: pullRequest.number,
