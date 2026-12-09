@@ -1,12 +1,13 @@
-import {Clock, Context, Duration, Effect, FiberMap, Layer, Result, Stream, SubscriptionRef} from "effect";
+import {Context, Effect, FiberMap, Layer, Schema, Stream} from "effect";
 
 import {SessionAlertController} from "@/controllers/sessionAlert.controller.ts";
+import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {
-  DESKTOP_NOTIFICATION,
   SESSION_ALERT_BLOCKED_HEADLINES,
   SESSION_ALERT_HEADLINES,
   SESSION_ALERT_LABELS,
+  SESSION_ALERTS_VIEW_GESTURES,
   SESSION_LINK
 } from "@pkg/constants/src/sessionAlert.constant.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
@@ -15,19 +16,26 @@ import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 import type {Uri} from "vscode";
 
 import type {SessionAlertDto} from "@/dtos/sessionAlert.dto.ts";
-
-type WindowFocusedAt = SubscriptionRef.SubscriptionRef<number>;
+import type {SessionAlertNotification} from "@/views/sessions/sessions.view.type.ts";
 
 type ShownAlerts = FiberMap.FiberMap<string>;
+
+const AlertedSessionSchema = Schema.Struct({sessionId: Schema.String});
+
+const RefusedSessionAlertSchema = Schema.Struct({
+  headline: Schema.String,
+  sessionId: Schema.String,
+  statusMessage: Schema.optional(Schema.String)
+});
 
 export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
   "aggregor-app/presentation/views/sessionAlerts/sessionAlerts.view/SessionAlertsView",
   {
     make: Effect.fn("SessionAlertsView.make")(function* () {
       const sessionAlertController = yield* SessionAlertController;
+      const sessionsDrawingUtils = yield* SessionsDrawingUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
-      const windowFocusedAt: WindowFocusedAt = yield* SubscriptionRef.make(0);
       const shownAlerts: ShownAlerts = yield* FiberMap.make<string>();
 
       const getSessionAlertHeadline = Effect.fn("SessionAlertsView.getSessionAlertHeadline")(function* (
@@ -46,19 +54,20 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
 
       // VS Code can't close the notification later, so it can outlive the state it tells about.
       const showInWindow = Effect.fn("SessionAlertsView.showInWindow")(function* (
-        sessionAlert: SessionAlertDto,
-        headline: string
+        sessionAlertNotification: SessionAlertNotification
       ) {
         const alertText =
-          sessionAlert.statusMessage === undefined ? headline : `${headline} | ${sessionAlert.statusMessage}`;
+          sessionAlertNotification.statusMessage === undefined
+            ? sessionAlertNotification.headline
+            : `${sessionAlertNotification.headline} | ${sessionAlertNotification.statusMessage}`;
         const pickedAction = yield* Effect.promise(() =>
           vsCodeApi.window.showInformationMessage(alertText, SESSION_ALERT_LABELS.OPEN)
         );
 
-        if (pickedAction === SESSION_ALERT_LABELS.OPEN) yield* openAlertedSession(sessionAlert.sessionId);
+        if (pickedAction === SESSION_ALERT_LABELS.OPEN) yield* openAlertedSession(sessionAlertNotification.sessionId);
       });
 
-      // asExternalUri adds this window's id, so the window that sent the notification opens the session and comes forward.
+      // asExternalUri adds this window's id, so VS Code hands the link to the window that sent the notification.
       const makeSessionLink = Effect.fn("SessionAlertsView.makeSessionLink")(function* (sessionId: string) {
         const sessionLink = vsCodeApi.Uri.from({
           authority: vsCodeApi.extensionId,
@@ -66,59 +75,59 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
           query: `${SESSION_LINK.SESSION_ID_PARAMETER}=${sessionId}`,
           scheme: vsCodeApi.env.uriScheme
         });
-        const externalSessionLink = yield* Effect.promise(() => vsCodeApi.env.asExternalUri(sessionLink));
 
-        return externalSessionLink.toString(true);
+        return yield* Effect.promise(() => vsCodeApi.env.asExternalUri(sessionLink));
       });
 
-      // Focus arriving as the notification closes means it was clicked; GNOME closes them all, so the first alert uses it up.
-      const wasDesktopNotificationOpened = Effect.fn("SessionAlertsView.wasDesktopNotificationOpened")(function* () {
-        const notificationClosedAt = yield* Clock.currentTimeMillis;
-        const isClickFocus = (focusedAt: number) =>
-          focusedAt >= notificationClosedAt - DESKTOP_NOTIFICATION.CLICK_FOCUS_MS;
-        const clickFocuses = windowFocusedAt.pipe(SubscriptionRef.changes, Stream.filter(isClickFocus), Stream.take(1));
-        const clickFocusResult = yield* clickFocuses.pipe(
-          Stream.runCollect,
-          Effect.timeout(Duration.millis(DESKTOP_NOTIFICATION.CLICK_FOCUS_MS)),
-          Effect.result
-        );
-        if (Result.isFailure(clickFocusResult)) return false;
-
-        return yield* SubscriptionRef.modify(windowFocusedAt, (focusedAt) =>
-          isClickFocus(focusedAt) ? [true, 0] : [false, focusedAt]
-        );
-      });
-
-      const showOnDesktop = Effect.fn("SessionAlertsView.showOnDesktop")(function* (
-        sessionAlert: SessionAlertDto,
-        headline: string
-      ) {
-        const openLink = yield* makeSessionLink(sessionAlert.sessionId);
-
-        yield* sessionAlertController.notifyOnDesktopForSessionAlertsView({
-          agentIconPath: sessionAlert.icon,
-          aggregorIconPath: vsCodeApi.Uri.joinPath(vsCodeApi.extensionUri, DESKTOP_NOTIFICATION.AGGREGOR_ICON).fsPath,
-          headline,
-          message: sessionAlert.statusMessage === undefined ? "" : sessionAlert.statusMessage,
-          openLink
-        });
-        if (yield* wasDesktopNotificationOpened()) yield* openAlertedSession(sessionAlert.sessionId);
-      });
+      // Only the Sessions view's page can raise a desktop notification, so without a live one the window shows its own.
+      const showOnDesktop = Effect.fn("SessionAlertsView.showOnDesktop")(
+        function* (sessionAlertNotification: SessionAlertNotification) {
+          yield* sessionsDrawingUtils.drawSessionAlert(sessionAlertNotification);
+        },
+        (shownOnDesktop, sessionAlertNotification) =>
+          Effect.catchTag(shownOnDesktop, "WebviewNotShownError", () => showInWindow(sessionAlertNotification))
+      );
 
       const showSessionAlert = Effect.fn("SessionAlertsView.showSessionAlert")(function* (
         sessionAlert: SessionAlertDto
       ) {
-        const headline = yield* getSessionAlertHeadline(sessionAlert);
-        const shownAlert = vsCodeApi.window.state.focused
-          ? showInWindow(sessionAlert, headline)
-          : showOnDesktop(sessionAlert, headline);
+        const sessionAlertNotification = {
+          headline: yield* getSessionAlertHeadline(sessionAlert),
+          sessionId: sessionAlert.sessionId,
+          statusMessage: sessionAlert.statusMessage
+        };
 
+        // A session's newer alert interrupts the fiber still showing its older one.
         yield* FiberMap.run(
           shownAlerts,
           sessionAlert.sessionId,
-          Effect.catch(shownAlert, (alertError) => Effect.logWarning("Could not show a session alert", alertError))
+          vsCodeApi.window.state.focused
+            ? showInWindow(sessionAlertNotification)
+            : showOnDesktop(sessionAlertNotification)
         );
       });
+
+      // VS Code raises the window it hands a link to, but asks before an extension's first one, so the session opens first.
+      const bringAlertedSessionForward = Effect.fn("SessionAlertsView.bringAlertedSessionForward")(
+        function* (alertedSession: unknown) {
+          const request = yield* vscodeUtils.decodeVsCodeArgument(AlertedSessionSchema, alertedSession);
+          yield* openAlertedSession(request.sessionId);
+          const sessionLink = yield* makeSessionLink(request.sessionId);
+          yield* Effect.promise(() => vsCodeApi.env.openExternal(sessionLink));
+        },
+        Effect.catch((gestureError) => Effect.logWarning("Could not bring the alerted session forward", gestureError))
+      );
+
+      const showRefusedSessionAlert = Effect.fn("SessionAlertsView.showRefusedSessionAlert")(
+        function* (refusedSessionAlert: unknown) {
+          const sessionAlertNotification = yield* vscodeUtils.decodeVsCodeArgument(
+            RefusedSessionAlertSchema,
+            refusedSessionAlert
+          );
+          yield* FiberMap.run(shownAlerts, sessionAlertNotification.sessionId, showInWindow(sessionAlertNotification));
+        },
+        Effect.catch((gestureError) => Effect.logWarning("Could not show the refused session alert", gestureError))
+      );
 
       const openLinkedSession = Effect.fn("SessionAlertsView.openLinkedSession")(function* (sessionLink: Uri) {
         const sessionId = new URLSearchParams(sessionLink.query).get(SESSION_LINK.SESSION_ID_PARAMETER);
@@ -137,25 +146,26 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
         );
       });
 
-      // A change of only `active` while focused isn't a new focus.
-      const trackWindowFocus = Effect.fn("SessionAlertsView.trackWindowFocus")(function* () {
-        const windowStateChanges = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidChangeWindowState);
-        const focusChanges = windowStateChanges.pipe(
-          Stream.map((windowState) => windowState.focused),
-          Stream.changesWith((wasFocused, isFocused) => wasFocused === isFocused)
-        );
+      const registerGestures = Effect.fn("SessionAlertsView.registerGestures")(function* () {
+        const viewContext = yield* Effect.context<VsCodeApi>();
+        const runPromise = Effect.runPromiseWith(viewContext);
 
-        yield* focusChanges.pipe(
-          Stream.filter(Boolean),
-          Stream.runForEach(() =>
-            Effect.flatMap(Clock.currentTimeMillis, (focusedAt) => SubscriptionRef.set(windowFocusedAt, focusedAt))
-          ),
-          Effect.forkScoped
+        yield* vscodeUtils.acquireScopedDisposable(() =>
+          vsCodeApi.commands.registerCommand(
+            SESSION_ALERTS_VIEW_GESTURES.BRING_ALERTED_SESSION_FORWARD,
+            (alertedSession: unknown) => runPromise(bringAlertedSessionForward(alertedSession))
+          )
+        );
+        yield* vscodeUtils.acquireScopedDisposable(() =>
+          vsCodeApi.commands.registerCommand(
+            SESSION_ALERTS_VIEW_GESTURES.SHOW_REFUSED_SESSION_ALERT,
+            (refusedSessionAlert: unknown) => runPromise(showRefusedSessionAlert(refusedSessionAlert))
+          )
         );
       });
 
       yield* registerSessionLinkHandler();
-      yield* trackWindowFocus();
+      yield* registerGestures();
       const sessionAlerts = yield* sessionAlertController.watchSessionAlertsForSessionAlertsView;
 
       yield* sessionAlerts.pipe(
@@ -167,5 +177,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
     })
   }
 ) {
-  public static readonly layer = Layer.effect(this, this.make()).pipe(Layer.provide(SessionAlertController.layer));
+  public static readonly layer = Layer.effect(this, this.make()).pipe(
+    Layer.provide([SessionAlertController.layer, SessionsDrawingUtils.layer])
+  );
 }

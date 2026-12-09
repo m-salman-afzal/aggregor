@@ -74,7 +74,7 @@ const activate = (extensionContext: ExtensionContext) => {
   return runtime.runPromise(Effect.void);
 };
 
-// VS Code awaits deactivate's promise but drops a subscription's, so only here do finalizers (notify-send's kill) finish.
+// VS Code awaits deactivate's promise but drops a subscription's, so only here do the runtime's finalizers finish.
 // oxlint-disable-next-line eslint-js/no-restricted-syntax -- VS Code's exit point, which disposes the runtime itself
 const deactivate = () => (activeRuntime === undefined ? Promise.resolve() : activeRuntime.dispose());
 
