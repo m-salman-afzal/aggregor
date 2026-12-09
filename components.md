@@ -291,9 +291,10 @@ heading there. Update this file in the same commit as a change that adds, remove
 - **What it is:** the desktop's own notifications: the notification service of GNOME and other Linux desktops, macOS's
   Notification Center and Windows' toasts.
 - **What we use:** the web `Notification` API in the Sessions webview (`raiseSessionAlert` in
-  `apps/webview/src/modules/sessions/sessions.service.ts`), when the VS Code window isn't focused: a title, a body and a
-  `tag`, and its `click` and `error` events. VS Code grants its webviews the `notifications` permission and Electron
-  sends the notification as VS Code's own, so the extension starts no process for it.
+  `apps/webview/src/modules/sessions/sessions.service.ts`), when the VS Code window isn't focused: a title and a body,
+  `close()` for a session's older notification, and its `click` and `error` events. VS Code grants its webviews the
+  `notifications` permission and Electron sends the notification as VS Code's own, so the extension starts no process
+  for it.
 - **Why:** a session out of view that needs the user reaches them when VS Code isn't focused, the same way on Linux,
   macOS and Windows, and a click comes back to the window that sent it.
 - **Alternatives:** "Sessions out of view notify, and the view's badge counts those waiting on you": each system's own

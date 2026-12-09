@@ -16,12 +16,12 @@ How a session out of view gets the user's attention: notifications and badge cou
     command; an unfocused one as a desktop notification, which the Sessions view's page raises.
   - The view posts the alert to the page (`SessionsDrawingUtils.drawSessionAlert`, `SessionAlertRaised`), and the page
     raises it with the web `Notification` API (`raiseSessionAlert` in the webview's `sessions.service.ts`): the headline
-    as its title, the agent's message as its body, and the session's id as its `tag`, so a session's newer notification
-    replaces its older one. VS Code grants its webviews the `notifications` permission, and Electron hands the
-    notification to the system as VS Code's own: over D-Bus on Linux, under VS Code's desktop entry, and through the
-    notification centres of macOS and Windows. One way for all three, with no process to start, wait on or stop. The
-    page runs in the VS Code window even when the extension runs in WSL or on a remote, so the notification is raised on
-    the machine the user sits at.
+    as its title and the agent's message as its body. The page keeps each session's last notification and closes it
+    (`close()`) before raising the next, so a session shows one at a time. VS Code grants its webviews the
+    `notifications` permission, and Electron hands the notification to the system as VS Code's own: over D-Bus on Linux,
+    under VS Code's desktop entry, and through the notification centres of macOS and Windows. One way for all three,
+    with no process to start, wait on or stop. The page runs in the VS Code window even when the extension runs in WSL
+    or on a remote, so the notification is raised on the machine the user sits at.
   - A click comes back as the notification's `click` event, to the page that raised it, so it reaches the window that
     sent it. The page runs `aggregorApp.bringAlertedSessionForward` with the session's id, a gesture the view registers
     (`SESSION_ALERTS_VIEW_GESTURES`): the view runs the open command, then opens the session's link
@@ -43,18 +43,21 @@ How a session out of view gets the user's attention: notifications and badge cou
   and hear the click.
 
 - **Solution:** VS Code can't close its own notification once shown, so one can outlive its state; Open still goes to
-  the session. A desktop notification stays too, until it is clicked, dismissed or replaced by the session's next one.
-  Each window sends its own, so two windows notify twice. A session's newer alert interrupts the fiber showing its older
-  one in the window (a `FiberMap` by session id in `SessionAlertsView`). The desktop notification shows VS Code's name
-  and icon and no agent logo. A window whose Sessions view was never shown has no page, so its alerts show only as VS
-  Code's own notification, unseen until the user is back in that window. The permission is VS Code's own allowance for
-  webviews (`alwaysAllowedPermissions`, 1.120 to 1.149), not a documented API; were it withdrawn, every alert would show
-  in the window. On a desktop with no notification service running the page hears nothing back, no `show` and no
-  `error`, so that alert is lost, as it was with `notify-send`. VS Code handles the link itself, without the system's
-  link opener. Checked in a headless VS Code, in mutter, against a stand-in notification service: a hidden page raises
-  the notification, a session's newer one replaces it, a click opens the session and its link, and VS Code's window
-  comes to the front of another window; the first link waits for VS Code's question. A real click on GNOME, and macOS
-  and Windows, are untested.
+  the session. A desktop notification stays too, until it is clicked, dismissed or closed for the session's next one.
+  Each window sends its own, so two windows notify twice (#101): two unfocused windows raise a desktop notification
+  each, and a focused window shows its own while an unfocused one raises a desktop notification. Each desktop
+  notification's click opens the session in the window that raised it. A session's newer alert interrupts the fiber
+  showing its older one in the window (a `FiberMap` by session id in `SessionAlertsView`). The desktop notification
+  shows VS Code's name and icon and no agent logo. A window whose Sessions view was never shown has no page, so its
+  alerts show only as VS Code's own notification, unseen until the user is back in that window. The permission is VS
+  Code's own allowance for webviews (`alwaysAllowedPermissions`, 1.120 to 1.149), not a documented API; were it
+  withdrawn, every alert would show in the window. On a desktop with no notification service running the page hears
+  nothing back, no `show` and no `error`, so that alert is lost, as it was with `notify-send`. VS Code handles the link
+  itself, without the system's link opener. Checked in a headless VS Code, in mutter, against a stand-in notification
+  service: a hidden page raises the notification, a session's older one closes for its newer one, a click opens the
+  session and its link, and VS Code's window comes to the front of another window; with two windows, each notification's
+  click does so in the window that raised it; the first link waits for VS Code's question. A real click on GNOME, and
+  macOS and Windows, are untested.
 - **Alternatives considered:**
   - Each system's own command, run by the extension host (built first): `notify-send --wait` on Linux, filed under VS
     Code's desktop entry, `osascript` on macOS and a PowerShell toast from WSL. Ubuntu's AppArmor profile for
@@ -68,6 +71,10 @@ How a session out of view gets the user's attention: notifications and badge cou
   - The terminal's notification sequence (OSC 99) from a session's tab: VS Code shows it only inside the window.
   - The agent's logo on the desktop notification: an `icon` given to `Notification` never reached the system from the
     webview, as a data PNG, a data SVG, or the webview's own URL for an SVG or a PNG.
+  - The session's id as the notification's `tag`, which replaces the older one without a `close()` (built first):
+    Electron closes the replaced notification after the new one is registered under the same id, so the new one gets the
+    `close` event and its click reaches no page. The page has the same origin in every window, so two windows'
+    notifications for one session replaced each other the same way, and a click on the one left opened nothing.
   - Asking the page once whether it may notify, and remembering the answer in the view: state to keep in step with a
     page that comes and goes, where a page that hands each refused alert back needs none.
   - New webview messages for the click and the refusal: the Sessions view would have to reach into the alerts view to
