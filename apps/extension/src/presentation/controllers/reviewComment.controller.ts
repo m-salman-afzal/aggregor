@@ -2,6 +2,7 @@ import {Context, Effect, Layer, Schema} from "effect";
 
 import {
   AddReviewCommentRequestDtoSchema,
+  DiscardSessionReviewCommentsRequestDtoSchema,
   EditReviewCommentRequestDtoSchema,
   MoveReviewCommentRequestDtoSchema,
   RemoveReviewCommentRequestDtoSchema,
@@ -14,6 +15,7 @@ import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant
 
 import type {
   AddReviewCommentRequestDto,
+  DiscardSessionReviewCommentsRequestDto,
   EditReviewCommentRequestDto,
   MoveReviewCommentRequestDto,
   RemoveReviewCommentRequestDto,
@@ -61,6 +63,12 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
           yield* reviewCommentService.sendSessionReviewComments(request);
         }
       );
+
+      const discardChosenSessionReviewComments = Effect.fn(
+        "ReviewCommentController.discardChosenSessionReviewComments"
+      )(function* (request: DiscardSessionReviewCommentsRequestDto) {
+        yield* reviewCommentService.discardSessionReviewComments(request);
+      });
 
       const listReviewCommentsForReviewCommentsView = Effect.fn(
         "ReviewCommentController.listReviewCommentsForReviewCommentsView"
@@ -110,9 +118,16 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
         getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
         requestSchema: SendSessionReviewCommentsRequestDtoSchema
       });
+      yield* registerCommandMiddleware.registerCommand({
+        commandId: REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
+        controller: discardChosenSessionReviewComments,
+        getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
+        requestSchema: DiscardSessionReviewCommentsRequestDtoSchema
+      });
 
       return {
         addWrittenReviewComment,
+        discardChosenSessionReviewComments,
         editChosenReviewComment,
         listReviewCommentsForReviewCommentsView: listReviewCommentsForReviewCommentsView(),
         moveShownReviewComment,

@@ -18,7 +18,8 @@ import type {
   Range,
   TextDocument,
   TextDocumentChangeEvent,
-  TextDocumentContentChangeEvent
+  TextDocumentContentChangeEvent,
+  Uri
 } from "vscode";
 
 import type {ReviewCommentChangeDto, ReviewCommentDto} from "@/dtos/reviewComment.dto.ts";
@@ -39,9 +40,12 @@ interface ShownReviewComment {
 type ShownReviewComments = Ref.Ref<ReadonlyMap<ReviewCommentDto["reviewCommentId"], ShownReviewComment>>;
 
 class ReviewCommentsViewErrors extends TaggedErrors({
+  FileVersionDocumentNotReadError: {cause: Schema.Unknown, fileVersionDocumentUri: Schema.String},
   ReviewCommentCommandFailedError: {cause: Schema.Unknown, commandId: Schema.String},
   ReviewCommentThreadNotShownError: {reviewCommentId: Schema.String}
 }) {}
+
+const GitDocumentUriQueryJson = Schema.fromJsonString(Schema.Struct({ref: Schema.String}));
 
 export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
   "aggregor-app/presentation/views/reviewComments/reviewComments.view/ReviewCommentsView",
@@ -64,7 +68,8 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         yield* Effect.sync(() => {
           commentController.commentingRangeProvider = {
             provideCommentingRanges: (commentedDocument: TextDocument) =>
-              commentedDocument.uri.scheme === REVIEW_COMMENTS_VIEW.COMMENTABLE_URI_SCHEME
+              commentedDocument.uri.scheme === REVIEW_COMMENTS_VIEW.FILE_URI_SCHEME ||
+              commentedDocument.uri.scheme === REVIEW_COMMENTS_VIEW.GIT_URI_SCHEME
                 ? [new vsCodeApi.Range(0, 0, commentedDocument.lineCount - 1, 0)]
                 : []
           };
@@ -117,6 +122,14 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         return threadComment;
       });
 
+      const makeReviewCommentThreadUri = Effect.fn("ReviewCommentsView.makeReviewCommentThreadUri")(function* (
+        reviewComment: ReviewCommentDto
+      ) {
+        return reviewComment.fileVersionDocumentUri === undefined
+          ? vsCodeApi.Uri.file(reviewComment.filePath)
+          : vsCodeApi.Uri.parse(reviewComment.fileVersionDocumentUri);
+      });
+
       const createReviewCommentThread = Effect.fn("ReviewCommentsView.createReviewCommentThread")(function* (
         reviewComment: ReviewCommentDto
       ) {
@@ -127,12 +140,9 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
           REVIEW_COMMENTS_VIEW.LINE_END_CHARACTER
         );
         const threadComment = yield* makeThreadComment(reviewComment);
+        const threadUri = yield* makeReviewCommentThreadUri(reviewComment);
         const newThread = yield* Effect.sync(() => {
-          const createdThread = commentController.createCommentThread(
-            vsCodeApi.Uri.file(reviewComment.filePath),
-            threadRange,
-            [threadComment]
-          );
+          const createdThread = commentController.createCommentThread(threadUri, threadRange, [threadComment]);
           createdThread.canReply = false;
 
           return createdThread;
@@ -291,13 +301,56 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         });
       });
 
+      const decodeFileVersionName = Effect.fn("ReviewCommentsView.decodeFileVersionName")(
+        function* (fileVersionDocumentUri: Uri) {
+          const gitDocumentUriQuery = yield* Schema.decodeEffect(GitDocumentUriQueryJson)(fileVersionDocumentUri.query);
+
+          return Array.contains(REVIEW_COMMENTS_VIEW.GIT_INDEX_REFERENCES, gitDocumentUriQuery.ref)
+            ? REVIEW_COMMENTS_VIEW.INDEX_FILE_VERSION_NAME
+            : gitDocumentUriQuery.ref;
+        },
+        Effect.catchTag("SchemaError", () => Effect.succeed(REVIEW_COMMENTS_VIEW.UNKNOWN_FILE_VERSION_NAME))
+      );
+
+      // openTextDocument hands back the document already open, and getText cuts the range off at its last line's end.
+      const readFileVersionLinesText = Effect.fn("ReviewCommentsView.readFileVersionLinesText")(function* (
+        fileVersionDocumentUri: Uri,
+        draftRange: Range
+      ) {
+        const fileVersionDocument = yield* Effect.tryPromise({
+          catch: (cause) =>
+            ReviewCommentsViewErrors.FileVersionDocumentNotReadError.make({
+              cause,
+              fileVersionDocumentUri: fileVersionDocumentUri.toString()
+            }),
+          try: () => vsCodeApi.workspace.openTextDocument(fileVersionDocumentUri)
+        });
+
+        return fileVersionDocument.getText(
+          new vsCodeApi.Range(draftRange.start.line, 0, draftRange.end.line, REVIEW_COMMENTS_VIEW.LINE_END_CHARACTER)
+        );
+      });
+
+      const readFileVersionFields = Effect.fn("ReviewCommentsView.readFileVersionFields")(function* (
+        draftThread: CommentThread,
+        draftRange: Range
+      ) {
+        if (draftThread.uri.scheme !== REVIEW_COMMENTS_VIEW.GIT_URI_SCHEME) return {};
+        const fileVersionName = yield* decodeFileVersionName(draftThread.uri);
+        const fileVersionLinesText = yield* readFileVersionLinesText(draftThread.uri, draftRange);
+
+        return {fileVersionDocumentUri: draftThread.uri.toString(), fileVersionLinesText, fileVersionName};
+      });
+
       // The reply box is VS Code's own draft thread, and disposing it drops the focus it held, so the editor gets it back.
       const submitReviewCommentDraft = Effect.fn("ReviewCommentsView.submitReviewCommentDraft")(
         function* (commentReply: CommentReply) {
           const draftRange = commentReply.thread.range;
           if (draftRange === undefined) return;
+          const fileVersionFields = yield* readFileVersionFields(commentReply.thread, draftRange);
 
           yield* runReviewCommentCommand(REVIEW_COMMENT_COMMANDS.ADD, {
+            ...fileVersionFields,
             body: commentReply.text,
             endLine: draftRange.end.line + 1,
             filePath: commentReply.thread.uri.fsPath,
@@ -363,7 +416,7 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         const commentableDocumentChanges = Stream.filter(
           documentChanges,
           (documentChange) =>
-            documentChange.document.uri.scheme === REVIEW_COMMENTS_VIEW.COMMENTABLE_URI_SCHEME &&
+            documentChange.document.uri.scheme === REVIEW_COMMENTS_VIEW.FILE_URI_SCHEME &&
             documentChange.contentChanges.length > 0
         );
         const movedDocumentChanges = Stream.tap(commentableDocumentChanges, (documentChange) =>
