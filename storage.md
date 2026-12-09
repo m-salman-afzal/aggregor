@@ -80,11 +80,14 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
 ### `reviewComments`
 
 - **Holds:** a comment the user wrote on code lines and hasn't sent to an agent yet: `filePath` (the file's absolute
-  path), `startLine` and `endLine` (the lines it is about, counted from 1) and `body` (its text). One list serves every
-  window.
+  path), `startLine` and `endLine` (the lines it is about, counted from 1) and `body` (its text). A comment made on
+  another version of the file, such as a diff's left side, also has `fileVersionDocumentUri` (the URI of the document it
+  was made on, where its thread is drawn), `fileVersionName` (what a send calls the version: `HEAD`, `the index` or a
+  commit) and `fileVersionLinesText` (the commented lines as that version has them); the three are empty for a comment
+  on the file itself. One list serves every window.
 - **Written by:** `ReviewCommentService` through the base service: a row per Add Comment, `body` on Save, `startLine`
-  and `endLine` half a second after an edit of the file moved the comment's thread, and a soft delete on Delete and for
-  each comment a send pasted into an agent.
+  and `endLine` half a second after an edit of the file moved the comment's thread, and a soft delete on Delete, for
+  each comment a send pasted into an agent, and for each one Discard Comments threw away.
 - **Read by:** `ReviewCommentService`: every window draws each row as a comment thread on its file, and a send reads the
   rows under the target session's folder. `SessionService` counts the rows under each session's folder for its row.
 

@@ -20,8 +20,8 @@ is doing, which worktree it works in and its pull request.
   pull request to a session by hand. Needs the GitHub CLI (`gh`).
 - **Tasks and processes.** A dropdown under each session's row lists its agent's tasks, such as Claude Code's sub-agents
   and background shells, and the processes its terminal and its folder's shell started.
-- **Review comments.** Comment on lines in an editor or a diff; the session's row counts the pending comments, and a
-  click pastes them into its agent as one prompt.
+- **Review comments.** Comment on lines in an editor or on either side of a diff; the session's row counts the pending
+  comments, and a click pastes them into its agent as one prompt.
 - **Sessions survive.** Agents run in tmux, so closing a tab, reloading or quitting VS Code doesn't stop them. Clicking
   a stopped session resumes its conversation.
 - **Alerts.** A notification when a session out of view needs you or finishes, led by what it needs

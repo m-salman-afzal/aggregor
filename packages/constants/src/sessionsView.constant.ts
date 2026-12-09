@@ -75,6 +75,7 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   PROJECT_COMMANDS.MOVE_UP,
   PROJECT_COMMANDS.REMOVE,
   PROJECT_COMMANDS.SAVE_SETTINGS,
+  REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
   REVIEW_COMMENT_COMMANDS.SEND_TO_SESSION,
   SESSION_COMMANDS.ARCHIVE,
   SESSION_COMMANDS.ARCHIVE_ONGOING,
@@ -192,6 +193,7 @@ export const SESSION_ROW_LABELS = {
   NO_PULL_REQUEST: "No pull request",
   OTHER_BRANCH_COUNT: (otherBranchCount: number) => `+${otherBranchCount}`,
   PULL_REQUEST: (pullRequestNumber: number) => `#${pullRequestNumber}`,
+  PULL_REQUEST_NOT_CHECKED: "Couldn't check pull request",
   PULL_REQUEST_TOOLTIP: (pullRequestTitle: string, stateLabel: string) =>
     `${pullRequestTitle} · ${stateLabel} · click to open`,
   REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent",

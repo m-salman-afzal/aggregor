@@ -8,7 +8,7 @@ description:
   Aggregor's settings; or set VS Code up the way Aggregor is meant to look (side bar on the right, activity bar on top,
   panel at the bottom).
 metadata:
-  version: "0.0.30"
+  version: "0.0.31"
 ---
 
 # Aggregor
@@ -101,9 +101,12 @@ pull-requests read); `aggregorApp.unlinkSessionPullRequest` `sessionId`; `aggreg
 `sessionId` opens the linked pull request, else the checked-out branch's, and with `branchName` (one of the session's
 `branches`) that branch's; `aggregorApp.signInToGitHubCli` opens `gh auth login` in a terminal.
 
-Review comments: `aggregorApp.addReviewComment` `filePath` (absolute), `startLine`, `endLine` (1-based), `body`;
-`aggregorApp.editReviewComment` `reviewCommentId`, `body`; `aggregorApp.removeReviewComment` `reviewCommentId`;
+Review comments: `aggregorApp.addReviewComment` `filePath` (absolute), `startLine`, `endLine` (1-based), `body`, and for
+a comment on another version of the file `fileVersionDocumentUri` (the `git:` document's URI), `fileVersionName` (the
+version as the agent is told it, such as `HEAD`) and `fileVersionLinesText` (the commented lines as that version has
+them); `aggregorApp.editReviewComment` `reviewCommentId`, `body`; `aggregorApp.removeReviewComment` `reviewCommentId`;
 `aggregorApp.sendSessionReviewComments` `sessionId` pastes the comments under its folder into its agent's prompt;
+`aggregorApp.discardSessionReviewComments` `sessionId` deletes them without sending them;
 `aggregorApp.sendReviewComments` sends them to the session last in view.
 
 Commit: `aggregorApp.generateCommitMessage` `{"rootUri":{"fsPath":"<repository root>"}}` writes the staged diff's commit

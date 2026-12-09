@@ -6,6 +6,9 @@ export const ReviewCommentDtoSchema = Schema.Struct({
   body: Schema.String,
   endLine: Schema.Int,
   filePath: Schema.String,
+  fileVersionDocumentUri: Schema.optional(Schema.String),
+  fileVersionLinesText: Schema.optional(Schema.String),
+  fileVersionName: Schema.optional(Schema.String),
   reviewCommentId: EntityIdValueObjectSchema,
   startLine: Schema.Int
 });
@@ -23,6 +26,9 @@ export const AddReviewCommentRequestDtoSchema = Schema.Struct({
   body: Schema.NonEmptyString,
   endLine: Schema.Int,
   filePath: Schema.NonEmptyString,
+  fileVersionDocumentUri: Schema.optional(Schema.NonEmptyString),
+  fileVersionLinesText: Schema.optional(Schema.String),
+  fileVersionName: Schema.optional(Schema.NonEmptyString),
   startLine: Schema.Int
 });
 
@@ -50,3 +56,7 @@ export type MoveReviewCommentRequestDto = typeof MoveReviewCommentRequestDtoSche
 export const SendSessionReviewCommentsRequestDtoSchema = Schema.Struct({sessionId: EntityIdValueObjectSchema});
 
 export type SendSessionReviewCommentsRequestDto = typeof SendSessionReviewCommentsRequestDtoSchema.Type;
+
+export const DiscardSessionReviewCommentsRequestDtoSchema = Schema.Struct({sessionId: EntityIdValueObjectSchema});
+
+export type DiscardSessionReviewCommentsRequestDto = typeof DiscardSessionReviewCommentsRequestDtoSchema.Type;

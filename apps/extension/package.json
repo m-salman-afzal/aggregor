@@ -1,7 +1,7 @@
 {
   "name": "aggregor-app",
   "displayName": "Aggregor App",
-  "version": "0.0.30",
+  "version": "0.0.31",
   "private": true,
   "description": "Combines multiple coding agents.",
   "categories": [
@@ -559,6 +559,6 @@
   ],
   "icon": "assets/aggregorMarketplaceIcon.png",
   "engines": {
-    "vscode": "^1.148.0"
+    "vscode": "^1.149.0"
   }
 }

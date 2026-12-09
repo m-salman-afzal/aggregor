@@ -27,6 +27,7 @@ export const listSessionActionGroups = (sessionListItem: SessionListItemDto, isI
         (sessionListItem.isPullRequestLinked ? ROW_ACTIONS.CHANGE_PULL_REQUEST : ROW_ACTIONS.LINK_PULL_REQUEST),
       sessionListItem.isPullRequestLinked && ROW_ACTIONS.UNLINK_PULL_REQUEST
     ],
+    [sessionListItem.pendingReviewCommentCount > 0 && ROW_ACTIONS.DISCARD_REVIEW_COMMENTS],
     [
       ROW_ACTIONS.RENAME_SESSION,
       sessionListItem.agentConversationId !== undefined && ROW_ACTIONS.COPY_SESSION_ID,

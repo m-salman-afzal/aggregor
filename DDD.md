@@ -230,7 +230,9 @@ apps/extension/src/
         project.entity.ts                  ProjectEntity (BaseEntity and path, isAdded, settings)
         project.repository.interface.ts    IProjectRepository: the base calls
       reviewComment/
-        reviewComment.entity.ts            ReviewCommentEntity (BaseEntity and filePath, startLine, endLine, body;
+        reviewComment.entity.ts            ReviewCommentEntity (BaseEntity and filePath, startLine, endLine, body,
+                                           and for a comment on another version of its file
+                                           fileVersionDocumentUri, fileVersionName, fileVersionLinesText;
                                            lineRange: its lines as a prompt cites them)
         reviewComment.repository.interface.ts
                                            IReviewCommentRepository: the base calls
@@ -274,7 +276,8 @@ apps/extension/src/
       folderShell.domainService.ts         getFolderShellName: what a folder's shell is called in tmux
       agentTask.domainService.ts           getAgentTaskKind: what an agent's task is, from its id
       reviewComment.domainService.ts       findReviewCommentsInFolder, formatReviewPrompt: which review comments a
-                                           folder holds, and how they read in an agent's prompt
+                                           folder holds, and how they read in an agent's prompt (a comment on
+                                           another version cites it and quotes its lines)
       appVersion.domainService.ts          isVersionOlder, findNewestVersion, sortVersionsNewestFirst: how
                                            Aggregor's and its skill's versions compare
   application/
@@ -329,8 +332,9 @@ apps/extension/src/
                                            editReviewComment, moveReviewComment (a thread's new lines),
                                            removeReviewComment, sendReviewComments (pastes the comments under the
                                            folder of the session last in view into its agent's prompt, removes them
-                                           and opens the session) and sendSessionReviewComments (the same for the
-                                           session whose row asked); NoReviewCommentsError,
+                                           and opens the session), sendSessionReviewComments (the same for the
+                                           session whose row asked) and discardSessionReviewComments (removes the
+                                           comments under that session's folder unsent); NoReviewCommentsError,
                                            NoSessionForReviewCommentsError, SessionAgentNotRunningError,
                                            SessionNotShownError
       settings.service.ts                  updateSetting (one aggregorApp setting in the user's settings, returning
@@ -435,7 +439,8 @@ apps/extension/src/
       gitHubCli.infraService.interface.ts  findPullRequest, refreshPullRequest, pullRequestChangedFolderPaths,
                                            gitHubCliSignedOutProblems, openPullRequestInBrowser,
                                            openPullRequestInVsCode; PullRequestBranch, BranchPullRequest,
-                                           GitHubCliSignedOutError, PullRequestNotFoundError
+                                           GitHubCliSignedOutError, PullRequestNotFoundError,
+                                           PullRequestLookupFailedError
       settings.config.interface.ts         readSettings, readSessionSettings, readAlertSettings, readAggregorSettings,
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
@@ -513,7 +518,8 @@ apps/extension/src/
                                            Aggregor folder (NodeHttpServer, mode 0600), unless another window's server
                                            answers there; then, or when it can't listen, a server that serves nothing
       gitHubCli/                           GitHubCliInfraService: each worktree branch's pull request from gh, cached and
-                                           looked up in the background, again when the setup terminal closes;
+                                           looked up in the background, again when the setup terminal closes; gh
+                                           runs with the folder's git http.proxy;
                                            GitHubCliTransformer (gitHubCli.transformer.ts) reads gh's JSON
     config/settings.config.ts              SettingsConfig
     di/
@@ -579,10 +585,11 @@ apps/extension/src/
                                            the extension, with its Update button
     views/folderShellProfile/              FolderShellProfileView: the Aggregor terminal profile's provider, which
                                            VS Code calls for every terminal it opens itself in Aggregor's workspace
-    views/reviewComments/                  ReviewCommentsView: the comment controller, a thread per review comment
-                                           not sent yet, which it moves with its file's edits and whose new lines it
-                                           then saves, and the commands that need VS Code's draft thread or a
-                                           comment's editing mode
+    views/reviewComments/                  ReviewCommentsView: the comment controller on files and on the Git
+                                           extension's git: documents (a file as in HEAD, the index or a commit), a
+                                           thread per review comment not sent yet, which it moves with its file's
+                                           edits and whose new lines it then saves, and the commands that need VS
+                                           Code's draft thread or a comment's editing mode
     views/agentApi/                        AgentApiView: the agent API's routes on the HttpServer it is given:
                                            GET /commands and POST /commands/<id> through the command table, and the
                                            Sessions view's reads (projects, a project's next pages, archive,

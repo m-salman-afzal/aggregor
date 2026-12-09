@@ -55,6 +55,8 @@ solution and what was turned down.
 - [ ] Review comments: comment on code and send the comments to a session's agent as one prompt
   - [x] Comment on lines in an editor or a diff, and Send Comments to Session
   - [x] The pending comments' count and Send on the session's row
+  - [x] Comment on a diff's left side, sent with the version's name and the lines quoted
+  - [x] Discard Comments on the session's row
   - [ ] Comment on the agent's last reply
 - [x] Notifications led by what the session needs: `Approval: shop-web #1 | Allow git push?`
 - [x] A Skills list of every agent skill on the machine, with the agents that load each

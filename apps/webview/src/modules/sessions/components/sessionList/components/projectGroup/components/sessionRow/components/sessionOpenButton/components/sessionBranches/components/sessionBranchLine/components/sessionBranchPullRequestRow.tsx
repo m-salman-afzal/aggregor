@@ -9,13 +9,18 @@ interface SessionBranchPullRequestRowProps {
 
 export const SessionBranchPullRequestRow = (props: SessionBranchPullRequestRowProps) => (
   <span className="flex min-w-0 items-center gap-2">
-    {props.sessionBranch.pullRequest === undefined ? (
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">{SESSION_ROW_LABELS.NO_PULL_REQUEST}</span>
-    ) : (
+    {props.sessionBranch.pullRequest !== undefined && (
       <>
         <SessionPullRequest pullRequest={props.sessionBranch.pullRequest} />
         <span className="min-w-0 flex-1 truncate">{props.sessionBranch.pullRequest.title}</span>
       </>
+    )}
+    {props.sessionBranch.pullRequest === undefined && (
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+        {props.sessionBranch.pullRequestLookupProblem === undefined
+          ? SESSION_ROW_LABELS.NO_PULL_REQUEST
+          : SESSION_ROW_LABELS.PULL_REQUEST_NOT_CHECKED}
+      </span>
     )}
     {props.sessionBranch.isCheckedOut && (
       <span

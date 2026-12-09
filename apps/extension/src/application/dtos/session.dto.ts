@@ -31,7 +31,8 @@ export const SessionBranchDtoSchema = Schema.Struct({
   branchName: Schema.String,
   diffStats: Schema.optional(SessionDiffStatsDtoSchema),
   isCheckedOut: Schema.Boolean,
-  pullRequest: Schema.optional(SessionPullRequestDtoSchema)
+  pullRequest: Schema.optional(SessionPullRequestDtoSchema),
+  pullRequestLookupProblem: Schema.optional(Schema.String)
 });
 
 export type SessionBranchDto = typeof SessionBranchDtoSchema.Type;
@@ -65,6 +66,7 @@ export const SessionListItemDtoSchema = Schema.Struct({
   projectName: Schema.String,
   projectPath: ProjectPathValueObjectSchema,
   pullRequest: Schema.optional(SessionPullRequestDtoSchema),
+  pullRequestLookupProblem: Schema.optional(Schema.String),
   sessionId: EntityIdValueObjectSchema,
   status: SessionStatusValueObjectSchema,
   statusKind: Schema.optional(StatusKindValueObjectSchema),
