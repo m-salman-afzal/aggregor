@@ -205,8 +205,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         yield* tmuxInfraService.endFolderShell(removedWorktree.worktreePath);
         yield* showProjectInPlaceOfWorktree(projectPath, removedWorktree.worktreePath);
         const worktreeSessions = yield* sessionBaseService.findEntities({worktreePath: removedWorktree.worktreePath});
-        yield* Effect.forEach(worktreeSessions, (worktreeSession) =>
-          sessionBaseService.removeEntity(worktreeSession.id)
+        yield* Effect.forEach(
+          worktreeSessions,
+          (worktreeSession) => sessionBaseService.removeEntity(worktreeSession.id),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -224,7 +226,8 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         const worktreeRemovals = Array.zip(chosenWorktrees, removeResults);
         yield* Effect.forEach(
           Array.filter(worktreeRemovals, ([, removeResult]) => Result.isSuccess(removeResult)),
-          ([removedWorktree]) => forgetRemovedWorktree(projectPath, removedWorktree)
+          ([removedWorktree]) => forgetRemovedWorktree(projectPath, removedWorktree),
+          {concurrency: "unbounded"}
         );
 
         return Array.map(
@@ -248,8 +251,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       const redrawProject = Effect.fn("WorktreeService.redrawProject")(
         function* (projectPath: ProjectPathValueObject) {
           const storedProjects = yield* projectBaseService.findEntities({path: projectPath});
-          yield* Effect.forEach(storedProjects, (storedProject) =>
-            projectBaseService.updateEntity(storedProject.id, {})
+          yield* Effect.forEach(
+            storedProjects,
+            (storedProject) => projectBaseService.updateEntity(storedProject.id, {}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catchTag("EntityNotFoundError", () => Effect.void)
@@ -269,8 +274,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
             request.branchNames.includes(leftoverBranch.branchName)
           );
           const keptWorktreeNames = yield* removeLeftoverWorktrees(projectListItem.path, chosenWorktrees);
-          const keptBranchNames = yield* Effect.forEach(chosenBranches, (chosenBranch) =>
-            deleteLeftoverBranch(projectListItem.path, chosenBranch)
+          const keptBranchNames = yield* Effect.forEach(
+            chosenBranches,
+            (chosenBranch) => deleteLeftoverBranch(projectListItem.path, chosenBranch),
+            {concurrency: "unbounded"}
           );
           yield* redrawProject(projectListItem.path);
           const keptNames = [...keptWorktreeNames, ...Array.flatten(keptBranchNames)];

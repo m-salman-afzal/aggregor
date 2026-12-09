@@ -147,7 +147,7 @@ export class SessionImportService extends Context.Service<SessionImportService>(
         return AgentImportableSessionsDtoSchema.make({
           agentId: agent.id,
           agentName: agent.name,
-          importableSessions: yield* Effect.forEach(newestFirst, makeImportableSession)
+          importableSessions: yield* Effect.forEach(newestFirst, makeImportableSession, {concurrency: "unbounded"})
         });
       });
 
@@ -213,8 +213,10 @@ export class SessionImportService extends Context.Service<SessionImportService>(
             worktreeGoneCount: newImportedSessions.length - resumableImportedSessions.length
           });
 
-          yield* Effect.forEach(resumableImportedSessions, (importedSession) =>
-            addImportedSession(project.id, importedSession)
+          yield* Effect.forEach(
+            resumableImportedSessions,
+            (importedSession) => addImportedSession(project.id, importedSession),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catchTag("ProjectNotListedError", () => Effect.void)

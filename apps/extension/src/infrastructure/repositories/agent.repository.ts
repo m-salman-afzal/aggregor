@@ -74,8 +74,10 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
         const agentSettings: unknown = config.get(AGENT_SETTINGS.AGENTS);
         const agentEntries = Predicate.isObject(agentSettings) ? Record.toEntries(agentSettings) : [];
         const shownAgentEntries = Array.filter(agentEntries, ([, agentSetting]) => agentSetting !== null);
-        const agentResults = yield* Effect.forEach(shownAgentEntries, (agentEntry) =>
-          Effect.result(decodeAgentFromSettingEntry(agentEntry))
+        const agentResults = yield* Effect.forEach(
+          shownAgentEntries,
+          (agentEntry) => Effect.result(decodeAgentFromSettingEntry(agentEntry)),
+          {concurrency: "unbounded"}
         );
 
         return Array.getSuccesses(agentResults);

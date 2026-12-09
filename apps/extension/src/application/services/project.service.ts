@@ -112,11 +112,15 @@ export class ProjectService extends Context.Service<ProjectService>()(
         const addedProjectIds = Array.map(addedProjects, (addedProject) => addedProject.id);
 
         return [
-          ...(yield* Effect.forEach(ownFolderProjects, (ownFolderProject) =>
-            makeOwnFolderProjectListItem(ownFolderProject, storedProjects)
+          ...(yield* Effect.forEach(
+            ownFolderProjects,
+            (ownFolderProject) => makeOwnFolderProjectListItem(ownFolderProject, storedProjects),
+            {concurrency: "unbounded"}
           )),
-          ...(yield* Effect.forEach(addedProjects, (addedProject) =>
-            makeAddedProjectListItem(addedProject, addedProjectIds)
+          ...(yield* Effect.forEach(
+            addedProjects,
+            (addedProject) => makeAddedProjectListItem(addedProject, addedProjectIds),
+            {concurrency: "unbounded"}
           ))
         ];
       });
@@ -145,8 +149,10 @@ export class ProjectService extends Context.Service<ProjectService>()(
       const addProjectPaths = Effect.fn("ProjectService.addProjectPaths")(function* (
         projectPaths: readonly ProjectPathValueObject[]
       ) {
-        yield* Effect.forEach(projectPaths, (projectPath) =>
-          projectBaseService.upsertEntity({isAdded: true, path: projectPath})
+        yield* Effect.forEach(
+          projectPaths,
+          (projectPath) => projectBaseService.upsertEntity({isAdded: true, path: projectPath}),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -242,16 +248,20 @@ export class ProjectService extends Context.Service<ProjectService>()(
         projectPath: ProjectPathValueObject,
         storedProjects: readonly ProjectEntity[]
       ) {
-        const projectSessions = yield* Effect.forEach(storedProjects, (storedProject) =>
-          sessionBaseService.findEntities({projectId: storedProject.id})
+        const projectSessions = yield* Effect.forEach(
+          storedProjects,
+          (storedProject) => sessionBaseService.findEntities({projectId: storedProject.id}),
+          {concurrency: "unbounded"}
         );
         const worktreePaths = Array.filter(
           Array.map(Array.flatten(projectSessions), (projectSession) => projectSession.worktreePath),
           Predicate.isNotUndefined
         );
 
-        yield* Effect.forEach(new Set([projectPath, ...worktreePaths]), (folderPath) =>
-          tmuxInfraService.endFolderShell(folderPath)
+        yield* Effect.forEach(
+          new Set([projectPath, ...worktreePaths]),
+          (folderPath) => tmuxInfraService.endFolderShell(folderPath),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -260,8 +270,10 @@ export class ProjectService extends Context.Service<ProjectService>()(
         function* (request: RemoveProjectRequestDto) {
           yield* workspaceInfraService.removeProjectFolder(request.projectPath);
           const storedProjects = yield* projectBaseService.findEntities({path: request.projectPath});
-          yield* Effect.forEach(storedProjects, (storedProject) =>
-            projectBaseService.updateEntity(storedProject.id, {isAdded: false})
+          yield* Effect.forEach(
+            storedProjects,
+            (storedProject) => projectBaseService.updateEntity(storedProject.id, {isAdded: false}),
+            {concurrency: "unbounded"}
           );
           yield* endProjectFolderShells(request.projectPath, storedProjects);
         },

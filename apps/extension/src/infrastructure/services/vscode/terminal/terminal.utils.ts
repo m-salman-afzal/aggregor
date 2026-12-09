@@ -1,6 +1,6 @@
-import {Array, Context, Effect, Layer, Result, Schedule, SubscriptionRef} from "effect";
+import {Array, Context, Effect, Layer, Result, Schedule, Schema, SubscriptionRef} from "effect";
 
-import {decodeEntityId} from "@/valueObjects/entityId.valueObject.ts";
+import {EntityIdValueObjectSchema} from "@/valueObjects/entityId.valueObject.ts";
 import {SESSION_ID_ENV, SESSION_TAB_PIN_WAIT} from "@pkg/constants/src/terminal.constant.ts";
 import {VS_CODE_COMMANDS} from "@pkg/constants/src/vscode.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
@@ -20,6 +20,7 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
   {
     make: Effect.fn("TerminalUtils.make")(function* () {
       const vsCodeApi = yield* VsCodeApi;
+      const decodeEntityId = Schema.decodeUnknownEffect(EntityIdValueObjectSchema);
 
       const readTerminalEnvironmentVariable = Effect.fn("TerminalUtils.readTerminalEnvironmentVariable")(function* (
         terminal: Terminal | undefined,
@@ -40,7 +41,7 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
         function* (terminal: Terminal) {
           const sessionIdValue = yield* readTerminalEnvironmentVariable(terminal, SESSION_ID_ENV);
 
-          return yield* Effect.fromResult(decodeEntityId(sessionIdValue));
+          return yield* decodeEntityId(sessionIdValue);
         },
         Effect.mapError(() => TerminalUtilsErrors.UntrackedTerminalError.make())
       );
@@ -49,11 +50,14 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
       const findOpenSessionTerminals = Effect.fn("TerminalUtils.findOpenSessionTerminals")(function* (
         terminals: readonly Terminal[]
       ) {
-        const sessionTerminalResults = yield* Effect.forEach(terminals, (terminal) =>
-          identifySessionTerminal(terminal).pipe(
-            Effect.map((sessionId) => [sessionId, terminal] as const),
-            Effect.result
-          )
+        const sessionTerminalResults = yield* Effect.forEach(
+          terminals,
+          (terminal) =>
+            identifySessionTerminal(terminal).pipe(
+              Effect.map((sessionId) => [sessionId, terminal] as const),
+              Effect.result
+            ),
+          {concurrency: "unbounded"}
         );
         const openSessionTerminals: ReadonlyMap<EntityIdValueObject, Terminal> = new Map(
           Array.getSuccesses(sessionTerminalResults)

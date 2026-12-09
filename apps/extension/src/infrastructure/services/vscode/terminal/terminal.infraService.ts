@@ -253,8 +253,11 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
       ) {
         yield* SubscriptionRef.updateEffect(sessionTerminals, (currentTerminals) =>
           Effect.map(
-            Effect.forEach([...currentTerminals], ([assignedSessionId, sessionTerminal]) =>
-              findShownSessionTerminal(shownSessionIdsByTabProcessId, assignedSessionId, sessionTerminal)
+            Effect.forEach(
+              [...currentTerminals],
+              ([assignedSessionId, sessionTerminal]) =>
+                findShownSessionTerminal(shownSessionIdsByTabProcessId, assignedSessionId, sessionTerminal),
+              {concurrency: "unbounded"}
             ),
             (shownSessionTerminals): ReadonlyMap<EntityIdValueObject, Terminal> => new Map(shownSessionTerminals)
           )

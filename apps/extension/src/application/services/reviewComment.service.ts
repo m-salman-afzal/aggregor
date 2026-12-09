@@ -61,7 +61,9 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
       const listReviewComments = Effect.fn("ReviewCommentService.listReviewComments")(function* () {
         const reviewComments = yield* reviewCommentBaseService.findEntities({});
 
-        return yield* Effect.forEach(reviewComments, (reviewComment) => makeReviewCommentDto(reviewComment));
+        return yield* Effect.forEach(reviewComments, (reviewComment) => makeReviewCommentDto(reviewComment), {
+          concurrency: "unbounded"
+        });
       });
 
       const makeReviewCommentChange = Effect.fn("ReviewCommentService.makeReviewCommentChange")(function* (
@@ -217,8 +219,10 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
         });
 
         yield* pasteReviewPrompt(targetSession, sentReviewComments);
-        yield* Effect.forEach(sentReviewComments, (sentReviewComment) =>
-          reviewCommentBaseService.removeEntity(sentReviewComment.id)
+        yield* Effect.forEach(
+          sentReviewComments,
+          (sentReviewComment) => reviewCommentBaseService.removeEntity(sentReviewComment.id),
+          {concurrency: "unbounded"}
         );
         yield* showReviewTargetSession(targetSession);
       });
@@ -250,8 +254,10 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
             sessionId: targetSession.id
           });
 
-          yield* Effect.forEach(discardedReviewComments, (discardedReviewComment) =>
-            reviewCommentBaseService.removeEntity(discardedReviewComment.id)
+          yield* Effect.forEach(
+            discardedReviewComments,
+            (discardedReviewComment) => reviewCommentBaseService.removeEntity(discardedReviewComment.id),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catchTags({EntityNotFoundError: () => Effect.void, NoReviewCommentsError: () => Effect.void})

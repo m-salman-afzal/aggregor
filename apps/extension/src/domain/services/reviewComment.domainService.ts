@@ -71,8 +71,10 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
         folderPath: ProjectPathValueObject
       ) {
         const orderedReviewComments = Array.sort(reviewComments, ReviewCommentPromptOrder);
-        const reviewPromptBlocks = yield* Effect.forEach(orderedReviewComments, (reviewComment) =>
-          formatReviewPromptBlock(reviewComment, folderPath)
+        const reviewPromptBlocks = yield* Effect.forEach(
+          orderedReviewComments,
+          (reviewComment) => formatReviewPromptBlock(reviewComment, folderPath),
+          {concurrency: "unbounded"}
         );
 
         return `${REVIEW_PROMPT_HEADER}${Array.join(reviewPromptBlocks, REVIEW_PROMPT_BLOCK_SEPARATOR)}${REVIEW_PROMPT_FOOTER}`;

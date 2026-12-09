@@ -73,7 +73,7 @@ export class ClaudeHistoryUtils extends Context.Service<ClaudeHistoryUtils>()(
       const findFirstPrompt = Effect.fn("ClaudeHistoryUtils.findFirstPrompt")(function* (
         headLines: readonly ClaudeHistoryLine[]
       ) {
-        const promptTexts = yield* Effect.forEach(headLines, readPromptText);
+        const promptTexts = yield* Effect.forEach(headLines, readPromptText, {concurrency: "unbounded"});
 
         return Result.fromOption(
           Array.findFirst(promptTexts, (promptText) => promptText !== ""),

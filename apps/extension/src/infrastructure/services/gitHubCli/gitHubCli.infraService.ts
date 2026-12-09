@@ -246,8 +246,10 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         if (isForced) yield* Ref.set(isSignedOutReported, false);
         const cachedPullRequestsByLookupKey = yield* Ref.get(cachedPullRequests);
 
-        yield* Effect.forEach(cachedPullRequestsByLookupKey.values(), (cachedPullRequest) =>
-          refreshPullRequest(cachedPullRequest.pullRequestLookup)
+        yield* Effect.forEach(
+          cachedPullRequestsByLookupKey.values(),
+          (cachedPullRequest) => refreshPullRequest(cachedPullRequest.pullRequestLookup),
+          {concurrency: "unbounded"}
         );
       });
 

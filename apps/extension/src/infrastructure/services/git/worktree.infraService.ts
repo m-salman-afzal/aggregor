@@ -95,8 +95,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         function* (projectPath: ProjectPathValueObject) {
           const porcelainOutput = yield* runGitCommand(projectPath, ["worktree", "list", "--porcelain"]);
           const porcelainBlocks = Array.filter(String.split("\n\n")(String.trim(porcelainOutput)), String.isNonEmpty);
-          const worktrees = yield* Effect.forEach(porcelainBlocks, (porcelainBlock) =>
-            readWorktreeBlock(porcelainBlock)
+          const worktrees = yield* Effect.forEach(
+            porcelainBlocks,
+            (porcelainBlock) => readWorktreeBlock(porcelainBlock),
+            {concurrency: "unbounded"}
           );
 
           return Array.drop(worktrees, 1);
@@ -392,8 +394,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
 
       const copyIncludedFiles = Effect.fn("WorktreeInfraService.copyIncludedFiles")(
         function* (copyIncludedFilesRequest: CopyIncludedFilesRequest) {
-          yield* Effect.forEach(copyIncludedFilesRequest.includedFilePaths, (includedFilePath) =>
-            copyIncludedFile(copyIncludedFilesRequest, includedFilePath)
+          yield* Effect.forEach(
+            copyIncludedFilesRequest.includedFilePaths,
+            (includedFilePath) => copyIncludedFile(copyIncludedFilesRequest, includedFilePath),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((copyError) => Effect.logWarning("Could not copy the included files into the worktree", copyError))
@@ -479,7 +483,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           ]);
           const referenceLines = Array.filter(String.split("\n")(referenceOutput), String.isNonEmpty);
 
-          return yield* Effect.forEach(referenceLines, (referenceLine) => parseWorktreeBranch(referenceLine));
+          return yield* Effect.forEach(referenceLines, (referenceLine) => parseWorktreeBranch(referenceLine), {
+            concurrency: "unbounded"
+          });
         },
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );

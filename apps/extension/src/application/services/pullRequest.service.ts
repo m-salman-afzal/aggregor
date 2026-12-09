@@ -109,8 +109,10 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
       ) {
         const pullRequestLookups = yield* sessionService.findSessionPullRequestLookups(session);
 
-        yield* Effect.forEach(pullRequestLookups, (pullRequestLookup) =>
-          gitHubCliInfraService.refreshPullRequest(pullRequestLookup)
+        yield* Effect.forEach(
+          pullRequestLookups,
+          (pullRequestLookup) => gitHubCliInfraService.refreshPullRequest(pullRequestLookup),
+          {concurrency: "unbounded"}
         );
       });
 

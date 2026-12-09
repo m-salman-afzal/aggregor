@@ -647,8 +647,10 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         changedFileUri: Uri
       ) {
         const workspaceFolderProjects = yield* listWorkspaceFolderProjects();
-        const projectSettingsFilePaths = yield* Effect.forEach(workspaceFolderProjects, (workspaceFolderProject) =>
-          findProjectSettingsFilePath(workspaceFolderProject.path)
+        const projectSettingsFilePaths = yield* Effect.forEach(
+          workspaceFolderProjects,
+          (workspaceFolderProject) => findProjectSettingsFilePath(workspaceFolderProject.path),
+          {concurrency: "unbounded"}
         );
 
         return Array.contains(projectSettingsFilePaths, changedFileUri.fsPath);
@@ -925,11 +927,15 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
             (folderSelectCommand) => vsCodeApi.extensions.getExtension(folderSelectCommand.extensionId) !== undefined
           );
 
-          yield* Effect.forEach(installedFolderSelectCommands, (folderSelectCommand) =>
-            Effect.tryPromise({
-              catch: (cause) => WorkspaceInfraServiceErrors.FolderSelectFailedError.make({cause}),
-              try: () => vsCodeApi.commands.executeCommand(folderSelectCommand.command, vsCodeApi.Uri.file(projectPath))
-            })
+          yield* Effect.forEach(
+            installedFolderSelectCommands,
+            (folderSelectCommand) =>
+              Effect.tryPromise({
+                catch: (cause) => WorkspaceInfraServiceErrors.FolderSelectFailedError.make({cause}),
+                try: () =>
+                  vsCodeApi.commands.executeCommand(folderSelectCommand.command, vsCodeApi.Uri.file(projectPath))
+              }),
+            {concurrency: "unbounded"}
           );
         }
       );

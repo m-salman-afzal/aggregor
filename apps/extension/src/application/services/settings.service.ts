@@ -45,8 +45,10 @@ export class SettingsService extends Context.Service<SettingsService>()(
 
       // A setting this VS Code lacks is left out, since VS Code refuses to save it.
       const listVsCodeLookSettingsToChange = Effect.fn("SettingsService.listVsCodeLookSettingsToChange")(function* () {
-        const lookSettingResults = yield* Effect.forEach(VSCODE_LOOK.SETTINGS, (lookSetting) =>
-          readVsCodeLookSetting(lookSetting)
+        const lookSettingResults = yield* Effect.forEach(
+          VSCODE_LOOK.SETTINGS,
+          (lookSetting) => readVsCodeLookSetting(lookSetting),
+          {concurrency: "unbounded"}
         );
 
         return Array.filter(
@@ -75,20 +77,23 @@ export class SettingsService extends Context.Service<SettingsService>()(
 
       const applyVsCodeLook = Effect.fn("SettingsService.applyVsCodeLook")(function* () {
         const lookSettingsToChange = yield* listVsCodeLookSettingsToChange();
-        const settingChanges = yield* Effect.forEach(lookSettingsToChange, (lookSettingReading) =>
-          Effect.map(
-            settingsConfig.saveUserSetting(
-              lookSettingReading.lookSetting.settingsSection,
-              lookSettingReading.lookSetting.settingKey,
-              lookSettingReading.lookSetting.settingValue
+        const settingChanges = yield* Effect.forEach(
+          lookSettingsToChange,
+          (lookSettingReading) =>
+            Effect.map(
+              settingsConfig.saveUserSetting(
+                lookSettingReading.lookSetting.settingsSection,
+                lookSettingReading.lookSetting.settingKey,
+                lookSettingReading.lookSetting.settingValue
+              ),
+              (previousValue) =>
+                SettingChangeDtoSchema.make({
+                  newValue: lookSettingReading.lookSetting.settingValue,
+                  previousValue,
+                  settingId: lookSettingReading.settingId
+                })
             ),
-            (previousValue) =>
-              SettingChangeDtoSchema.make({
-                newValue: lookSettingReading.lookSetting.settingValue,
-                previousValue,
-                settingId: lookSettingReading.settingId
-              })
-          )
+          {concurrency: "unbounded"}
         );
         yield* workspaceInfraService.alignPanelRight;
 

@@ -62,8 +62,10 @@ export class LinuxProcessUtils extends Context.Service<LinuxProcessUtils>()(
       ) {
         const hostCgroupPath = yield* Effect.orElseSucceed(readCgroupPath(processGroupRequest.hostProcessId), () => "");
         const groupSurroundings: GroupSurroundings = {hostCgroupPath, parentProcessIds};
-        const rootProcessIdResults = yield* Effect.forEach(processGroupRequest.rootProcessIds, (rootProcessId) =>
-          Effect.result(findRootProcessIds(rootProcessId, groupSurroundings))
+        const rootProcessIdResults = yield* Effect.forEach(
+          processGroupRequest.rootProcessIds,
+          (rootProcessId) => Effect.result(findRootProcessIds(rootProcessId, groupSurroundings)),
+          {concurrency: "unbounded"}
         );
 
         return new Set(Array.flatten(Array.getSuccesses(rootProcessIdResults)));

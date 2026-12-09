@@ -1,21 +1,24 @@
 import {NodeServices} from "@effect/platform-node";
 import {SqliteClient} from "@effect/sql-sqlite-node";
-import {Config, Context, Effect, Layer} from "effect";
+import {Config, Context, Effect, Layer, Schema} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 import {make as makeReactivity, Reactivity} from "effect/reactivity/Reactivity";
+import {SqlSchema} from "effect/sql";
 
 import {AgentHistoryUtils} from "@/infraServices/agentHistory/agentHistory.utils.ts";
 import {CODEX_HISTORY} from "@pkg/constants/src/agentHistory.constant.ts";
 
 import type {AgentConversation} from "@/interfaces/agentHistory.infraService.interface.ts";
 
-interface CodexThreadRow {
-  readonly firstUserMessage: string;
-  readonly id: string;
-  readonly name: null | string;
-  readonly updatedAt: number;
-}
+const CodexThreadRowSchema = Schema.Struct({
+  firstUserMessage: Schema.String,
+  id: Schema.String,
+  name: Schema.NullOr(Schema.String),
+  updatedAt: Schema.Finite
+});
+
+type CodexThreadRow = typeof CodexThreadRowSchema.Type;
 
 export class CodexHistoryUtils extends Context.Service<CodexHistoryUtils>()(
   "aggregor-app/infrastructure/services/agentHistory/codexHistory.utils/CodexHistoryUtils",
@@ -62,14 +65,18 @@ export class CodexHistoryUtils extends Context.Service<CodexHistoryUtils>()(
           const isDatabaseFound = yield* fileSystem.exists(databaseFilePath);
           if (!isDatabaseFound) return [];
           const codexSql = yield* SqliteClient.make({filename: databaseFilePath, readonly: true});
-          const codexThreadRows = yield* codexSql<CodexThreadRow>`
-            SELECT id, name, first_user_message AS firstUserMessage, updated_at AS updatedAt
-            FROM threads
-            WHERE cwd = ${folderPath} AND archived = 0 AND first_user_message <> ''
-              AND source IN ('cli', 'vscode')
-              AND id NOT IN (SELECT child_thread_id FROM thread_spawn_edges)`;
+          const codexThreadRows = yield* SqlSchema.findAll({
+            execute: (threadFolderPath) => codexSql`
+              SELECT id, name, first_user_message AS firstUserMessage, updated_at AS updatedAt
+              FROM threads
+              WHERE cwd = ${threadFolderPath} AND archived = 0 AND first_user_message <> ''
+                AND source IN ('cli', 'vscode')
+                AND id NOT IN (SELECT child_thread_id FROM thread_spawn_edges)`,
+            Request: Schema.String,
+            Result: CodexThreadRowSchema
+          })(folderPath);
 
-          return yield* Effect.forEach(codexThreadRows, decodeCodexConversation);
+          return yield* Effect.forEach(codexThreadRows, decodeCodexConversation, {concurrency: "unbounded"});
         },
         Effect.scoped,
         Effect.provideServiceEffect(Reactivity, makeReactivity)

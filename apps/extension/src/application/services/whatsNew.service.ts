@@ -46,7 +46,9 @@ export class WhatsNewService extends Context.Service<WhatsNewService>()(
           )
         ];
 
-        return yield* Effect.forEach(newestFirstNotes, (notes) => makeWhatsNewRelease(notes));
+        return yield* Effect.forEach(newestFirstNotes, (notes) => makeWhatsNewRelease(notes), {
+          concurrency: "unbounded"
+        });
       });
 
       const isReleaseUnseen = Effect.fn("WhatsNewService.isReleaseUnseen")(function* (

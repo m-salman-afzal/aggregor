@@ -24,8 +24,10 @@ export class ProcessInfraService extends Context.Service<ProcessInfraService>()(
         processGroupRequest: ProcessGroupRequest,
         parentProcessIds: ReadonlyMap<number, number>
       ) {
-        const treeProcessIds = yield* Effect.forEach(processGroupRequest.rootProcessIds, (rootProcessId) =>
-          processTreeUtils.collectProcessTree(rootProcessId, parentProcessIds)
+        const treeProcessIds = yield* Effect.forEach(
+          processGroupRequest.rootProcessIds,
+          (rootProcessId) => processTreeUtils.collectProcessTree(rootProcessId, parentProcessIds),
+          {concurrency: "unbounded"}
         );
 
         return new Set(Array.flatten(treeProcessIds));

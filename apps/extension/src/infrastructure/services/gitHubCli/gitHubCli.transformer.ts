@@ -56,17 +56,20 @@ export class GitHubCliTransformer extends Context.Service<GitHubCliTransformer>(
       ) {
         const gitHubCliPullRequests = yield* Schema.decodeEffect(GitHubCliPullRequestListJson)(gitHubCliOutput);
 
-        return yield* Effect.forEach(gitHubCliPullRequests, (gitHubCliPullRequest) =>
-          Effect.map(decodePullRequestState(gitHubCliPullRequest.state, gitHubCliPullRequest.isDraft), (state) => {
-            const listedPullRequest: ListedPullRequest = {
-              branchName: gitHubCliPullRequest.headRefName,
-              number: gitHubCliPullRequest.number,
-              state,
-              title: gitHubCliPullRequest.title
-            };
+        return yield* Effect.forEach(
+          gitHubCliPullRequests,
+          (gitHubCliPullRequest) =>
+            Effect.map(decodePullRequestState(gitHubCliPullRequest.state, gitHubCliPullRequest.isDraft), (state) => {
+              const listedPullRequest: ListedPullRequest = {
+                branchName: gitHubCliPullRequest.headRefName,
+                number: gitHubCliPullRequest.number,
+                state,
+                title: gitHubCliPullRequest.title
+              };
 
-            return listedPullRequest;
-          })
+              return listedPullRequest;
+            }),
+          {concurrency: "unbounded"}
         );
       });
 

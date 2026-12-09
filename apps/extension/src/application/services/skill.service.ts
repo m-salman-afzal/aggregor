@@ -76,8 +76,10 @@ export class SkillService extends Context.Service<SkillService>()(
         const agents = yield* agentRepository.findAll;
         const globalSkillFolders = yield* skillInfraService.listGlobalSkillFolders(agents);
         const projectListItems = yield* projectService.listProjects;
-        const skillGroups = yield* Effect.forEach(projectListItems, (projectListItem) =>
-          makeSkillGroup(projectListItem, agents)
+        const skillGroups = yield* Effect.forEach(
+          projectListItems,
+          (projectListItem) => makeSkillGroup(projectListItem, agents),
+          {concurrency: "unbounded"}
         );
 
         return {

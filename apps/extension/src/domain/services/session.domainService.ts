@@ -85,8 +85,10 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
 
         return LaunchPlanValueObjectSchema.make({
           command: agent.command,
-          commandArguments: yield* Effect.forEach(agentArguments, (agentArgument) =>
-            fillInVariables(agentArgument, agent, session)
+          commandArguments: yield* Effect.forEach(
+            agentArguments,
+            (agentArgument) => fillInVariables(agentArgument, agent, session),
+            {concurrency: "unbounded"}
           ),
           environmentVariables: agent.environmentVariables
         });
@@ -124,11 +126,14 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
         const names = [agent.name, agent.command, projectName];
         const lowercaseNames = new Set(Array.map(names, String.toLowerCase));
         const agentTitles = Array.filter([session.reportedTitle, session.terminalTitle], Predicate.isNotUndefined);
-        const cleanedTitles = yield* Effect.forEach(agentTitles, (agentTitle) =>
-          Effect.map(
-            dropNamesAtEnds(String.replace(STATUS_MARKS_AT_ENDS, "")(agentTitle), names),
-            String.replace(STATUS_MARKS_AT_ENDS, "")
-          )
+        const cleanedTitles = yield* Effect.forEach(
+          agentTitles,
+          (agentTitle) =>
+            Effect.map(
+              dropNamesAtEnds(String.replace(STATUS_MARKS_AT_ENDS, "")(agentTitle), names),
+              String.replace(STATUS_MARKS_AT_ENDS, "")
+            ),
+          {concurrency: "unbounded"}
         );
         const sessionTitle = Array.findFirst(
           cleanedTitles,

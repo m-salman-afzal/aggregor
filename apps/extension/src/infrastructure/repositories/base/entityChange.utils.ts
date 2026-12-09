@@ -52,18 +52,21 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
           gte(entityTable.tableModel.updatedAt, writtenSince),
           entityTable.tableModel.updatedAt
         );
-        const changedRowResults = yield* Effect.forEach(storedRows, (storedRow) =>
-          BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow).pipe(
-            Effect.zipWith(
-              Schema.encodeUnknownEffect(StoredRowJsonSchema)(storedRow),
-              (entity, storedRowJson): ChangedRow<Entity> => ({
-                entity,
-                storedRowJson,
-                updatedAt: DateTime.formatIso(entity.updatedAt)
-              })
+        const changedRowResults = yield* Effect.forEach(
+          storedRows,
+          (storedRow) =>
+            BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow).pipe(
+              Effect.zipWith(
+                Schema.encodeUnknownEffect(StoredRowJsonSchema)(storedRow),
+                (entity, storedRowJson): ChangedRow<Entity> => ({
+                  entity,
+                  storedRowJson,
+                  updatedAt: DateTime.formatIso(entity.updatedAt)
+                })
+              ),
+              Effect.result
             ),
-            Effect.result
-          )
+          {concurrency: "unbounded"}
         );
 
         return Array.getSuccesses(changedRowResults);
@@ -141,8 +144,10 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
             changedRows,
             (changedRow) => changeCursor.latestRowsAsJson.get(changedRow.entity.id) !== changedRow.storedRowJson
           );
-          const entityChanges = yield* Effect.forEach(rowsNotSeenYet, (rowNotSeenYet) =>
-            makeEntityChange(changeCursor, rowNotSeenYet.entity)
+          const entityChanges = yield* Effect.forEach(
+            rowsNotSeenYet,
+            (rowNotSeenYet) => makeEntityChange(changeCursor, rowNotSeenYet.entity),
+            {concurrency: "unbounded"}
           );
           const nextChangeCursor = yield* advanceChangeCursor(changeCursor, changedRows);
 

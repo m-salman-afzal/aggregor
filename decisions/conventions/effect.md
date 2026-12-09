@@ -90,8 +90,31 @@ How the extension uses Effect.
 - **Decision:** write the call as a `.pipe` on its value, the form Effect's team writes, and keep the rule an error.
   Error handling and other combinators of an `Effect.fn` still go in its extra arguments.
 - **Solution:** the language service's own quick fix rewrote the 75 calls, and oxfmt formatted them; AGENTS.md says it.
+  `missingPipeableSignature`, which asks an exported function for a pipeable form, is an error too: its one hit,
+  `decodeEntityId`, is now a decoder const in the `make` of each of its two units.
 - **Alternatives considered:** turning the rule off, which kept our rule that `.pipe` is only for layers, streams and
   schedules but parted from how Effect's team writes; staying on 0.74.2, which only waited for the next update.
+
+## Every loop runs unbounded
+
+- **Problem:** `Effect.forEach` and `Effect.all` run one at a time unless told otherwise, so a loop's speed depended on
+  whether its writer remembered the option; `missingConcurrencyOption` found 77 loops that never said.
+- **Decision:** every loop states its concurrency, and states `"unbounded"`; the rule is an error. A loop that must run
+  one at a time, or a few at a time, says so with its own constant (`GITHUB_CLI.LOOKUP_CONCURRENCY`).
+- **Solution:** the language service's quick fix added the option to the 77 loops, each then set to `"unbounded"`.
+  Results keep their order; only the work runs at once.
+- **Alternatives considered:** `{concurrency: 1}` everywhere, the quick fix's own default, which kept every loop as it
+  ran but made the option say nothing; choosing per loop, which waits on a judgement for each of 77.
+
+## Another app's database is decoded, not trusted
+
+- **Problem:** the Codex and OpenCode histories, and two reads of our own migration tables, typed their rows with
+  `sql<Row>`, which asserts a shape the database never promised; `sqlTaggedRowTypeToSqlSchema` reports it.
+- **Decision:** each such read goes through `SqlSchema.findAll` with a `Schema` for its row, so a changed column fails
+  that read as a `SchemaError` instead of passing a wrong value on; the rule is an error, and `effect/sql/SqlSchema` is
+  an allowed unstable API.
+- **Alternatives considered:** turning the rule off, which leaves another app's schema change to surface as a wrong
+  title or date.
 
 ## Match on tags; no switch or else
 

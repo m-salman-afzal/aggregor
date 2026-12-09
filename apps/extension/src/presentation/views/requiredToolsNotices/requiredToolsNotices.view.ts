@@ -60,7 +60,9 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
       const offerInstall = Effect.fn("RequiredToolsNoticesView.offerInstall")(function* (
         missingToolsDto: MissingToolsDto
       ) {
-        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed);
+        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed, {
+          concurrency: "unbounded"
+        });
         const toolNeeds = Array.join(toolNeedList, " and ");
         const installCommandLine = missingToolsDto.installCommandLine;
         if (installCommandLine === undefined) {

@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Number} from "effect";
 
 import {PaginationValueObjectSchema} from "@/valueObjects/pagination.valueObject.ts";
 
@@ -13,10 +13,10 @@ export class PaginationDomainService extends Context.Service<PaginationDomainSer
         rowCounts: Pick<PaginationValueObject, "precedingCount" | "totalCount">,
         lastCursor: string | undefined
       ) {
-        const pageEntityCount = Math.min(
-          pageRequest.pageSize,
-          Math.max(0, rowCounts.totalCount - rowCounts.precedingCount)
-        );
+        const pageEntityCount = Number.clamp(rowCounts.totalCount - rowCounts.precedingCount, {
+          maximum: pageRequest.pageSize,
+          minimum: 0
+        });
         const remainingCount = Math.max(0, rowCounts.totalCount - rowCounts.precedingCount - pageEntityCount);
         const hasNextPage = remainingCount > 0;
 
