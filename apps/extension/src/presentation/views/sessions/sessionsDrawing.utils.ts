@@ -40,6 +40,7 @@ import type {WhatsNewItemDto, WhatsNewReleaseDto} from "@/dtos/whatsNew.dto.ts";
 import type {
   AgentRowData,
   ProjectRowData,
+  SessionAlertNotification,
   SessionListId,
   SessionRowData,
   SessionsViewMessage,
@@ -105,6 +106,20 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         const webviewView = yield* findShownWebviewView();
 
         yield* Effect.promise(() => webviewView.webview.postMessage(sessionsViewMessage));
+      });
+
+      // postMessage answers false when no page is live to take the message, so the alert's sender shows it another way.
+      const drawSessionAlert = Effect.fn("SessionsDrawingUtils.drawSessionAlert")(function* (
+        sessionAlertNotification: SessionAlertNotification
+      ) {
+        const webviewView = yield* findShownWebviewView();
+        const sessionAlertRaised: SessionsViewMessage = {
+          _tag: SESSIONS_VIEW_MESSAGE_TAGS.SESSION_ALERT_RAISED,
+          sessionAlertNotification
+        };
+        const isPosted = yield* Effect.promise(() => webviewView.webview.postMessage(sessionAlertRaised));
+
+        return yield* isPosted ? Effect.void : Effect.fail(SessionsDrawingUtilsErrors.WebviewNotShownError.make());
       });
 
       const makeSessionRow = Effect.fn("SessionsDrawingUtils.makeSessionRow")(function* (
@@ -500,6 +515,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         drawLeftovers,
         drawMoreSessions,
         drawPullRequests,
+        drawSessionAlert,
         drawSessionProcesses,
         drawSkills: drawSkills(),
         drawViewedSession: drawViewedSession(),

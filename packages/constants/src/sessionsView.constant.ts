@@ -5,6 +5,7 @@ import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
+import {SESSION_ALERTS_VIEW_GESTURES} from "@pkg/constants/src/sessionAlert.constant.ts";
 import {VSCODE_LOOK_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
 import {AGENT_SKILL_COMMANDS, SKILL_COMMANDS} from "@pkg/constants/src/skill.constant.ts";
 import {TERMINAL_COMMANDS} from "@pkg/constants/src/terminal.constant.ts";
@@ -37,6 +38,7 @@ export const SESSIONS_VIEW_MESSAGE_TAGS = {
   PROJECT_DRAWN: "ProjectDrawn",
   PROJECT_LIST_DRAWN: "ProjectListDrawn",
   PULL_REQUESTS_DRAWN: "PullRequestsDrawn",
+  SESSION_ALERT_RAISED: "SessionAlertRaised",
   SESSION_DRAWN: "SessionDrawn",
   SESSION_PROCESSES_DRAWN: "SessionProcessesDrawn",
   SKILLS_DRAWN: "SkillsDrawn",
@@ -96,6 +98,8 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   SESSION_COMMANDS.STOP_PROJECT_AGENTS,
   SESSION_COMMANDS.UNARCHIVE,
   SESSION_COMMANDS.UNLINK_WORKTREE,
+  SESSION_ALERTS_VIEW_GESTURES.BRING_ALERTED_SESSION_FORWARD,
+  SESSION_ALERTS_VIEW_GESTURES.SHOW_REFUSED_SESSION_ALERT,
   SKILL_COMMANDS.OPEN,
   TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
   TERMINAL_COMMANDS.OPEN_SESSION_FOLDER_TERMINAL,

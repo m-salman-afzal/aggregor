@@ -114,6 +114,8 @@ const hostMessageReducers: {
     ...sessionsData,
     userInput: fillPullRequests(sessionsData.userInput, pullRequestsDrawn.pullRequests)
   }),
+  // An alert changes nothing drawn: the store raises it as a desktop notification.
+  [SESSIONS_VIEW_MESSAGE_TAGS.SESSION_ALERT_RAISED]: (sessionsData) => sessionsData,
   [SESSIONS_VIEW_MESSAGE_TAGS.SESSION_DRAWN]: (sessionsData, sessionDrawn) => ({
     ...sessionsData,
     archiveProjectRows: replaceSessionRow(sessionsData.archiveProjectRows, sessionDrawn.sessionRow),

@@ -500,3 +500,19 @@ The Sessions view drawn in a webview of our own.
 - **Alternatives considered:** the activity bar, as before, which puts the view on the right with the look; dropping
   `workbench.sideBar.location` from the look, which keeps the view on the left for everyone but moves the files back to
   the left.
+
+## The page stays alive while the view is hidden
+
+- **Problem:** VS Code throws a webview view's page away when the view goes out of sight and loads it again when it
+  comes back. Beside Chat, in one side bar, that was every switch between the two tabs: the page asked for everything
+  again and drew it again. A page that is gone also can't raise a desktop notification, which only the page can do (see
+  "Sessions out of view notify, and the view's badge counts those waiting on you" in `decisions/alerts.md`).
+- **Decision:** the view is registered with `retainContextWhenHidden`, so its page lives from the first time the view is
+  shown until the window closes or reloads. Hidden, it still takes the host's messages, so its rows are current when it
+  comes back, and it raises the alerts the host posts it.
+- **Solution:** `webviewOptions` in `SessionsView.registerWebviewViewProvider`. VS Code keeps the page's memory for as
+  long as the window lives, the cost its docs warn of, for one page. The page still loads again with the window, so the
+  folds, the open dropdowns and the session in front stay in VS Code's webview state. A window whose view was never
+  shown has no page yet.
+- **Alternatives considered:** leaving the page to reload, which leaves a window showing Chat without desktop
+  notifications.
