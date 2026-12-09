@@ -6,16 +6,19 @@ The Sessions view's buttons and menus, on its lists and its rows, and the questi
 
 - **Problem:** VS Code's title bar held New Session…, Add Project, Open Settings and a … menu whose items were text with
   glyphs, apart from the webview's lists and their icons.
-- **Decision:** the manifest gives the view no title actions; the Sessions list's header in the webview holds New
-  Session…, Add Project and Open Settings as buttons, always shown, then its … menu (Stop All Agents, Archive All
-  Sessions). VS Code still draws the view's name above. One place for a list's actions, drawn like every row.
+- **Decision:** the manifest gives the view no title actions; the Sessions list's header in the webview holds Open
+  Settings as a button, always shown, then its … menu: New Session… and Add Project, then Stop All Agents and Archive
+  All Sessions, then What's New. VS Code still draws the view's name above. One place for a list's actions, drawn like
+  every row, and a header that holds one button: a session is mostly started from its project's own New Session button,
+  and a project is added rarely.
 - **Solution:** `LIST_INLINE_ACTIONS` and `LIST_ACTION_GROUPS` in the webview's `sessions.constant.ts`. Open Settings
   (`aggregorApp.openSettings`) opens the Settings editor at `@ext:<extension id>`; `AppController` registers it and
   calls `VscodeUtils`'s `openAggregorSettingsInSettingsEditor` in `@pkg/vscode`, with `AppErrorMessage`, since it reads
   and writes no data.
-- **Alternatives considered:** a toolbar of its own at the webview's top, a row that holds nothing else; keeping VS
-  Code's title actions, with their glyphs and apart from the lists; a controller and a settings service for Open
-  Settings, so every command takes the same path.
+- **Alternatives considered:** New Session… and Add Project as header buttons beside Open Settings, the decision before
+  this one; a toolbar of its own at the webview's top, a row that holds nothing else; keeping VS Code's title actions,
+  with their glyphs and apart from the lists; a controller and a settings service for Open Settings, so every command
+  takes the same path.
 
 ## The webview asks the user, and the extension takes complete requests
 
