@@ -21,31 +21,10 @@ export const SESSION_ALERT_BLOCKED_HEADLINES = {
   question: (displayName: string) => `Question: ${displayName}`
 } as const;
 
-export const DESKTOP_NOTIFICATION = {
-  // The light logo suits the dark notifications GNOME draws.
-  AGGREGOR_ICON: "assets/aggregorLightIcon.svg",
-  // GNOME tells the sender only that a notification closed, so focus arriving this close to it counts as the click.
-  CLICK_FOCUS_MS: 1500
-} as const;
-
-export const DESKTOP_NOTIFIERS = {
-  // Electron's desktop file for VS Code files the notification under VS Code, so a click brings its window forward.
-  NOTIFY_SEND: {
-    COMMAND: "notify-send",
-    DESKTOP_FILE_ENV: "CHROME_DESKTOP",
-    DESKTOP_FILE_EXTENSION: /\.desktop$/u,
-    IGNORE_PORTAL_ENV: "NOTIFY_IGNORE_PORTAL"
-  },
-  // The texts arrive as the script's arguments, so no quote in them reaches it.
-  OSASCRIPT: {
-    COMMAND: "osascript",
-    SCRIPT_LINES: ["on run argv", "display notification (item 2 of argv) with title (item 1 of argv)", "end run"]
-  },
-  // A toast under the app id PowerShell's own toasts go out under needs no registration.
-  POWERSHELL: {
-    APP_ID: "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe",
-    COMMAND: "powershell.exe"
-  }
+// The Sessions webview runs these for a desktop notification it raised: on its click, or once the system refused it.
+export const SESSION_ALERTS_VIEW_GESTURES = {
+  BRING_ALERTED_SESSION_FORWARD: "aggregorApp.bringAlertedSessionForward",
+  SHOW_REFUSED_SESSION_ALERT: "aggregorApp.showRefusedSessionAlert"
 } as const;
 
 export const SESSION_LINK = {

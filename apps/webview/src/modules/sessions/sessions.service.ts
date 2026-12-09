@@ -1,10 +1,16 @@
 import {APPEARANCE} from "@/modules/sessions/sessions.constant.ts";
 import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {SESSION_ALERTS_VIEW_GESTURES} from "@pkg/constants/src/sessionAlert.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW_MESSAGE_TAGS} from "@pkg/constants/src/sessionsView.constant.ts";
 
 import type {SessionBranchDto} from "@/dtos/session.dto.ts";
 import type {SessionListId} from "@/modules/sessions/sessions.type.ts";
-import type {CommandRequest, SessionsViewMessage, SessionsWebviewMessage} from "@/views/sessions/sessions.view.type.ts";
+import type {
+  CommandRequest,
+  SessionAlertNotification,
+  SessionsViewMessage,
+  SessionsWebviewMessage
+} from "@/views/sessions/sessions.view.type.ts";
 
 interface WebviewState {
   readonly collapsedListIds: readonly SessionListId[];
@@ -65,6 +71,22 @@ export const runCommandOnHost = (commandId: string, commandArgument?: CommandReq
       ? {_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND, commandId}
       : {_tag: SESSIONS_WEBVIEW_MESSAGE_TAGS.RUN_COMMAND, commandArgument, commandId}
   );
+};
+
+// The session's id as the tag makes its newer notification replace the older one; a refused one goes back to the host.
+export const raiseSessionAlert = (sessionAlertNotification: SessionAlertNotification) => {
+  const notification = new Notification(sessionAlertNotification.headline, {
+    body: sessionAlertNotification.statusMessage ?? "",
+    tag: sessionAlertNotification.sessionId
+  });
+  notification.addEventListener("click", () => {
+    runCommandOnHost(SESSION_ALERTS_VIEW_GESTURES.BRING_ALERTED_SESSION_FORWARD, {
+      sessionId: sessionAlertNotification.sessionId
+    });
+  });
+  notification.addEventListener("error", () => {
+    runCommandOnHost(SESSION_ALERTS_VIEW_GESTURES.SHOW_REFUSED_SESSION_ALERT, {...sessionAlertNotification});
+  });
 };
 
 export const openSessionBranchPullRequest = (sessionId: string, sessionBranch: SessionBranchDto) => {

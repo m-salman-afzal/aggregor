@@ -14,7 +14,7 @@ import type {
 
 export type HostMessagesByTag = {[HostMessage in SessionsViewMessage as HostMessage["_tag"]]: HostMessage};
 
-// The page reloads each time the view comes back into sight; VS Code keeps the folds and the session in front for it.
+// The page reloads with the window; VS Code keeps the folds and the session in front for it.
 export interface SessionsData {
   readonly agentRows: readonly AgentRowData[];
   readonly appearance: {readonly accentColor: string; readonly fontSize: number} | undefined;

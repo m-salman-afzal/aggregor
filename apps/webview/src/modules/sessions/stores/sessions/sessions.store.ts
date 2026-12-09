@@ -6,6 +6,7 @@ import {
   askHostToDraw,
   askHostToWatchSessionProcesses,
   listenToHost,
+  raiseSessionAlert,
   readStyleNonce,
   readWebviewState,
   runCommandOnHost,
@@ -18,7 +19,7 @@ import {
   listWatchedSessionIds,
   makeProjectKey
 } from "@/modules/sessions/stores/sessions/sessions.utils.ts";
-import {SESSION_LISTS} from "@pkg/constants/src/sessionsView.constant.ts";
+import {SESSION_LISTS, SESSIONS_VIEW_MESSAGE_TAGS} from "@pkg/constants/src/sessionsView.constant.ts";
 import {AGENT_SKILL_COMMANDS, AGENT_SKILL_LABELS} from "@pkg/constants/src/skill.constant.ts";
 import {WHATS_NEW_COMMANDS} from "@pkg/constants/src/whatsNew.constant.ts";
 
@@ -252,6 +253,8 @@ const closeWhatsNew = () => {
 
 // The store listens from its first import, before the view mounts, so no message is missed and no effect has to wait.
 listenToHost((sessionsViewMessage) => {
+  if (sessionsViewMessage._tag === SESSIONS_VIEW_MESSAGE_TAGS.SESSION_ALERT_RAISED)
+    raiseSessionAlert(sessionsViewMessage.sessionAlertNotification);
   setSessionsData(applyHostMessage(sessionsData, sessionsViewMessage));
   offerAgentSkill();
   offerVsCodeLook();

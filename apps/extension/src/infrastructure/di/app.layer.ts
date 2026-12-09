@@ -18,7 +18,6 @@ import {CommitCliInfraService} from "@/infraServices/commitCli/commitCli.infraSe
 import {WorktreeInfraService} from "@/infraServices/git/worktree.infraService.ts";
 import {GitHubCliInfraService} from "@/infraServices/gitHubCli/gitHubCli.infraService.ts";
 import {AgentApiServerInfraService} from "@/infraServices/http/agentApiServer.infraService.ts";
-import {DesktopNotificationInfraService} from "@/infraServices/os/desktopNotification.infraService.ts";
 import {ShellCommandInfraService} from "@/infraServices/os/shellCommand.infraService.ts";
 import {SkillInfraService} from "@/infraServices/os/skill.infraService.ts";
 import {WhatsNewInfraService} from "@/infraServices/os/whatsNew.infraService.ts";
@@ -74,7 +73,6 @@ const InfrastructureLayer = Layer.mergeAll(
   AgentRepository.layer,
   AppVersionInfraService.layer,
   CommitCliInfraService.layer,
-  DesktopNotificationInfraService.layer,
   GitHubCliInfraService.layer,
   GitInfraService.layer,
   ProcessInfraService.layer,

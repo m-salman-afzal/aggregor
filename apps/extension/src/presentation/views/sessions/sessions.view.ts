@@ -213,21 +213,25 @@ export class SessionsView extends Context.Service<SessionsView>()(
         return runPromise;
       });
 
-      // VS Code disposes the webview's events with it.
+      // VS Code disposes the webview's events with it; the page stays alive while hidden, to raise desktop notifications.
       const registerWebviewViewProvider = Effect.fn("SessionsView.registerWebviewViewProvider")(function* () {
         const runPromise = yield* makeRunPromise();
 
         yield* vscodeUtils.acquireScopedDisposable(() =>
-          vsCodeApi.window.registerWebviewViewProvider(SESSIONS_VIEW.ID, {
-            resolveWebviewView: (webviewView) => {
-              webviewView.webview.onDidReceiveMessage((webviewMessage) =>
-                runPromise(handleWebviewMessage(webviewMessage))
-              );
-              webviewView.onDidDispose(() => runPromise(detachWebviewView()));
+          vsCodeApi.window.registerWebviewViewProvider(
+            SESSIONS_VIEW.ID,
+            {
+              resolveWebviewView: (webviewView) => {
+                webviewView.webview.onDidReceiveMessage((webviewMessage) =>
+                  runPromise(handleWebviewMessage(webviewMessage))
+                );
+                webviewView.onDidDispose(() => runPromise(detachWebviewView()));
 
-              return runPromise(attachWebviewView(webviewView));
-            }
-          })
+                return runPromise(attachWebviewView(webviewView));
+              }
+            },
+            {webviewOptions: {retainContextWhenHidden: true}}
+          )
         );
       });
 
