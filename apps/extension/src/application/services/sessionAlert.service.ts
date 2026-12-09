@@ -134,10 +134,11 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
 
       const watchSessionAlerts = Effect.fn("SessionAlertService.watchSessionAlerts")(function* () {
         const changedSessions = yield* watchChangedSessions();
-        const heldStatusChanges = Stream.flatMap(
-          Stream.groupByKey(changedSessions, (changedSession) => changedSession.id),
-          ([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap),
-          {concurrency: "unbounded"}
+        const heldStatusChanges = changedSessions.pipe(
+          Stream.groupByKey((changedSession) => changedSession.id),
+          Stream.flatMap(([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap), {
+            concurrency: "unbounded"
+          })
         );
 
         return Stream.filterMapEffect(heldStatusChanges, (heldStatusChange) =>

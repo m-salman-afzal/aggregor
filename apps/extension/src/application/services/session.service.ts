@@ -444,8 +444,10 @@ export class SessionService extends Context.Service<SessionService>()(
         const runningSessionIds = yield* tmuxInfraService.refreshRunningSessionIds;
         const runningAgentSessions = Array.filter(sessions, (session) => runningSessionIds.has(session.id));
 
-        yield* Effect.forEach(runningAgentSessions, (runningAgentSession) =>
-          stopAgentAndCloseTab(runningAgentSession.id)
+        yield* Effect.forEach(
+          runningAgentSessions,
+          (runningAgentSession) => stopAgentAndCloseTab(runningAgentSession.id),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -454,7 +456,9 @@ export class SessionService extends Context.Service<SessionService>()(
         sessionIds: readonly EntityIdValueObject[],
         lifecycle: SessionLifecycleValueObject
       ) {
-        yield* Effect.forEach(sessionIds, (sessionId) => sessionBaseService.updateEntity(sessionId, {lifecycle}));
+        yield* Effect.forEach(sessionIds, (sessionId) => sessionBaseService.updateEntity(sessionId, {lifecycle}), {
+          concurrency: "unbounded"
+        });
         yield* sessionBaseService.placeEntitiesAtEnd(sessionIds);
       });
 
@@ -484,8 +488,10 @@ export class SessionService extends Context.Service<SessionService>()(
         const sessionIds = Array.map(sessions, (session) => session.id);
         const idleAgentSessions = yield* Effect.filter(sessions, (session) => isAgentRunningIdle(session));
         yield* moveSessionsToLifecycle(sessionIds, SESSION_LIFECYCLES.ARCHIVED);
-        yield* Effect.forEach(idleAgentSessions, (idleAgentSession) => stopAgentAndCloseTab(idleAgentSession.id));
-        yield* Effect.forEach(sessionIds, (sessionId) => closeSessionTab(sessionId));
+        yield* Effect.forEach(idleAgentSessions, (idleAgentSession) => stopAgentAndCloseTab(idleAgentSession.id), {
+          concurrency: "unbounded"
+        });
+        yield* Effect.forEach(sessionIds, (sessionId) => closeSessionTab(sessionId), {concurrency: "unbounded"});
       });
 
       const createSession = Effect.fn("SessionService.createSession")(
@@ -824,10 +830,13 @@ export class SessionService extends Context.Service<SessionService>()(
         if (Result.isFailure(sessionBranchNamesResult)) return [];
         const sessionBranchNames = sessionBranchNamesResult.success;
 
-        return yield* Effect.forEach(sessionBranchNames.branchNames, (branchName) =>
-          branchName === sessionBranchNames.checkedOutBranchName
-            ? Effect.succeed(SessionBranchDtoSchema.make({...checkedOutBranchFields, branchName, isCheckedOut: true}))
-            : makeOtherSessionBranch(session, branchName)
+        return yield* Effect.forEach(
+          sessionBranchNames.branchNames,
+          (branchName) =>
+            branchName === sessionBranchNames.checkedOutBranchName
+              ? Effect.succeed(SessionBranchDtoSchema.make({...checkedOutBranchFields, branchName, isCheckedOut: true}))
+              : makeOtherSessionBranch(session, branchName),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -927,6 +936,12 @@ export class SessionService extends Context.Service<SessionService>()(
         });
       });
 
+      const makeSessionTasks = Effect.fn("SessionService.makeSessionTasks")(function* (session: SessionEntity) {
+        const sessionTasks = yield* sessionDomainService.getSessionTasks(session);
+
+        return yield* Effect.forEach(sessionTasks, makeSessionTask, {concurrency: "unbounded"});
+      });
+
       const makeSessionListItem = Effect.fn("SessionService.makeSessionListItem")(function* (
         session: SessionEntity,
         sessionMoves: SessionMoves
@@ -934,7 +949,6 @@ export class SessionService extends Context.Service<SessionService>()(
         const sessionStatus = yield* findSessionStatus(session);
         const status = sessionStatus.status;
         const isTurnRunning = yield* sessionDomainService.isSessionTurnRunning(status);
-        const sessionTasks = yield* sessionDomainService.getSessionTasks(session);
 
         return SessionListItemDtoSchema.make({
           ...sessionMoves,
@@ -953,7 +967,7 @@ export class SessionService extends Context.Service<SessionService>()(
           statusKind: status === SESSION_STATUSES.BLOCKED ? session.statusKind : undefined,
           statusMessage: sessionStatus.isAgentRunning ? session.statusMessage : undefined,
           statusProgress: isTurnRunning ? session.statusProgress : undefined,
-          tasks: sessionStatus.isAgentRunning ? yield* Effect.forEach(sessionTasks, makeSessionTask) : [],
+          tasks: sessionStatus.isAgentRunning ? yield* makeSessionTasks(session) : [],
           worktreePath: session.worktreePath
         });
       });
@@ -1044,11 +1058,14 @@ export class SessionService extends Context.Service<SessionService>()(
       const makePagedSessionListItems = Effect.fn("SessionService.makePagedSessionListItems")(function* (
         sessionPage: EntityPage<SessionEntity>
       ) {
-        return yield* Effect.forEach(sessionPage.entities, (shownSession, shownIndex) =>
-          makeSessionListItem(shownSession, {
-            canMoveDown: shownIndex < sessionPage.entities.length - 1 || sessionPage.pagination.hasNextPage,
-            canMoveUp: shownIndex > 0
-          })
+        return yield* Effect.forEach(
+          sessionPage.entities,
+          (shownSession, shownIndex) =>
+            makeSessionListItem(shownSession, {
+              canMoveDown: shownIndex < sessionPage.entities.length - 1 || sessionPage.pagination.hasNextPage,
+              canMoveUp: shownIndex > 0
+            }),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -1205,7 +1222,7 @@ export class SessionService extends Context.Service<SessionService>()(
         const storedSessions = yield* sessionBaseService.findEntities({});
         const waitingSessions = yield* Effect.filter(storedSessions, isStoredSessionWaitingOnUser);
 
-        return yield* Effect.forEach(waitingSessions, makeSessionWaitingOnUser);
+        return yield* Effect.forEach(waitingSessions, makeSessionWaitingOnUser, {concurrency: "unbounded"});
       });
 
       const makeSessionListChangesForPullRequest = Effect.fn("SessionService.makeSessionListChangesForPullRequest")(
@@ -1264,9 +1281,9 @@ export class SessionService extends Context.Service<SessionService>()(
             previousKeyResult.success === nextKeyResult.success
         );
 
-        return Stream.as(
-          Stream.merge(projectRepository.entityChanges, Stream.drop(changedKeyResults, 1)),
-          SessionListChangeDtoSchema.cases.ProjectListChanged.make({})
+        return projectRepository.entityChanges.pipe(
+          Stream.merge(Stream.drop(changedKeyResults, 1)),
+          Stream.as(SessionListChangeDtoSchema.cases.ProjectListChanged.make({}))
         );
       });
 
@@ -1287,13 +1304,11 @@ export class SessionService extends Context.Service<SessionService>()(
           Stream.flatMap(gitHubCliInfraService.pullRequestChangedFolderPaths, (folderPath) =>
             Stream.fromIterableEffect(makeSessionListChangesForPullRequest(folderPath))
           ),
-          Stream.flatMap(
-            Stream.filter(
-              reviewCommentRepository.entityChanges,
-              (reviewCommentChange) => reviewCommentChange.kind !== ENTITY_CHANGE_KINDS.UPDATED
-            ),
-            (reviewCommentChange) =>
+          reviewCommentRepository.entityChanges.pipe(
+            Stream.filter((reviewCommentChange) => reviewCommentChange.kind !== ENTITY_CHANGE_KINDS.UPDATED),
+            Stream.flatMap((reviewCommentChange) =>
               Stream.fromIterableEffect(makeSessionListChangesForReviewComment(reviewCommentChange.entity))
+            )
           )
         ];
 
@@ -1301,9 +1316,9 @@ export class SessionService extends Context.Service<SessionService>()(
       });
 
       const watchViewedSessionIds = Effect.fn("SessionService.watchViewedSessionIds")(function* () {
-        return Stream.filterMap(
-          SubscriptionRef.changes(terminalInfraService.viewedSessionId),
-          (viewedSessionIdResult) => viewedSessionIdResult
+        return terminalInfraService.viewedSessionId.pipe(
+          SubscriptionRef.changes,
+          Stream.filterMap((viewedSessionIdResult) => viewedSessionIdResult)
         );
       });
 
@@ -1354,25 +1369,25 @@ export class SessionService extends Context.Service<SessionService>()(
       );
 
       const startSessionTitleSync = Effect.fn("SessionService.startSessionTitleSync")(function* () {
-        const writtenSessions = Stream.map(
-          Stream.filter(
-            sessionRepository.entityChanges,
-            (sessionChange) => sessionChange.kind !== ENTITY_CHANGE_KINDS.REMOVED
-          ),
-          (sessionChange) => sessionChange.entity
+        const writtenSessions = sessionRepository.entityChanges.pipe(
+          Stream.filter((sessionChange) => sessionChange.kind !== ENTITY_CHANGE_KINDS.REMOVED),
+          Stream.map((sessionChange) => sessionChange.entity)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(writtenSessions, (writtenSession) =>
-            Effect.flatMap(
-              Effect.withTracerEnabled(Effect.result(findSessionTitleToSave(writtenSession)), false),
-              (titleResult) =>
+        yield* writtenSessions.pipe(
+          Stream.runForEach((writtenSession) =>
+            findSessionTitleToSave(writtenSession).pipe(
+              Effect.result,
+              Effect.withTracerEnabled(false),
+              Effect.flatMap((titleResult) =>
                 Result.match(titleResult, {
                   onFailure: () => Effect.void,
                   onSuccess: (sessionTitle) => saveSessionTitle(writtenSession, sessionTitle)
                 })
+              )
             )
-          )
+          ),
+          Effect.forkScoped
         );
       });
 
@@ -1390,19 +1405,17 @@ export class SessionService extends Context.Service<SessionService>()(
 
       // VS Code renames only the active terminal, so a tab out of front takes a new name when it next comes to the front.
       const startSessionTabNameSync = Effect.fn("SessionService.startSessionTabNameSync")(function* () {
-        const writtenSessions = Stream.map(
-          Stream.filter(
-            sessionRepository.entityChanges,
-            (sessionChange) => sessionChange.kind !== ENTITY_CHANGE_KINDS.REMOVED
-          ),
-          (sessionChange) => sessionChange.entity
+        const writtenSessions = sessionRepository.entityChanges.pipe(
+          Stream.filter((sessionChange) => sessionChange.kind !== ENTITY_CHANGE_KINDS.REMOVED),
+          Stream.map((sessionChange) => sessionChange.entity)
         );
         const writtenOrActivatedSessions = Stream.merge(writtenSessions, terminalInfraService.activatedSessionIds);
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(writtenOrActivatedSessions, (writtenOrActivatedSession) =>
+        yield* writtenOrActivatedSessions.pipe(
+          Stream.runForEach((writtenOrActivatedSession) =>
             Effect.withTracerEnabled(nameSessionTab(writtenOrActivatedSession), false)
-          )
+          ),
+          Effect.forkScoped
         );
       });
 
@@ -1430,7 +1443,7 @@ export class SessionService extends Context.Service<SessionService>()(
           }
         );
 
-        yield* Effect.forkScoped(Stream.runForEach(enteringAndLeavingSessionIds, recordViewedAt));
+        yield* enteringAndLeavingSessionIds.pipe(Stream.runForEach(recordViewedAt), Effect.forkScoped);
       });
 
       const markSessionsRunning = Effect.fn("SessionService.markSessionsRunning")(
@@ -1442,8 +1455,11 @@ export class SessionService extends Context.Service<SessionService>()(
               runningSessionIds.has(storedSession.id) && storedSession.runState !== SESSION_RUN_STATES.RUNNING
           );
 
-          yield* Effect.forEach(newlyRunningSessions, (newlyRunningSession) =>
-            sessionBaseService.updateEntity(newlyRunningSession.id, {runState: SESSION_RUN_STATES.RUNNING})
+          yield* Effect.forEach(
+            newlyRunningSessions,
+            (newlyRunningSession) =>
+              sessionBaseService.updateEntity(newlyRunningSession.id, {runState: SESSION_RUN_STATES.RUNNING}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((databaseError) => Effect.logWarning("Could not mark the running sessions", databaseError))
@@ -1458,8 +1474,10 @@ export class SessionService extends Context.Service<SessionService>()(
             (sessionSeenRunning) => !runningSessionIds.has(sessionSeenRunning.id)
           );
 
-          yield* Effect.forEach(stoppedSessions, (stoppedSession) =>
-            sessionBaseService.updateEntity(stoppedSession.id, {runState: undefined})
+          yield* Effect.forEach(
+            stoppedSessions,
+            (stoppedSession) => sessionBaseService.updateEntity(stoppedSession.id, {runState: undefined}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((databaseError) => Effect.logWarning("Could not clear the stopped sessions' marks", databaseError))
@@ -1471,8 +1489,11 @@ export class SessionService extends Context.Service<SessionService>()(
           if (runningSessionIds.size > 0) return;
           const sessionsSeenRunning = yield* sessionBaseService.findEntities({runState: SESSION_RUN_STATES.RUNNING});
 
-          yield* Effect.forEach(sessionsSeenRunning, (sessionSeenRunning) =>
-            sessionBaseService.updateEntity(sessionSeenRunning.id, {runState: SESSION_RUN_STATES.INTERRUPTED})
+          yield* Effect.forEach(
+            sessionsSeenRunning,
+            (sessionSeenRunning) =>
+              sessionBaseService.updateEntity(sessionSeenRunning.id, {runState: SESSION_RUN_STATES.INTERRUPTED}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((databaseError) => Effect.logWarning("Could not mark the interrupted sessions", databaseError))
@@ -1484,11 +1505,11 @@ export class SessionService extends Context.Service<SessionService>()(
         const startRunningSessionIds = yield* SubscriptionRef.get(tmuxInfraService.runningSessionIds);
         yield* markInterruptedSessions(startRunningSessionIds);
 
-        yield* Effect.forkScoped(Stream.runForEach(runningSessionIdChanges, markSessionsRunning));
-        yield* Effect.forkScoped(
-          Stream.runForEach(Stream.debounce(runningSessionIdChanges, SESSION_RUN_STATE.STOP_SETTLE_INTERVAL), () =>
-            clearStoppedRunStates()
-          )
+        yield* runningSessionIdChanges.pipe(Stream.runForEach(markSessionsRunning), Effect.forkScoped);
+        yield* runningSessionIdChanges.pipe(
+          Stream.debounce(SESSION_RUN_STATE.STOP_SETTLE_INTERVAL),
+          Stream.runForEach(() => clearStoppedRunStates()),
+          Effect.forkScoped
         );
       });
 

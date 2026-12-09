@@ -44,8 +44,10 @@ export class BaseRepository extends Context.Service<BaseRepository>()(
               entityTable.tableModel.sortId
             );
 
-            return yield* Effect.forEach(storedRows, (storedRow) =>
-              BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow)
+            return yield* Effect.forEach(
+              storedRows,
+              (storedRow) => BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow),
+              {concurrency: "unbounded"}
             );
           },
           Effect.mapError((cause) => IBaseRepositoryErrors.DatabaseReadError.make({cause}))
@@ -84,8 +86,10 @@ export class BaseRepository extends Context.Service<BaseRepository>()(
                 ? listedCondition
                 : and(listedCondition, lt(entityTable.tableModel.sortId, afterSortId));
             const pageRows = yield* repositoryUtils.selectRowPage(entityTable, pageCondition, pageRequest.pageSize);
-            const entities = yield* Effect.forEach(pageRows, (pageRow) =>
-              BaseEntity.decodeStoredRow(entityTable.entitySchema, pageRow)
+            const entities = yield* Effect.forEach(
+              pageRows,
+              (pageRow) => BaseEntity.decodeStoredRow(entityTable.entitySchema, pageRow),
+              {concurrency: "unbounded"}
             );
             const lastEntity = entities.at(-1);
             const lastCursor = lastEntity === undefined ? undefined : String(lastEntity.sortId);

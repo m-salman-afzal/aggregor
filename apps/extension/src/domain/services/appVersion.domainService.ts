@@ -51,7 +51,9 @@ export class AppVersionDomainService extends Context.Service<AppVersionDomainSer
           0,
           ...Array.map(versions, (version) => String.split(VERSION_PART_SEPARATOR)(version).length)
         );
-        const versionParts = yield* Effect.forEach(versions, (version) => readVersionParts(version, partCount));
+        const versionParts = yield* Effect.forEach(versions, (version) => readVersionParts(version, partCount), {
+          concurrency: "unbounded"
+        });
         const newestFirstOrder = Order.flip(
           Order.mapInput(
             Array.makeOrder(Order.Number),

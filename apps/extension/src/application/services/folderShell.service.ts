@@ -138,10 +138,9 @@ export class FolderShellService extends Context.Service<FolderShellService>()(
 
       const startFolderShellEndOnTerminalClose = Effect.fn("FolderShellService.startFolderShellEndOnTerminalClose")(
         function* () {
-          yield* Effect.forkScoped(
-            Stream.runForEach(terminalInfraService.folderShellPathsClosedByUser, (closedFolderShellPath) =>
-              tmuxInfraService.endFolderShell(closedFolderShellPath)
-            )
+          yield* terminalInfraService.folderShellPathsClosedByUser.pipe(
+            Stream.runForEach((closedFolderShellPath) => tmuxInfraService.endFolderShell(closedFolderShellPath)),
+            Effect.forkScoped
           );
         }
       );

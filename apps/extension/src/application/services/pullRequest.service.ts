@@ -109,8 +109,10 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
       ) {
         const pullRequestLookups = yield* sessionService.findSessionPullRequestLookups(session);
 
-        yield* Effect.forEach(pullRequestLookups, (pullRequestLookup) =>
-          gitHubCliInfraService.refreshPullRequest(pullRequestLookup)
+        yield* Effect.forEach(
+          pullRequestLookups,
+          (pullRequestLookup) => gitHubCliInfraService.refreshPullRequest(pullRequestLookup),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -147,10 +149,11 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
             sessionChange.kind === ENTITY_CHANGE_KINDS.UPDATED ? Result.succeed(sessionChange.entity) : Result.failVoid
           );
 
-          yield* Effect.forkScoped(
-            Stream.runForEach(updatedSessions, (updatedSession) =>
+          yield* updatedSessions.pipe(
+            Stream.runForEach((updatedSession) =>
               Effect.withTracerEnabled(refreshAfterTurnEnd(lastStatusChangeTimes, updatedSession), false)
-            )
+            ),
+            Effect.forkScoped
           );
         }
       );

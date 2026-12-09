@@ -52,8 +52,10 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
           () => []
         );
         const relativeEntryPaths = Array.map(entryNames, (entryName) => path.join(relativeFolderPath, entryName));
-        const entryTypes = yield* Effect.forEach(relativeEntryPaths, (relativeEntryPath) =>
-          readEntryType(path.join(skillFolderPath, relativeEntryPath))
+        const entryTypes = yield* Effect.forEach(
+          relativeEntryPaths,
+          (relativeEntryPath) => readEntryType(path.join(skillFolderPath, relativeEntryPath)),
+          {concurrency: "unbounded"}
         );
 
         return Array.zip(relativeEntryPaths, entryTypes);
@@ -78,8 +80,10 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
           ),
           (typedEntryPath) => typedEntryPath[0]
         );
-        const subfolderFilePaths = yield* Effect.forEach(relativeSubfolderPaths, (relativeSubfolderPath) =>
-          listFolderFiles(skillFolderPath, relativeSubfolderPath)
+        const subfolderFilePaths = yield* Effect.forEach(
+          relativeSubfolderPaths,
+          (relativeSubfolderPath) => listFolderFiles(skillFolderPath, relativeSubfolderPath),
+          {concurrency: "unbounded"}
         );
 
         return [...relativeFilePaths, ...Array.flatten(subfolderFilePaths)];
@@ -113,8 +117,10 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         const skillFolderPathsWithFile = yield* Effect.filter(skillFolderPaths, (skillFolderPath) =>
           hasSkillFile(skillFolderPath)
         );
-        const skillFolders = yield* Effect.forEach(skillFolderPathsWithFile, (skillFolderPath) =>
-          readSkillFolder(skillFolderPath, agentIds)
+        const skillFolders = yield* Effect.forEach(
+          skillFolderPathsWithFile,
+          (skillFolderPath) => readSkillFolder(skillFolderPath, agentIds),
+          {concurrency: "unbounded"}
         );
 
         return Array.flatten(skillFolders);
@@ -128,11 +134,14 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
           agentSkillsFolderPaths,
           (agentSkillsFolderPath) => agentSkillsFolderPath.skillsFolderPath
         );
-        const skillFolders = yield* Effect.forEach(Record.toEntries(folderPathsBySkillsFolder), (folderEntry) =>
-          listSkillsInFolder(
-            folderEntry[0],
-            Array.map(folderEntry[1], (agentSkillsFolderPath) => agentSkillsFolderPath.agentId)
-          )
+        const skillFolders = yield* Effect.forEach(
+          Record.toEntries(folderPathsBySkillsFolder),
+          (folderEntry) =>
+            listSkillsInFolder(
+              folderEntry[0],
+              Array.map(folderEntry[1], (agentSkillsFolderPath) => agentSkillsFolderPath.agentId)
+            ),
+          {concurrency: "unbounded"}
         );
 
         return Array.flatten(skillFolders);
@@ -149,13 +158,19 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
       const listGlobalSkillsFolderPaths = Effect.fn("SkillInfraService.listGlobalSkillsFolderPaths")(function* (
         agents: readonly AgentEntity[]
       ) {
-        const agentFolderPaths = yield* Effect.forEach(agents, (agent) =>
-          Effect.forEach(agent.globalSkillFolders, (globalSkillsFolder) =>
-            Effect.map(resolveGlobalSkillsFolderPath(globalSkillsFolder), (skillsFolderPath) => ({
-              agentId: agent.id,
-              skillsFolderPath
-            }))
-          )
+        const agentFolderPaths = yield* Effect.forEach(
+          agents,
+          (agent) =>
+            Effect.forEach(
+              agent.globalSkillFolders,
+              (globalSkillsFolder) =>
+                Effect.map(resolveGlobalSkillsFolderPath(globalSkillsFolder), (skillsFolderPath) => ({
+                  agentId: agent.id,
+                  skillsFolderPath
+                })),
+              {concurrency: "unbounded"}
+            ),
+          {concurrency: "unbounded"}
         );
 
         return Array.flatten(agentFolderPaths);
@@ -219,10 +234,9 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         const installedFolderPaths = yield* Effect.filter(skillFolderPaths, (skillFolderPath) =>
           hasSkillFile(skillFolderPath)
         );
-        const installedFolderPath = yield* Effect.fromResult(
-          Result.fromOption(Array.head(installedFolderPaths), () =>
-            ISkillInfraServiceErrors.SkillNotInstalledError.make({skillName})
-          )
+        const installedFolderPath = yield* Array.head(installedFolderPaths).pipe(
+          Result.fromOption(() => ISkillInfraServiceErrors.SkillNotInstalledError.make({skillName})),
+          Effect.fromResult
         );
 
         return yield* readSkillFileVersion(path.join(installedFolderPath, SKILL_FILE.FILE_NAME));

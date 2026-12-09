@@ -1,14 +1,14 @@
 import {platform} from "node:os";
 
 import {NodeServices} from "@effect/platform-node";
-import {Array, Context, Effect, Layer, Record, Result, Schedule, Stream, String, SubscriptionRef} from "effect";
+import {Array, Context, Effect, Layer, Record, Result, Schedule, Schema, Stream, String, SubscriptionRef} from "effect";
 import {FileSystem} from "effect/FileSystem";
 
 import {TmuxServerUtils} from "@/infraServices/tmux/tmuxServer.utils.ts";
 import {AgentApiSocketUtils} from "@/infraUtils/agentApiSocket.utils.ts";
 import {DatabaseUtils} from "@/infraUtils/database.utils.ts";
 import {ITmuxInfraServiceErrors} from "@/interfaces/tmux.infraService.interface.ts";
-import {decodeEntityId} from "@/valueObjects/entityId.valueObject.ts";
+import {EntityIdValueObjectSchema} from "@/valueObjects/entityId.valueObject.ts";
 import {AGENT_API} from "@pkg/constants/src/agentApi.constant.ts";
 import {PLATFORMS} from "@pkg/constants/src/process.constant.ts";
 import {PTY_BINARY} from "@pkg/constants/src/terminal.constant.ts";
@@ -32,6 +32,7 @@ export class SessionAgentUtils extends Context.Service<SessionAgentUtils>()(
       const databaseUtils = yield* DatabaseUtils;
       const agentApiSocketUtils = yield* AgentApiSocketUtils;
       const tmuxServerUtils = yield* TmuxServerUtils;
+      const decodeEntityId = Schema.decodeUnknownResult(EntityIdValueObjectSchema);
 
       // An agent's tmux session is named by its session's id; a folder's shell, whose name is no id, is none.
       const readRunningSessionIds = Effect.fn("SessionAgentUtils.readRunningSessionIds")(function* () {

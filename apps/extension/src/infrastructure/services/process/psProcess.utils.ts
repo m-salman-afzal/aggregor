@@ -34,7 +34,7 @@ export class PsProcessUtils extends Context.Service<PsProcessUtils>()(
           childProcessSpawner.lines(ChildProcess.make(PROCESS_LISTING.COMMAND, PROCESS_LISTING.ARGUMENTS)),
           (): readonly string[] => []
         );
-        const parsedPsLines = yield* Effect.forEach(psLines, parsePsLine);
+        const parsedPsLines = yield* Effect.forEach(psLines, parsePsLine, {concurrency: "unbounded"});
 
         return Array.flatten(parsedPsLines);
       });

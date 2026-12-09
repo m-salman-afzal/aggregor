@@ -60,7 +60,9 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
       const offerInstall = Effect.fn("RequiredToolsNoticesView.offerInstall")(function* (
         missingToolsDto: MissingToolsDto
       ) {
-        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed);
+        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed, {
+          concurrency: "unbounded"
+        });
         const toolNeeds = Array.join(toolNeedList, " and ");
         const installCommandLine = missingToolsDto.installCommandLine;
         if (installCommandLine === undefined) {
@@ -82,8 +84,9 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
       const missingToolsChecks = yield* requiredToolsController.watchMissingToolsForRequiredToolsNoticesView;
 
       // In the background, so a notice waiting for a click holds back the next check.
-      yield* Effect.forkScoped(
-        Stream.runForEach(missingToolsChecks, (missingToolsDto) => Effect.forkScoped(offerInstall(missingToolsDto)))
+      yield* missingToolsChecks.pipe(
+        Stream.runForEach((missingToolsDto) => Effect.forkScoped(offerInstall(missingToolsDto))),
+        Effect.forkScoped
       );
 
       return {};

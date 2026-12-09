@@ -395,12 +395,13 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
           const textBeforeProperty = String.slice(0, propertyNode.offset)(jsonText);
           const indentationMatch = String.match(PROJECT_SETTINGS_SYNC.INDENTATION_PATTERN)(textBeforeProperty);
 
-          return Result.flatMap(
-            Result.fromOption(indentationMatch, () => undefined),
-            (indentationRegExpMatch) =>
+          return indentationMatch.pipe(
+            Result.fromOption(() => undefined),
+            Result.flatMap((indentationRegExpMatch) =>
               indentationRegExpMatch.groups === undefined || indentationRegExpMatch.groups.indentation === undefined
                 ? Result.failVoid
                 : Result.succeed(indentationRegExpMatch.groups.indentation)
+            )
           );
         });
         const [indentation = PROJECT_SETTINGS_SYNC.DEFAULT_INDENTATION] = propertyIndentations;
@@ -646,8 +647,10 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         changedFileUri: Uri
       ) {
         const workspaceFolderProjects = yield* listWorkspaceFolderProjects();
-        const projectSettingsFilePaths = yield* Effect.forEach(workspaceFolderProjects, (workspaceFolderProject) =>
-          findProjectSettingsFilePath(workspaceFolderProject.path)
+        const projectSettingsFilePaths = yield* Effect.forEach(
+          workspaceFolderProjects,
+          (workspaceFolderProject) => findProjectSettingsFilePath(workspaceFolderProject.path),
+          {concurrency: "unbounded"}
         );
 
         return Array.contains(projectSettingsFilePaths, changedFileUri.fsPath);
@@ -793,7 +796,7 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         if (editedText !== text) yield* saveSettingsDocumentText(workspaceFileDocument, editedText);
         if (Equal.equals(folderPathsBefore, folderPathsAfter)) return;
 
-        yield* Effect.timeout(Deferred.await(foldersChanged), WORKSPACE_FOLDERS_CHANGE.TIMEOUT);
+        yield* foldersChanged.pipe(Deferred.await, Effect.timeout(WORKSPACE_FOLDERS_CHANGE.TIMEOUT));
       }, Effect.scoped);
 
       const readIncomingProjectSettings = Effect.fn("WorkspaceInfraService.readIncomingProjectSettings")(
@@ -924,11 +927,15 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
             (folderSelectCommand) => vsCodeApi.extensions.getExtension(folderSelectCommand.extensionId) !== undefined
           );
 
-          yield* Effect.forEach(installedFolderSelectCommands, (folderSelectCommand) =>
-            Effect.tryPromise({
-              catch: (cause) => WorkspaceInfraServiceErrors.FolderSelectFailedError.make({cause}),
-              try: () => vsCodeApi.commands.executeCommand(folderSelectCommand.command, vsCodeApi.Uri.file(projectPath))
-            })
+          yield* Effect.forEach(
+            installedFolderSelectCommands,
+            (folderSelectCommand) =>
+              Effect.tryPromise({
+                catch: (cause) => WorkspaceInfraServiceErrors.FolderSelectFailedError.make({cause}),
+                try: () =>
+                  vsCodeApi.commands.executeCommand(folderSelectCommand.command, vsCodeApi.Uri.file(projectPath))
+              }),
+            {concurrency: "unbounded"}
           );
         }
       );

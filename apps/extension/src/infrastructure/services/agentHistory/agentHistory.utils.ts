@@ -30,9 +30,9 @@ export class AgentHistoryUtils extends Context.Service<AgentHistoryUtils>()(
         const openedFile = yield* fileSystem.open(fileSlice.filePath, {flag: "r"});
         const readBytes = yield* openedFile.readAlloc(fileSlice.byteCount, {position: fileSlice.position});
 
-        return Result.match(
-          Result.fromOption(readBytes, () => undefined),
-          {onFailure: () => "", onSuccess: (bytes) => new TextDecoder().decode(bytes)}
+        return readBytes.pipe(
+          Result.fromOption(() => undefined),
+          Result.match({onFailure: () => "", onSuccess: (bytes) => new TextDecoder().decode(bytes)})
         );
       }, Effect.scoped);
 

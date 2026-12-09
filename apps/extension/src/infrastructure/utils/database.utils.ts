@@ -2,10 +2,11 @@ import {NodeServices} from "@effect/platform-node";
 import {SqliteClient} from "@effect/sql-sqlite-node";
 import {makeWithDefaults} from "drizzle-orm/effect-sqlite-node";
 import {migrate} from "drizzle-orm/effect-sqlite-node/migrator";
-import {Array, Context, Effect, Layer, Order, String} from "effect";
+import {Array, Context, Effect, Layer, Order, Schema, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 import {make as makeReactivity, Reactivity} from "effect/reactivity/Reactivity";
+import {SqlSchema} from "effect/sql";
 import {SqlClient} from "effect/sql/SqlClient";
 
 import {AggregorFolderUtils} from "@/infraUtils/aggregorFolder.utils.ts";
@@ -16,6 +17,10 @@ class DatabaseUtilsErrors extends TaggedErrors({
   DatabaseFileNotFoundError: {},
   NoPendingMigrationError: {}
 }) {}
+
+const MigrationRecordRowSchema = Schema.Struct({name: Schema.String});
+
+const DatabaseListRowSchema = Schema.Struct({file: Schema.String});
 
 export class DatabaseUtils extends Context.Service<DatabaseUtils>()(
   "aggregor-app/infrastructure/utils/database.utils/DatabaseUtils",
@@ -43,7 +48,11 @@ export class DatabaseUtils extends Context.Service<DatabaseUtils>()(
         const recordTables =
           yield* sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ${MIGRATIONS.RECORD_TABLE}`;
         if (recordTables.length === 0) return yield* DatabaseUtilsErrors.NoPendingMigrationError.make();
-        const appliedMigrations = yield* sql<{readonly name: string}>`SELECT name FROM ${sql(MIGRATIONS.RECORD_TABLE)}`;
+        const appliedMigrations = yield* SqlSchema.findAll({
+          execute: () => sql`SELECT name FROM ${sql(MIGRATIONS.RECORD_TABLE)}`,
+          Request: Schema.Void,
+          Result: MigrationRecordRowSchema
+        })();
         const appliedMigrationNames = new Set(
           Array.map(appliedMigrations, (appliedMigration) => appliedMigration.name)
         );
@@ -60,9 +69,11 @@ export class DatabaseUtils extends Context.Service<DatabaseUtils>()(
       const readOpenDatabaseFilePath = Effect.fn("DatabaseUtils.readOpenDatabaseFilePath")(function* () {
         // oxlint-disable-next-line eslint-js/no-restricted-syntax -- the caller opens the database, so its client comes with each call
         const sql = yield* SqlClient;
-        const [mainDatabase] = yield* sql<{
-          readonly file: string;
-        }>`SELECT file FROM pragma_database_list WHERE name = 'main'`;
+        const [mainDatabase] = yield* SqlSchema.findAll({
+          execute: () => sql`SELECT file FROM pragma_database_list WHERE name = 'main'`,
+          Request: Schema.Void,
+          Result: DatabaseListRowSchema
+        })();
         if (mainDatabase === undefined || mainDatabase.file === "")
           return yield* DatabaseUtilsErrors.DatabaseFileNotFoundError.make();
 
@@ -118,8 +129,10 @@ export class DatabaseUtils extends Context.Service<DatabaseUtils>()(
           (fileName) => String.startsWith(DATABASE_BACKUP.FILE_NAME_PREFIX)(fileName) && !keptFileNames.has(fileName)
         );
 
-        yield* Effect.forEach(olderBackupFileNames, (fileName) =>
-          fileSystem.remove(path.join(backupFolderPath, fileName))
+        yield* Effect.forEach(
+          olderBackupFileNames,
+          (fileName) => fileSystem.remove(path.join(backupFolderPath, fileName)),
+          {concurrency: "unbounded"}
         );
       });
 

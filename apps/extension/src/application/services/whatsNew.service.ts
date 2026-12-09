@@ -46,7 +46,9 @@ export class WhatsNewService extends Context.Service<WhatsNewService>()(
           )
         ];
 
-        return yield* Effect.forEach(newestFirstNotes, (notes) => makeWhatsNewRelease(notes));
+        return yield* Effect.forEach(newestFirstNotes, (notes) => makeWhatsNewRelease(notes), {
+          concurrency: "unbounded"
+        });
       });
 
       const isReleaseUnseen = Effect.fn("WhatsNewService.isReleaseUnseen")(function* (
@@ -110,7 +112,10 @@ export class WhatsNewService extends Context.Service<WhatsNewService>()(
       );
 
       const startAvailableVersionCheck = Effect.fn("WhatsNewService.startAvailableVersionCheck")(function* () {
-        yield* Effect.forkScoped(Effect.repeat(checkAvailableVersion(), Schedule.spaced(APP_RELEASES.CHECK_INTERVAL)));
+        yield* checkAvailableVersion().pipe(
+          Effect.repeat(Schedule.spaced(APP_RELEASES.CHECK_INTERVAL)),
+          Effect.forkScoped
+        );
       });
 
       const watchAvailableVersion = Effect.fn("WhatsNewService.watchAvailableVersion")(function* () {

@@ -178,9 +178,9 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       ) {
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
 
-        return Stream.concat(
-          Stream.fromEffect(readProjectLeftovers(projectListItem, true)),
-          Stream.fromEffect(pruneAndReadProjectLeftovers(projectListItem))
+        return readProjectLeftovers(projectListItem, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(pruneAndReadProjectLeftovers(projectListItem)))
         );
       });
 
@@ -205,8 +205,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         yield* tmuxInfraService.endFolderShell(removedWorktree.worktreePath);
         yield* showProjectInPlaceOfWorktree(projectPath, removedWorktree.worktreePath);
         const worktreeSessions = yield* sessionBaseService.findEntities({worktreePath: removedWorktree.worktreePath});
-        yield* Effect.forEach(worktreeSessions, (worktreeSession) =>
-          sessionBaseService.removeEntity(worktreeSession.id)
+        yield* Effect.forEach(
+          worktreeSessions,
+          (worktreeSession) => sessionBaseService.removeEntity(worktreeSession.id),
+          {concurrency: "unbounded"}
         );
       });
 
@@ -224,7 +226,8 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         const worktreeRemovals = Array.zip(chosenWorktrees, removeResults);
         yield* Effect.forEach(
           Array.filter(worktreeRemovals, ([, removeResult]) => Result.isSuccess(removeResult)),
-          ([removedWorktree]) => forgetRemovedWorktree(projectPath, removedWorktree)
+          ([removedWorktree]) => forgetRemovedWorktree(projectPath, removedWorktree),
+          {concurrency: "unbounded"}
         );
 
         return Array.map(
@@ -248,8 +251,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       const redrawProject = Effect.fn("WorktreeService.redrawProject")(
         function* (projectPath: ProjectPathValueObject) {
           const storedProjects = yield* projectBaseService.findEntities({path: projectPath});
-          yield* Effect.forEach(storedProjects, (storedProject) =>
-            projectBaseService.updateEntity(storedProject.id, {})
+          yield* Effect.forEach(
+            storedProjects,
+            (storedProject) => projectBaseService.updateEntity(storedProject.id, {}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catchTag("EntityNotFoundError", () => Effect.void)
@@ -269,8 +274,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
             request.branchNames.includes(leftoverBranch.branchName)
           );
           const keptWorktreeNames = yield* removeLeftoverWorktrees(projectListItem.path, chosenWorktrees);
-          const keptBranchNames = yield* Effect.forEach(chosenBranches, (chosenBranch) =>
-            deleteLeftoverBranch(projectListItem.path, chosenBranch)
+          const keptBranchNames = yield* Effect.forEach(
+            chosenBranches,
+            (chosenBranch) => deleteLeftoverBranch(projectListItem.path, chosenBranch),
+            {concurrency: "unbounded"}
           );
           yield* redrawProject(projectListItem.path);
           const keptNames = [...keptWorktreeNames, ...Array.flatten(keptBranchNames)];
@@ -328,9 +335,9 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       ) {
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
 
-        return Stream.concat(
-          Stream.fromEffect(readProjectBranches(projectListItem.path, true)),
-          Stream.fromEffect(fetchProjectBranches(projectListItem.path))
+        return readProjectBranches(projectListItem.path, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(fetchProjectBranches(projectListItem.path)))
         );
       });
 
@@ -340,7 +347,7 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         },
         (effect, _projectPath, branchName) =>
           Effect.catchTag(effect, "BranchFetchFailedError", () =>
-            Effect.asVoid(PubSub.publish(unfetchedBaseBranchNames, branchName))
+            unfetchedBaseBranchNames.pipe(PubSub.publish(branchName), Effect.asVoid)
           )
       );
 

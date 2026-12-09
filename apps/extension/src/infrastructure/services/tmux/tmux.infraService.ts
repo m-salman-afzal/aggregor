@@ -23,9 +23,9 @@ export class TmuxInfraService extends Context.Service<TmuxInfraService>()(
       const watchTmuxChangeHints = Effect.fn("TmuxInfraService.watchTmuxChangeHints")(function* () {
         const windowStateChanges = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidChangeWindowState);
         const closedTerminals = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidCloseTerminal);
-        const tmuxChangeHints = Stream.merge(
-          Stream.filter(windowStateChanges, (windowState) => windowState.focused),
-          closedTerminals
+        const tmuxChangeHints = windowStateChanges.pipe(
+          Stream.filter((windowState) => windowState.focused),
+          Stream.merge(closedTerminals)
         );
 
         yield* Stream.runForEach(tmuxChangeHints, () =>

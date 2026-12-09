@@ -168,7 +168,10 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       yield* registerGestures();
       const sessionAlerts = yield* sessionAlertController.watchSessionAlertsForSessionAlertsView;
 
-      yield* Effect.forkScoped(Stream.runForEach(sessionAlerts, (sessionAlert) => showSessionAlert(sessionAlert)));
+      yield* sessionAlerts.pipe(
+        Stream.runForEach((sessionAlert) => showSessionAlert(sessionAlert)),
+        Effect.forkScoped
+      );
 
       return {};
     })

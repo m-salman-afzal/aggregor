@@ -37,11 +37,9 @@ export class AgentService extends Context.Service<AgentService>()(
         installedAgents: readonly AgentEntity[],
         agentId: AgentIdValueObject
       ) {
-        return yield* Effect.fromResult(
-          Result.fromOption(
-            Array.findFirst(installedAgents, (installedAgent) => installedAgent.id === agentId),
-            () => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})
-          )
+        return yield* Array.findFirst(installedAgents, (installedAgent) => installedAgent.id === agentId).pipe(
+          Result.fromOption(() => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})),
+          Effect.fromResult
         );
       });
 

@@ -67,10 +67,11 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
             String.includes(SESSION_ID_VARIABLE)(resumeArgument) ||
             String.includes(AGENT_SESSION_ID_VARIABLE)(resumeArgument)
         );
-        const resumeArgument = yield* Effect.fromResult(
-          Result.fromOption(conversationIdArgument, () =>
+        const resumeArgument = yield* conversationIdArgument.pipe(
+          Result.fromOption(() =>
             SessionDomainServiceErrors.AgentConversationIdNotFoundError.make({agentName: agent.name})
-          )
+          ),
+          Effect.fromResult
         );
 
         return yield* fillInVariables(resumeArgument, agent, session);
@@ -84,8 +85,10 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
 
         return LaunchPlanValueObjectSchema.make({
           command: agent.command,
-          commandArguments: yield* Effect.forEach(agentArguments, (agentArgument) =>
-            fillInVariables(agentArgument, agent, session)
+          commandArguments: yield* Effect.forEach(
+            agentArguments,
+            (agentArgument) => fillInVariables(agentArgument, agent, session),
+            {concurrency: "unbounded"}
           ),
           environmentVariables: agent.environmentVariables
         });
@@ -123,11 +126,14 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
         const names = [agent.name, agent.command, projectName];
         const lowercaseNames = new Set(Array.map(names, String.toLowerCase));
         const agentTitles = Array.filter([session.reportedTitle, session.terminalTitle], Predicate.isNotUndefined);
-        const cleanedTitles = yield* Effect.forEach(agentTitles, (agentTitle) =>
-          Effect.map(
-            dropNamesAtEnds(String.replace(STATUS_MARKS_AT_ENDS, "")(agentTitle), names),
-            String.replace(STATUS_MARKS_AT_ENDS, "")
-          )
+        const cleanedTitles = yield* Effect.forEach(
+          agentTitles,
+          (agentTitle) =>
+            Effect.map(
+              dropNamesAtEnds(String.replace(STATUS_MARKS_AT_ENDS, "")(agentTitle), names),
+              String.replace(STATUS_MARKS_AT_ENDS, "")
+            ),
+          {concurrency: "unbounded"}
         );
         const sessionTitle = Array.findFirst(
           cleanedTitles,
@@ -138,8 +144,9 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
             !START_TIME_TITLE.test(title)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(sessionTitle, () => SessionDomainServiceErrors.SessionTitleNotFoundError.make())
+        return yield* sessionTitle.pipe(
+          Result.fromOption(() => SessionDomainServiceErrors.SessionTitleNotFoundError.make()),
+          Effect.fromResult
         );
       });
 
