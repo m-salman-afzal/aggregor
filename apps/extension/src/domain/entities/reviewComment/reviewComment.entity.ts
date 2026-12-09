@@ -6,6 +6,9 @@ export class ReviewCommentEntity extends BaseEntity.extend<ReviewCommentEntity>(
   body: Schema.String,
   endLine: Schema.Int,
   filePath: Schema.String,
+  fileVersionDocumentUri: Schema.optional(Schema.String),
+  fileVersionLinesText: Schema.optional(Schema.String),
+  fileVersionName: Schema.optional(Schema.String),
   startLine: Schema.Int
 }) {
   public get lineRange(): string {

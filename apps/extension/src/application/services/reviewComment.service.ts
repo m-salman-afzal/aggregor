@@ -13,6 +13,7 @@ import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
 import type {
   AddReviewCommentRequestDto,
+  DiscardSessionReviewCommentsRequestDto,
   EditReviewCommentRequestDto,
   MoveReviewCommentRequestDto,
   RemoveReviewCommentRequestDto,
@@ -49,6 +50,9 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
           body: reviewComment.body,
           endLine: reviewComment.endLine,
           filePath: reviewComment.filePath,
+          fileVersionDocumentUri: reviewComment.fileVersionDocumentUri,
+          fileVersionLinesText: reviewComment.fileVersionLinesText,
+          fileVersionName: reviewComment.fileVersionName,
           reviewCommentId: reviewComment.id,
           startLine: reviewComment.startLine
         });
@@ -86,6 +90,9 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
           body: request.body,
           endLine: request.endLine,
           filePath: request.filePath,
+          fileVersionDocumentUri: request.fileVersionDocumentUri,
+          fileVersionLinesText: request.fileVersionLinesText,
+          fileVersionName: request.fileVersionName,
           startLine: request.startLine
         });
       });
@@ -186,24 +193,24 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
           )
       );
 
-      const findSentReviewComments = Effect.fn("ReviewCommentService.findSentReviewComments")(function* (
+      const findSessionReviewComments = Effect.fn("ReviewCommentService.findSessionReviewComments")(function* (
         targetSession: SessionEntity,
         pendingReviewComments: readonly ReviewCommentEntity[]
       ) {
-        const sentReviewComments = yield* reviewCommentDomainService.findReviewCommentsInFolder(
+        const sessionReviewComments = yield* reviewCommentDomainService.findReviewCommentsInFolder(
           pendingReviewComments,
           targetSession.workingFolderPath
         );
-        if (sentReviewComments.length === 0) return yield* ReviewCommentServiceErrors.NoReviewCommentsError.make();
+        if (sessionReviewComments.length === 0) return yield* ReviewCommentServiceErrors.NoReviewCommentsError.make();
 
-        return sentReviewComments;
+        return sessionReviewComments;
       });
 
       const sendFolderReviewComments = Effect.fn("ReviewCommentService.sendFolderReviewComments")(function* (
         targetSession: SessionEntity,
         pendingReviewComments: readonly ReviewCommentEntity[]
       ) {
-        const sentReviewComments = yield* findSentReviewComments(targetSession, pendingReviewComments);
+        const sentReviewComments = yield* findSessionReviewComments(targetSession, pendingReviewComments);
         yield* Effect.annotateCurrentSpan({
           sentReviewCommentCount: sentReviewComments.length,
           sessionId: targetSession.id
@@ -233,8 +240,26 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
         Effect.catchTag("EntityNotFoundError", () => Effect.void)
       );
 
+      const discardSessionReviewComments = Effect.fn("ReviewCommentService.discardSessionReviewComments")(
+        function* (request: DiscardSessionReviewCommentsRequestDto) {
+          const targetSession = yield* sessionBaseService.findEntityById(request.sessionId);
+          const pendingReviewComments = yield* findPendingReviewComments();
+          const discardedReviewComments = yield* findSessionReviewComments(targetSession, pendingReviewComments);
+          yield* Effect.annotateCurrentSpan({
+            discardedReviewCommentCount: discardedReviewComments.length,
+            sessionId: targetSession.id
+          });
+
+          yield* Effect.forEach(discardedReviewComments, (discardedReviewComment) =>
+            reviewCommentBaseService.removeEntity(discardedReviewComment.id)
+          );
+        },
+        Effect.catchTags({EntityNotFoundError: () => Effect.void, NoReviewCommentsError: () => Effect.void})
+      );
+
       return {
         addReviewComment,
+        discardSessionReviewComments,
         editReviewComment,
         listReviewComments: listReviewComments(),
         moveReviewComment,

@@ -15,6 +15,7 @@ import {
   ImportIcon,
   ListPlusIcon,
   LinkIcon,
+  MessageSquareXIcon,
   PaletteIcon,
   PencilIcon,
   PlusIcon,
@@ -31,6 +32,7 @@ import {APP_COMMANDS, APP_LABELS} from "@pkg/constants/src/app.constant.ts";
 import {LEFTOVER_LABELS, WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
 import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_LABELS} from "@pkg/constants/src/project.constant.ts";
+import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW} from "@pkg/constants/src/sessionsView.constant.ts";
 import {VSCODE_LOOK_COMMANDS, VSCODE_LOOK_LABELS} from "@pkg/constants/src/settings.constant.ts";
@@ -117,6 +119,12 @@ export const ROW_ACTIONS = {
     label: LEFTOVER_LABELS.CLEAN_UP
   },
   COPY_SESSION_ID: {commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID, icon: CopyIcon, label: "Copy Session ID"},
+  DISCARD_REVIEW_COMMENTS: {
+    commandId: REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
+    icon: MessageSquareXIcon,
+    isDestructive: true,
+    label: "Discard Comments"
+  },
   IMPORT_SESSIONS: {commandId: SESSION_COMMANDS.IMPORT, icon: ImportIcon, label: SESSION_IMPORT_LABELS.MENU},
   INSTALL_AGENT_SKILL: {
     commandId: AGENT_SKILL_COMMANDS.INSTALL,

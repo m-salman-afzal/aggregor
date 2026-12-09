@@ -7,9 +7,10 @@ Commenting on code lines, and sending the comments to a session's agent.
 - **Problem:** telling an agent what to change in its work meant copying a path, its line numbers and a remark into the
   agent's prompt, once per remark. Orca, Conductor and Warp let the user comment on a diff's lines and send the batch.
 - **Decision:** VS Code's Comments API (`comments.createCommentController`), with no UI of our own: the `+` beside a
-  line, in an editor and on the changed side of a diff, a range by dragging it, the thread's box, the Comments panel
-  that lists every thread and, in an editor, Add Comment on Current Selection (Ctrl+K Ctrl+Alt+C) are VS Code's. Any
-  `file:` document takes comments, which covers a file and the changed side of its diff.
+  line, in an editor and on both sides of a diff, a range by dragging it, the thread's box, the Comments panel that
+  lists every thread and, in an editor, Add Comment on Current Selection (Ctrl+K Ctrl+Alt+C) are VS Code's. A `file:`
+  document takes comments, which covers a file and the changed side of its diff, and so does a `git:` document, the
+  other side (see "A comment on another version of a file names the version and quotes its lines").
 - **Solution:** `ReviewCommentsView` (`presentation/views/reviewComments/`) owns the comment controller and draws one
   thread per `ReviewCommentDto`: every pending comment when the window starts, then each change
   `ReviewCommentService.watchReviewCommentChanges` streams, so a comment added, edited, deleted or sent in any window
@@ -21,12 +22,57 @@ Commenting on code lines, and sending the comments to a session's agent.
   then disposes VS Code's draft thread; and Edit and Cancel, which only switch a comment between reading and editing.
 - **Alternatives considered:**
   - A list in the Sessions webview, or decorations of our own: both rebuild what the Comments API ships.
-  - Comments on a diff's original side: its lines number the old version of the file, which the agent can't open.
   - Comments on the agent's reply: the reply is a terminal's text, and no stable API reads a terminal's selection or
     puts a comment there. T3 Code turned the same feature down as "copy and paste already covers this". Opening the
     reply from the agent's transcript as a read-only document, where the same thread works, is the way if it is wanted.
   - The controller taking every button's command: nothing below the view may touch VS Code's draft thread or a comment's
     editing mode, and a controller only decodes its input and calls one service.
+
+## A comment on another version of a file names the version and quotes its lines
+
+- **Problem:** a diff's left side shows the file as it was, in HEAD or the index, and a remark about a line that was
+  removed or changed belongs there, but only the right side took comments. The left side's line numbers are the old
+  version's, so `cite:` with a path and lines alone would point the agent at other code in the file it reads.
+- **Decision:** a `git:` document, the Git extension's document for a file as in HEAD, the index or a commit, takes
+  comments as a `file:` one does. Such a comment is sent with its version named after the lines and the commented lines
+  quoted under them, so the agent reads the code the remark is about without opening the old version, and knows the line
+  numbers are that version's:
+
+  ```text
+  cite: apps/extension/src/application/services/session.service.ts:374-375 (as in the index)
+  > if (session.lifecycle === SESSION_LIFECYCLES.ARCHIVED) return;
+  > yield* stopSessionAgent(session);
+  why did this guard go?
+  ```
+
+  The version is named, not the side: the same document is the left side of a file's changes and the right side of its
+  staged changes. The view works the name out when the comment is added, since it alone sees VS Code's documents, and
+  hands it over with the request, as it does a thread's moved lines; nothing below the view knows the form of the Git
+  extension's URI.
+
+- **Solution:** three nullable columns on `reviewComments`, set together and only for such a comment, in the
+  `add_review_comment_file_version` migration: `fileVersionDocumentUri`, the document's URI as VS Code gave it,
+  `fileVersionName` and `fileVersionLinesText`. `ReviewCommentsView` offers the `+` on `file:` and `git:` documents; on
+  Add Comment for a `git:` one it reads the name from the URI's query (`HEAD`; "the index" for the Git extension's `~`
+  and empty reference; a commit's or branch's own reference; "another version" when the query doesn't decode) and the
+  lines' text from the document, and draws the saved comment's thread on the stored URI.
+  `ReviewCommentDomainService.formatReviewPromptBlock` adds the name and the quoted lines. `filePath` is still the
+  file's path, so the comment counts and is sent with its session's folder. Its limits: the thread shows only on that
+  document, so one made on a file's changes shows whenever those changes are open, and one made on a commit's diff only
+  in that commit's diff; the document can't be edited, so the thread's lines are never moved, and once HEAD or the index
+  moves the thread sits on the same line numbers of the new text, while the quoted lines keep what the comment was
+  about; and a diff shown inline has no editor for its left side, so the `+` there needs the side-by-side view, which VS
+  Code leaves for the inline one while the editor is narrow (`diffEditor.useInlineViewWhenSpaceIsLimited`).
+- **Alternatives considered:**
+  - No comments on a diff's original side, the first choice, since its lines number a version the agent can't open: with
+    the lines quoted the agent doesn't have to open it.
+  - The old lines mapped to the working file's through the diff: a removed line has no line there.
+  - The lines quoted under every comment: still too long a prompt for a `file:` comment, whose lines the agent can open.
+  - The name worked out from the stored URI when the comments are sent, which saves a column: a send runs below the
+    view, so the domain or a port would have to know the Git extension's URI.
+  - The URI built again from the path and the reference rather than stored: VS Code shows a thread only on the exact
+    URI, which the Git extension builds and can add to, and a thread on any other URI is silently not shown.
+  - Documents other extensions show a file's version in, such as GitLens' or GitHub Pull Requests': none asked for.
 
 ## VS Code's comment defaults that Aggregor changes
 
@@ -170,3 +216,23 @@ Commenting on code lines, and sending the comments to a session's agent.
     there for.
   - Starting a stopped agent and pasting once it is up: the paste has to wait for the agent's prompt box, a piece of
     work of its own.
+
+## A session's row discards its pending comments
+
+- **Problem:** comments the user no longer wanted to send could only be deleted one thread at a time, in each file they
+  sat in, and until then the row kept counting them and a click on the count still sent them.
+- **Decision:** Discard Comments in a session's menu, only while its row counts comments. It deletes the comments under
+  the session's working folder at once, with no question: the set the row counts and its click sends. The row names the
+  folder, as it names the target of a send, and the item is red, as Remove is.
+- **Solution:** `ROW_ACTIONS.DISCARD_REVIEW_COMMENTS` in the webview runs `aggregorApp.discardSessionReviewComments`
+  with the row's session id; `SESSIONS_WEBVIEW_COMMANDS` lists the command, `ReviewCommentController` registers it and
+  `ReviewCommentService.discardSessionReviewComments` removes each comment as Delete does, so every window's threads go
+  through `watchReviewCommentChanges`. With nothing to discard it ends quietly. Every session in the folder loses the
+  comments, since they share them.
+- **Alternatives considered:**
+  - A question first, naming how many comments and the session, as it was first built: a second click for an action
+    already picked by name from the menu.
+  - An Undo after: the rows are only marked deleted, so it could be built, but nothing else restores one.
+  - A second button on the row's number: a small target beside the one that sends.
+  - A command in the Command Palette or on a thread's title bar: neither names a session, so it would discard every
+    folder's comments or need a picker.

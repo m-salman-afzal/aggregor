@@ -6,6 +6,10 @@ import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObjec
 const FOLDER_PATH_SEPARATOR = "/";
 const REVIEW_PROMPT_CITE_PREFIX = "cite: ";
 const REVIEW_PROMPT_LINE_RANGE_SEPARATOR = ":";
+const REVIEW_PROMPT_FILE_VERSION_PREFIX = " (as in ";
+const REVIEW_PROMPT_FILE_VERSION_SUFFIX = ")";
+const REVIEW_PROMPT_QUOTED_LINE_PREFIX = "> ";
+const FILE_VERSION_LINE_BREAK = /\r?\n/u;
 const REVIEW_PROMPT_LINE_SEPARATOR = "\n";
 const REVIEW_PROMPT_BLOCK_SEPARATOR = "\n\n";
 const REVIEW_PROMPT_HEADER = "\n-----Answer/Fix the following:\n";
@@ -31,14 +35,35 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
         );
       });
 
+      const formatFileVersionCiteSuffix = Effect.fn("ReviewCommentDomainService.formatFileVersionCiteSuffix")(
+        function* (reviewComment: ReviewCommentEntity) {
+          return reviewComment.fileVersionName === undefined
+            ? ""
+            : `${REVIEW_PROMPT_FILE_VERSION_PREFIX}${reviewComment.fileVersionName}${REVIEW_PROMPT_FILE_VERSION_SUFFIX}`;
+        }
+      );
+
+      const formatQuotedFileVersionLines = Effect.fn("ReviewCommentDomainService.formatQuotedFileVersionLines")(
+        function* (reviewComment: ReviewCommentEntity) {
+          if (reviewComment.fileVersionLinesText === undefined) return [];
+
+          return Array.map(
+            String.split(FILE_VERSION_LINE_BREAK)(reviewComment.fileVersionLinesText),
+            (fileVersionLine) => `${REVIEW_PROMPT_QUOTED_LINE_PREFIX}${fileVersionLine}`
+          );
+        }
+      );
+
       const formatReviewPromptBlock = Effect.fn("ReviewCommentDomainService.formatReviewPromptBlock")(function* (
         reviewComment: ReviewCommentEntity,
         folderPath: ProjectPathValueObject
       ) {
         const relativeFilePath = String.slice(`${folderPath}${FOLDER_PATH_SEPARATOR}`.length)(reviewComment.filePath);
-        const citeLine = `${REVIEW_PROMPT_CITE_PREFIX}${relativeFilePath}${REVIEW_PROMPT_LINE_RANGE_SEPARATOR}${reviewComment.lineRange}`;
+        const fileVersionCiteSuffix = yield* formatFileVersionCiteSuffix(reviewComment);
+        const citeLine = `${REVIEW_PROMPT_CITE_PREFIX}${relativeFilePath}${REVIEW_PROMPT_LINE_RANGE_SEPARATOR}${reviewComment.lineRange}${fileVersionCiteSuffix}`;
+        const quotedFileVersionLines = yield* formatQuotedFileVersionLines(reviewComment);
 
-        return `${citeLine}${REVIEW_PROMPT_LINE_SEPARATOR}${reviewComment.body}`;
+        return Array.join([citeLine, ...quotedFileVersionLines, reviewComment.body], REVIEW_PROMPT_LINE_SEPARATOR);
       });
 
       const formatReviewPrompt = Effect.fn("ReviewCommentDomainService.formatReviewPrompt")(function* (

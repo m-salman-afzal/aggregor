@@ -1,5 +1,6 @@
 export const REVIEW_COMMENT_COMMANDS = {
   ADD: "aggregorApp.addReviewComment",
+  DISCARD_SESSION_COMMENTS: "aggregorApp.discardSessionReviewComments",
   EDIT: "aggregorApp.editReviewComment",
   MOVE: "aggregorApp.moveReviewComment",
   REMOVE: "aggregorApp.removeReviewComment",
@@ -15,15 +16,19 @@ export const REVIEW_COMMENTS_VIEW_GESTURES = {
 
 export const REVIEW_COMMENTS_VIEW = {
   AUTHOR_NAME: "You",
-  COMMENTABLE_URI_SCHEME: "file",
   CONTROLLER_ID: "aggregorApp.reviewComments",
   CONTROLLER_LABEL: "Aggregor",
   DRAFT_PLACEHOLDER: "Comment for the session's agent",
   DRAFT_PROMPT: "Comment for the session's agent",
+  FILE_URI_SCHEME: "file",
+  GIT_INDEX_REFERENCES: ["", "~"],
+  GIT_URI_SCHEME: "git",
+  INDEX_FILE_VERSION_NAME: "the index",
   LINE_BREAK: "\n",
   // Past any line's end, where VS Code cuts a range off, so a thread's highlight covers its last line whole.
   LINE_END_CHARACTER: 1_000_000,
-  MOVED_LINES_SAVE_DELAY: "500 millis"
+  MOVED_LINES_SAVE_DELAY: "500 millis",
+  UNKNOWN_FILE_VERSION_NAME: "another version"
 } as const;
 
 export const REVIEW_COMMENT_ERRORS = {
