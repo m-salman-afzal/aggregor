@@ -195,25 +195,35 @@ export class SessionService extends Context.Service<SessionService>()(
         });
       });
 
-      const findBaseBranchName = Effect.fn("SessionService.findBaseBranchName")(function* (
+      const findStartPoint = Effect.fn("SessionService.findStartPoint")(function* (
         projectPath: ProjectPathValueObject,
         chosenBaseBranchName: string | undefined
       ) {
         return chosenBaseBranchName === undefined
+          ? GIT_COMMAND.HEAD_START_POINT
+          : yield* worktreeService.findLatestStartPoint(projectPath, chosenBaseBranchName);
+      });
+
+      // The diff stats count from the start point, so a session started from origin's copy counts from origin's copy.
+      const findBaseBranchName = Effect.fn("SessionService.findBaseBranchName")(function* (
+        projectPath: ProjectPathValueObject,
+        startPoint: string
+      ) {
+        return startPoint === GIT_COMMAND.HEAD_START_POINT
           ? yield* Effect.result(worktreeInfraService.readBranchName(projectPath))
-          : Result.succeed(chosenBaseBranchName);
+          : Result.succeed(startPoint);
       });
 
       const createProjectWorktree = Effect.fn("SessionService.createProjectWorktree")(function* (
         worktreeDraft: SessionWorktreeDraft,
-        chosenBaseBranchName: string | undefined
+        startPoint: string
       ) {
         const worktreeName = yield* worktreeDomainService.getWorktreeName(worktreeDraft.sessionName);
 
         return yield* worktreeInfraService.createWorktree({
           branchName: yield* worktreeDomainService.getWorktreeBranchName(worktreeName),
           projectPath: worktreeDraft.project.path,
-          startPoint: chosenBaseBranchName === undefined ? GIT_COMMAND.HEAD_START_POINT : chosenBaseBranchName,
+          startPoint,
           worktreeName,
           worktreesFolderName: yield* worktreeDomainService.getWorktreesFolderName(
             worktreeDraft.projectName,
@@ -244,15 +254,27 @@ export class SessionService extends Context.Service<SessionService>()(
         });
       });
 
-      // The files are listed while git makes the worktree; as a Result, so a failed listing can't end git midway.
+      const createWorktreeFromStartPoint = Effect.fn("SessionService.createWorktreeFromStartPoint")(function* (
+        worktreeDraft: SessionWorktreeDraft,
+        chosenBaseBranchName: string | undefined
+      ) {
+        const startPoint = yield* findStartPoint(worktreeDraft.project.path, chosenBaseBranchName);
+        yield* Effect.annotateCurrentSpan({startPoint});
+
+        return {
+          baseBranchNameResult: yield* findBaseBranchName(worktreeDraft.project.path, startPoint),
+          sessionWorktree: yield* createProjectWorktree(worktreeDraft, startPoint)
+        };
+      });
+
+      // The files are listed while git fetches and makes the worktree; as a Result, so a failed listing can't end git midway.
       const createSessionWorktree = Effect.fn("SessionService.createSessionWorktree")(function* (
         worktreeDraft: SessionWorktreeDraft,
         chosenBaseBranchName: string | undefined
       ) {
-        const baseBranchNameResult = yield* findBaseBranchName(worktreeDraft.project.path, chosenBaseBranchName);
-        const [sessionWorktree, includedFilePathsResult] = yield* Effect.all(
+        const [createdWorktree, includedFilePathsResult] = yield* Effect.all(
           [
-            createProjectWorktree(worktreeDraft, chosenBaseBranchName),
+            createWorktreeFromStartPoint(worktreeDraft, chosenBaseBranchName),
             Effect.result(
               worktreeInfraService.listIncludedFiles({
                 filePatterns: worktreeDraft.project.settings.filesToCopy,
@@ -262,12 +284,12 @@ export class SessionService extends Context.Service<SessionService>()(
           ],
           {concurrency: "unbounded"}
         );
-        yield* copyListedFiles(worktreeDraft.project, sessionWorktree, includedFilePathsResult);
+        yield* copyListedFiles(worktreeDraft.project, createdWorktree.sessionWorktree, includedFilePathsResult);
 
         const sessionWorkingTree: SessionWorkingTree = {
-          baseBranchName: Result.getOrUndefined(baseBranchNameResult),
+          baseBranchName: Result.getOrUndefined(createdWorktree.baseBranchNameResult),
           setupScript: worktreeDraft.project.settings.setupScript,
-          worktreePath: sessionWorktree.worktreePath
+          worktreePath: createdWorktree.sessionWorktree.worktreePath
         };
 
         return sessionWorkingTree;

@@ -1,4 +1,4 @@
-import {Array, Context, Effect, Layer, Result, Schema, Stream} from "effect";
+import {Array, Context, Effect, Layer, PubSub, Result, Schema, Stream, String} from "effect";
 import {Path} from "effect/Path";
 
 import {WorktreeDomainService} from "@/domainServices/worktree.domainService.ts";
@@ -11,6 +11,7 @@ import {IWorktreeInfraService} from "@/interfaces/worktree.infraService.interfac
 import {BaseService} from "@/services/base.service.ts";
 import {ProjectService} from "@/services/project.service.ts";
 import {SESSION_LIFECYCLES} from "@/valueObjects/sessionLifecycle.valueObject.ts";
+import {GIT_COMMAND} from "@pkg/constants/src/git.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
 import type {ProjectListItemDto} from "@/dtos/project.dto.ts";
@@ -48,6 +49,7 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       const baseService = yield* BaseService;
       const projectBaseService = yield* baseService.makeForRepository(projectRepository);
       const sessionBaseService = yield* baseService.makeForRepository(sessionRepository);
+      const unfetchedBaseBranchNames = yield* PubSub.unbounded<string>();
 
       const findUsedWorktreePaths = Effect.fn("WorktreeService.findUsedWorktreePaths")(function* (
         runningSessionIds: ReadonlySet<EntityIdValueObject>
@@ -332,11 +334,47 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         );
       });
 
+      const fetchBaseBranch = Effect.fn("WorktreeService.fetchBaseBranch")(
+        function* (projectPath: ProjectPathValueObject, branchName: string) {
+          yield* worktreeInfraService.fetchBranch(projectPath, branchName);
+        },
+        (effect, _projectPath, branchName) =>
+          Effect.catchTag(effect, "BranchFetchFailedError", () =>
+            Effect.asVoid(PubSub.publish(unfetchedBaseBranchNames, branchName))
+          )
+      );
+
+      // Origin's copy after fetching it, unless the local branch has commits origin lacks; one origin lacks stays local.
+      const findLatestStartPoint = Effect.fn("WorktreeService.findLatestStartPoint")(function* (
+        projectPath: ProjectPathValueObject,
+        chosenBaseBranchName: string
+      ) {
+        const isRemoteChoice = String.startsWith(GIT_COMMAND.ORIGIN_BRANCH_PREFIX)(chosenBaseBranchName);
+        const branchName = isRemoteChoice
+          ? String.slice(GIT_COMMAND.ORIGIN_BRANCH_PREFIX.length)(chosenBaseBranchName)
+          : chosenBaseBranchName;
+        const remoteBranchName = `${GIT_COMMAND.ORIGIN_BRANCH_PREFIX}${branchName}`;
+        if (!isRemoteChoice && !(yield* worktreeInfraService.hasRemoteBranch(projectPath, branchName)))
+          return chosenBaseBranchName;
+        yield* fetchBaseBranch(projectPath, branchName);
+        if (isRemoteChoice) return remoteBranchName;
+        const isLocalBranchBehind = yield* worktreeInfraService.isBranchMergedIntoReference(
+          projectPath,
+          branchName,
+          remoteBranchName
+        );
+        yield* Effect.annotateCurrentSpan({isLocalBranchBehind});
+
+        return isLocalBranchBehind ? remoteBranchName : branchName;
+      });
+
       return {
         cleanUpProjectLeftovers,
+        findLatestStartPoint,
         listProjectBranches,
         listProjectLeftovers,
-        removeSessionWorktree
+        removeSessionWorktree,
+        unfetchedBaseBranchNames: Stream.fromPubSub(unfetchedBaseBranchNames)
       };
     })
   }
