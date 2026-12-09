@@ -18,7 +18,10 @@ export const useSessionBranches = (props: UseSessionBranchesProps) => {
   return {
     hasBranchList:
       props.sessionListItem.branches.length > 1 ||
-      props.sessionListItem.branches.some((sessionBranch) => sessionBranch.pullRequest !== undefined),
+      props.sessionListItem.branches.some(
+        (sessionBranch) =>
+          sessionBranch.pullRequest !== undefined || sessionBranch.pullRequestLookupProblem !== undefined
+      ),
     isBranchListOpen,
     openBranchPullRequest,
     setIsBranchListOpen

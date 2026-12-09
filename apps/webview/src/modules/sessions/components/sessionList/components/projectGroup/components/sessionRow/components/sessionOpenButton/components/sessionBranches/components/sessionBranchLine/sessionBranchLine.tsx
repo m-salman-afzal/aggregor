@@ -11,7 +11,7 @@ interface SessionBranchLineProps {
 
 export const SessionBranchLine = (props: SessionBranchLineProps) =>
   props.sessionBranch.pullRequest === undefined ? (
-    <div className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5">
+    <div className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5" title={props.sessionBranch.pullRequestLookupProblem}>
       <SessionBranchPullRequestRow sessionBranch={props.sessionBranch} />
       <SessionBranchNameRow sessionBranch={props.sessionBranch} />
     </div>

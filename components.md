@@ -229,7 +229,8 @@ heading there. Update this file in the same commit as a change that adds, remove
   `git remote prune origin`, `git symbolic-ref refs/remotes/origin/HEAD` for the base branch,
   `git merge-base --is-ancestor` and `git branch -D`, and for a worktree session's row `git merge-base`,
   `git diff --numstat` and `git ls-files --others --exclude-standard`
-  (`infrastructure/services/git/worktree.infraService.ts`).
+  (`infrastructure/services/git/worktree.infraService.ts`); `git config --get http.proxy` for the proxy gh runs with
+  (`infrastructure/services/gitHubCli/gitHubCli.infraService.ts`).
 - **Why:** the Git extension's API reaches only repositories open in Source Control, and opening each project's would
   list them all there; the command line works on any project's folder.
 - **Alternatives:** the Git extension's `createWorktree` and `state.worktrees` (see `decisions/sessions/worktrees.md`).
@@ -238,10 +239,11 @@ heading there. Update this file in the same commit as a change that adds, remove
 
 - **What it is:** GitHub's own command line, `gh`, the one the user has on `PATH`; Aggregor never ships one.
 - **What we use:** `gh pr view ‹branch› --json number,url,state,isDraft,title`, run in a worktree session's folder, for
-  the pull request on its row; its exit code 4 for signed out. When it is missing, the notice that checks tmux too runs
-  the system package manager's install command (`brew`, `apt-get`, `dnf`, `pacman`, `zypper` or `apk`) in a terminal;
-  signed out, a notice runs `gh auth login` there (`infrastructure/services/gitHubCli/gitHubCli.infraService.ts`, with
-  gh's JSON read by `gitHubCli.transformer.ts`).
+  the pull request on its row; its exit code 4 for signed out and its `no pull requests found` for a branch without one;
+  `HTTPS_PROXY`, which it gets from the folder's git `http.proxy`. When it is missing, the notice that checks tmux too
+  runs the system package manager's install command (`brew`, `apt-get`, `dnf`, `pacman`, `zypper` or `apk`) in a
+  terminal; signed out, a notice runs `gh auth login` there
+  (`infrastructure/services/gitHubCli/gitHubCli.infraService.ts`, with gh's JSON read by `gitHubCli.transformer.ts`).
 - **Why:** gh already holds the user's GitHub sign-in, hosts and remotes, so Aggregor asks for no token or scope of its
   own, as Orca, Crystal, Superset and Vibe Kanban do.
 - **Alternatives:** "A worktree session's row shows its branch's pull request, found with gh" and "A missing or

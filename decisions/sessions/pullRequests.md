@@ -25,8 +25,8 @@ A session's branches and their pull requests on its row, and opening them.
     that worktree through `pullRequestChangedFolderPaths`.
   - Every branch is looked up again when the window regains focus, at most once in 30 seconds, and each of a session's
     branches when its turn ends, which `PullRequestService` reads as a new status change to finished or idle.
-  - gh's exit code 4 is signed out, a failed start is gh missing, and anything else (no pull request, no GitHub remote,
-    no repository) shows nothing, with gh's stderr on the lookup's span.
+  - gh's exit code 4 is signed out, and its `no pull requests found` is a branch without one; any other failure is a
+    lookup that got no answer (see "A lookup that got no answer says so" below), with gh's stderr on the lookup's span.
   - `aggregorApp.openSessionPullRequest` takes the session and, for a branch other than the checked-out one, the
     branch's name (`OpenSessionPullRequestRequestDto.branchName`). It asks for the folder and reference the row's draw
     looked up, since the cache never waits for gh.
@@ -39,6 +39,45 @@ A session's branches and their pull requests on its row, and opening them.
   the row's button as an overlay; a root session showing only a linked pull request (the earlier decision), since its
   project's checked-out branch is every root session's, which hid the pull request of the branch a root session works
   on; leaving the project's default branch out for root sessions, which hides a release pull request.
+
+## A lookup that got no answer says so, in place of "No pull request"
+
+- **Problem:** every failed lookup read as a branch without a pull request, so the branch card said "No pull request"
+  under a branch whose pull request was open: GitHub had refused gh's call from an address outside the organization's IP
+  allow list, and the reason sat only on the lookup's span.
+- **Decision:** only gh's own `no pull requests found` is a branch without a pull request. Any other failure (gh's exit
+  code 1 with other words, signed out, gh that can't start, a folder that is gone, 15 seconds without an answer) is a
+  failed lookup, and its branch reads "Couldn't check pull request" in the card, with the failure's own words as the
+  line's tooltip. The card says what is known: a pull request, none, or that nobody could ask.
+- **Solution:** `IGitHubCliInfraServiceErrors.PullRequestLookupFailedError` carries the `reason`: gh's stderr, or the
+  message of the failed start or the timeout. `GitHubCliInfraService.failPullRequestLookup` tells the two failures apart
+  by `GITHUB_CLI.NO_PULL_REQUEST_OUTPUT`, and the cache keeps either, so a changed reason redraws the folder's rows.
+  `SessionService.findPullRequestField` puts the reason on the row and on each branch as `pullRequestLookupProblem`, and
+  a session whose only branch has one gets its card too. Open Pull Request on such a branch shows the reason in its
+  error message. The row itself shows nothing for it, so a root session with one branch, whose row has no branch name to
+  point at, has no card to open.
+- **Alternatives considered:** every failure as no pull request (the earlier decision), which was silent on the row but
+  read as GitHub's answer once the card spelled it out; no GitHub remote and no repository counted as no pull request
+  too, three more of gh's sentences to match for folders that can't have one, where "Couldn't check" with gh's reason is
+  still true; a notification per failed lookup, which a dropped VPN would raise for every branch at once.
+
+## gh goes through the folder's git proxy
+
+- **Problem:** a project behind a proxy, such as an organization with an IP allow list reached through a VPN's SOCKS
+  proxy, sets it for git in a git config, often scoped to a folder with `includeIf`. gh reads no git config and takes a
+  proxy only from `HTTPS_PROXY`, which a shell function or profile sets for a typed `gh`. Aggregor starts the `gh`
+  binary itself, so its lookups left on the direct connection and were refused, while git worked in the same folder.
+- **Decision:** each gh run gets the folder's git `http.proxy` as `HTTPS_PROXY`, so gh reaches GitHub the way git
+  already does there, with nothing to set in Aggregor. A folder without one runs gh with the extension host's
+  environment, as before.
+- **Solution:** `GitHubCliInfraService.readGitProxyEnvironment` runs `git -C ‹folder› config --get http.proxy` before
+  each `gh pr view` and `gh pr list`, about 3 ms beside gh's 700, and never fails: no setting, no git or no folder is no
+  proxy. Nothing is cached, so a changed config counts at the next lookup. The span says only whether a proxy was set
+  (`hasGitProxy`), since its URL can hold a password. It reads `http.proxy` alone, not `http.‹url›.proxy`.
+- **Alternatives considered:** a setting that holds gh's environment, one more thing to keep in step with the git
+  config; running gh through the user's login shell so its functions apply, a shell start per lookup and a different
+  result per shell; VS Code's `http.proxy` setting, which is the window's and not the folder's; reading the proxy once
+  per folder, a second cache to refresh for 3 ms a lookup.
 
 ## A session's branches are the ones its folder had checked out since it started
 
@@ -105,8 +144,8 @@ A session's branches and their pull requests on its row, and opening them.
 - **Problem:** with gh signed out, no pull request ever shows, and nothing would say why.
 - **Decision:** the first lookup that meets exit code 4 raises an information notification, once per window, whose
   **Sign In** runs `gh auth login` in the setup terminal. A gh missing from `PATH` is the startup check's to report (see
-  [requiredTools.md](requiredTools.md)); a lookup that can't run gh, or runs in a folder deleted since, is only no pull
-  request.
+  [requiredTools.md](requiredTools.md)); a lookup that can't run gh, or runs in a folder deleted since, raises no
+  notice: its branch reads "Couldn't check pull request" (see above).
 - **Solution:** the setup terminal's close looks every branch up again and lets the notice show once more, so a sign-in
   still missing asks again. `GitHubCliNoticesView` shows it.
 - **Alternatives considered:** each lookup that can't start gh raising its own "gh is missing" notice, as before the

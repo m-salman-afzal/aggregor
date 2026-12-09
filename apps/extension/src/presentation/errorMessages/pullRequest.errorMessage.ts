@@ -25,6 +25,9 @@ export class PullRequestErrorMessage extends Context.Service<PullRequestErrorMes
             DatabaseWriteError: () => ({message: DATABASE_ERRORS.WRITE_FAILED}),
             InvalidSettingsError: (error) => ({message: SESSION_ERRORS.INVALID_SETTINGS(error.reason)}),
             NotGitRepositoryError: () => ({message: WORKTREE_ERRORS.NOT_GIT_REPOSITORY}),
+            PullRequestLookupFailedError: (error) => ({
+              message: GITHUB_CLI_ERRORS.PULL_REQUEST_LOOKUP_FAILED(error.reason)
+            }),
             PullRequestNotFoundError: () => ({message: GITHUB_CLI_ERRORS.PULL_REQUEST_NOT_FOUND}),
             SessionNotFoundError: () => ({message: SESSION_ERRORS.NOT_FOUND})
           });

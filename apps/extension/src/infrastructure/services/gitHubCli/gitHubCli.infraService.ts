@@ -1,10 +1,11 @@
 import {NodeServices} from "@effect/platform-node";
-import {Array, Clock, Context, Effect, Layer, Match, PubSub, Queue, Ref, Result, Stream} from "effect";
+import {Array, Clock, Context, Effect, Layer, Match, PubSub, Queue, Ref, Result, Stream, String} from "effect";
 import {ChildProcess} from "effect/process";
 import {ChildProcessSpawner} from "effect/process/ChildProcessSpawner";
 
 import {GitHubCliTransformer} from "@/infraServices/gitHubCli/gitHubCli.transformer.ts";
 import {IGitHubCliInfraService, IGitHubCliInfraServiceErrors} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import {GIT_COMMAND} from "@pkg/constants/src/git.constant.ts";
 import {GITHUB_CLI, GITHUB_PULL_REQUESTS_EXTENSION} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {EXIT_CODES} from "@pkg/constants/src/process.constant.ts";
 import {SETUP_TERMINAL} from "@pkg/constants/src/requiredTools.constant.ts";
@@ -18,7 +19,7 @@ interface CachedPullRequest {
   readonly pullRequestLookup: PullRequestLookup;
   readonly pullRequestResult: Result.Result<
     BranchPullRequest,
-    IGitHubCliInfraServiceErrors["PullRequestNotFoundError"]
+    IGitHubCliInfraServiceErrors["PullRequestLookupFailedError" | "PullRequestNotFoundError"]
   >;
 }
 
@@ -45,12 +46,35 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         return `${pullRequestLookup.folderPath}\n${pullRequestLookup.pullRequestReference}`;
       });
 
+      // shortcut: reads http.proxy only, not http.<url>.proxy; use --get-urlmatch with the remote's URL when one is set.
+      const readGitProxyEnvironment = Effect.fn("GitHubCliInfraService.readGitProxyEnvironment")(
+        function* (folderPath: ProjectPathValueObject) {
+          const gitProcess = yield* childProcessSpawner.spawn(
+            ChildProcess.make(GIT_COMMAND.COMMAND, ["-C", folderPath, "config", "--get", GITHUB_CLI.GIT_PROXY_SETTING])
+          );
+          const gitOutput = yield* gitProcess.stdout.pipe(Stream.decodeText(), Stream.mkString);
+          const gitProxyUrl = String.trim(gitOutput);
+          yield* Effect.annotateCurrentSpan({hasGitProxy: gitProxyUrl !== ""});
+          const gitProxyEnvironment: Record<string, string> =
+            gitProxyUrl === "" ? {} : {[GITHUB_CLI.PROXY_ENVIRONMENT_VARIABLE]: gitProxyUrl};
+
+          return gitProxyEnvironment;
+        },
+        Effect.scoped,
+        Effect.catchTag("PlatformError", () => Effect.succeed<Record<string, string>>({}))
+      );
+
       const runGitHubCli = Effect.fn("GitHubCliInfraService.runGitHubCli")(function* (
         gitHubCliArguments: readonly string[],
         folderPath: ProjectPathValueObject
       ) {
+        const gitProxyEnvironment = yield* readGitProxyEnvironment(folderPath);
         const gitHubCliProcess = yield* childProcessSpawner.spawn(
-          ChildProcess.make(GITHUB_CLI.COMMAND, gitHubCliArguments, {cwd: folderPath})
+          ChildProcess.make(GITHUB_CLI.COMMAND, gitHubCliArguments, {
+            cwd: folderPath,
+            env: gitProxyEnvironment,
+            extendEnv: true
+          })
         );
         const [stdout, stderr, exitCode] = yield* Effect.all(
           [
@@ -64,7 +88,25 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         return {exitCode, stderr, stdout};
       }, Effect.scoped);
 
-      // Exit code 1 covers no pull request, no GitHub remote and no repository; stderr says which.
+      const reportSignedOut = Effect.fn("GitHubCliInfraService.reportSignedOut")(function* (
+        gitHubCliSignedOutError: IGitHubCliInfraServiceErrors["GitHubCliSignedOutError"]
+      ) {
+        const wasReported = yield* Ref.getAndSet(isSignedOutReported, true);
+        if (wasReported) return;
+        yield* PubSub.publish(gitHubCliSignedOutProblems, gitHubCliSignedOutError);
+      });
+
+      const failPullRequestLookup = Effect.fn("GitHubCliInfraService.failPullRequestLookup")(function* (
+        gitHubCliErrorOutput: string
+      ) {
+        if (String.includes(GITHUB_CLI.NO_PULL_REQUEST_OUTPUT)(gitHubCliErrorOutput))
+          return yield* IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make();
+
+        return yield* IGitHubCliInfraServiceErrors.PullRequestLookupFailedError.make({
+          reason: String.trim(gitHubCliErrorOutput)
+        });
+      });
+
       const lookUpPullRequest = Effect.fn("GitHubCliInfraService.lookUpPullRequest")(
         function* (pullRequestLookup: PullRequestLookup) {
           yield* Effect.annotateCurrentSpan({
@@ -77,17 +119,22 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
           );
           yield* Effect.annotateCurrentSpan({exitCode: gitHubCliOutput.exitCode, stderr: gitHubCliOutput.stderr});
           if (gitHubCliOutput.exitCode === GITHUB_CLI.SIGNED_OUT_EXIT_CODE)
-            return yield* IGitHubCliInfraServiceErrors.GitHubCliSignedOutError.make();
+            yield* reportSignedOut(IGitHubCliInfraServiceErrors.GitHubCliSignedOutError.make());
           if (gitHubCliOutput.exitCode !== EXIT_CODES.SUCCESSFUL)
-            return yield* IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make();
+            return yield* failPullRequestLookup(gitHubCliOutput.stderr);
 
           return yield* gitHubCliTransformer.decodeBranchPullRequest(gitHubCliOutput.stdout);
         },
         Effect.timeout(GITHUB_CLI.LOOKUP_TIMEOUT),
         Effect.catchTags({
-          PlatformError: () => Effect.fail(IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make()),
-          SchemaError: () => Effect.fail(IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make()),
-          TimeoutError: () => Effect.fail(IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make())
+          PlatformError: (platformError) =>
+            Effect.fail(
+              IGitHubCliInfraServiceErrors.PullRequestLookupFailedError.make({reason: platformError.message})
+            ),
+          SchemaError: (schemaError) =>
+            Effect.fail(IGitHubCliInfraServiceErrors.PullRequestLookupFailedError.make({reason: schemaError.message})),
+          TimeoutError: (timeoutError) =>
+            Effect.fail(IGitHubCliInfraServiceErrors.PullRequestLookupFailedError.make({reason: timeoutError.message}))
         })
       );
 
@@ -123,21 +170,17 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         })
       );
 
-      const reportSignedOut = Effect.fn("GitHubCliInfraService.reportSignedOut")(function* (
-        gitHubCliSignedOutError: IGitHubCliInfraServiceErrors["GitHubCliSignedOutError"]
-      ) {
-        const wasReported = yield* Ref.getAndSet(isSignedOutReported, true);
-        if (wasReported) return;
-        yield* PubSub.publish(gitHubCliSignedOutProblems, gitHubCliSignedOutError);
-      });
-
       const makeComparablePullRequestText = Effect.fn("GitHubCliInfraService.makeComparablePullRequestText")(function* (
         cachedPullRequest: CachedPullRequest | undefined
       ) {
         if (cachedPullRequest === undefined) return "";
 
         return Result.match(cachedPullRequest.pullRequestResult, {
-          onFailure: () => "",
+          onFailure: (pullRequestLookupError) =>
+            Match.valueTags(pullRequestLookupError, {
+              PullRequestLookupFailedError: (lookupFailedError) => lookupFailedError.reason,
+              PullRequestNotFoundError: () => ""
+            }),
           onSuccess: (pullRequest) =>
             `${pullRequest.number}\n${pullRequest.state}\n${pullRequest.title}\n${pullRequest.url}`
         });
@@ -165,18 +208,7 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
         pullRequestLookup: PullRequestLookup
       ) {
         const lookupResult = yield* Effect.result(lookUpPullRequest(pullRequestLookup));
-        if (Result.isFailure(lookupResult))
-          yield* Match.valueTags(lookupResult.failure, {
-            GitHubCliSignedOutError: (gitHubCliSignedOutError) => reportSignedOut(gitHubCliSignedOutError),
-            PullRequestNotFoundError: () => Effect.void
-          });
-
-        yield* storePullRequest({
-          pullRequestLookup,
-          pullRequestResult: Result.mapError(lookupResult, () =>
-            IGitHubCliInfraServiceErrors.PullRequestNotFoundError.make()
-          )
-        });
+        yield* storePullRequest({pullRequestLookup, pullRequestResult: lookupResult});
       });
 
       const refreshPullRequest = Effect.fn("GitHubCliInfraService.refreshPullRequest")(function* (
