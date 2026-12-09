@@ -26,6 +26,4 @@ export const PULSING_ACTION_BUTTON =
   "before:hidden after:hidden motion-ok:before:block motion-ok:after:block " +
   "motion-ok:before:animate-ring-fade motion-ok:after:animate-ring-wave";
 
-export const ATTENTION_DOT = "absolute top-1 right-1 size-1.5 rounded-full bg-destructive";
-
 export const TURN_RUNNING_STATUSES: readonly SessionListItemDto["status"][] = ["working", "blocked"];
