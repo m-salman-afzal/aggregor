@@ -73,12 +73,15 @@ export const runCommandOnHost = (commandId: string, commandArgument?: CommandReq
   );
 };
 
-// The session's id as the tag makes its newer notification replace the older one; a refused one goes back to the host.
+// Electron drops the click of a notification that replaced another by its tag, so a session's older one is closed here.
+const raisedSessionAlerts = new Map<string, Notification>();
+
 export const raiseSessionAlert = (sessionAlertNotification: SessionAlertNotification) => {
+  raisedSessionAlerts.get(sessionAlertNotification.sessionId)?.close();
   const notification = new Notification(sessionAlertNotification.headline, {
-    body: sessionAlertNotification.statusMessage ?? "",
-    tag: sessionAlertNotification.sessionId
+    body: sessionAlertNotification.statusMessage ?? ""
   });
+  raisedSessionAlerts.set(sessionAlertNotification.sessionId, notification);
   notification.addEventListener("click", () => {
     runCommandOnHost(SESSION_ALERTS_VIEW_GESTURES.BRING_ALERTED_SESSION_FORWARD, {
       sessionId: sessionAlertNotification.sessionId
