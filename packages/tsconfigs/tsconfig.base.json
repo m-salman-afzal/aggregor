@@ -172,7 +172,8 @@
                 "matchBooleanToIsSuccess": "error",
                 "matchEffectToMapBoth": "error",
                 "matchEffectToMatch": "error",
-                "missedPipeableOpportunity": "error",
+                // Since 0.76.0 it asks for .pipe on any nested call; .pipe stays for layers, streams and schedules.
+                "missedPipeableOpportunity": "off",
                 "missingEffectContext": "error",
                 "missingEffectError": "error",
                 "missingEffectServiceDependency": "error",
