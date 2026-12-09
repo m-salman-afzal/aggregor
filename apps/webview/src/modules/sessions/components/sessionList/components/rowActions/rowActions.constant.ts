@@ -1,3 +1,5 @@
+import {MENU_GROUP_LAYOUTS} from "@/modules/sessions/sessions.constant.ts";
+
 import type {SessionListItemDto} from "@/dtos/session.dto.ts";
 
 export const ALWAYS_SHOWN_ACTION_BAR = "flex shrink-0 items-center gap-1 pr-2";
@@ -27,3 +29,15 @@ export const PULSING_ACTION_BUTTON =
   "motion-ok:before:animate-ring-fade motion-ok:after:animate-ring-wave";
 
 export const TURN_RUNNING_STATUSES: readonly SessionListItemDto["status"][] = ["working", "blocked"];
+
+export const MENU_GROUP_CLASSES = {
+  [MENU_GROUP_LAYOUTS.ICON_BUTTONS]: "flex gap-1",
+  [MENU_GROUP_LAYOUTS.LABELED_BUTTONS]: "flex gap-1",
+  [MENU_GROUP_LAYOUTS.LIST]: undefined
+} as const;
+
+export const MENU_ITEM_CLASSES = {
+  [MENU_GROUP_LAYOUTS.ICON_BUTTONS]: "h-7 flex-1 justify-center bg-lift-1 p-0 focus:bg-lift-2",
+  [MENU_GROUP_LAYOUTS.LABELED_BUTTONS]: "flex-1 whitespace-nowrap",
+  [MENU_GROUP_LAYOUTS.LIST]: undefined
+} as const;

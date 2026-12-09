@@ -86,7 +86,11 @@ export const WEBVIEW_ACTIONS = {
   COPY_SESSION_ID: "copySessionId"
 } as const;
 
-const MOVE_ROW_LABEL = "Move";
+export const MENU_GROUP_LAYOUTS = {
+  ICON_BUTTONS: "iconButtons",
+  LABELED_BUTTONS: "labeledButtons",
+  LIST: "list"
+} as const;
 
 export const ROW_ACTIONS = {
   ADD_PROJECT: {commandId: PROJECT_COMMANDS.ADD, icon: FolderPlusIcon, label: PROJECT_LABELS.ADD_FOLDERS},
@@ -117,7 +121,13 @@ export const ROW_ACTIONS = {
     icon: BroomIcon,
     label: LEFTOVER_LABELS.CLEAN_UP
   },
-  COPY_SESSION_ID: {commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID, icon: CopyIcon, label: "Copy Session ID"},
+  COPY_SESSION_ID: {
+    commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID,
+    icon: CopyIcon,
+    label: "Copy Session ID",
+    menuLayout: MENU_GROUP_LAYOUTS.LABELED_BUTTONS,
+    shortLabel: "Session ID"
+  },
   DISCARD_REVIEW_COMMENTS: {
     commandId: REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
     icon: MessageSquareXIcon,
@@ -139,25 +149,25 @@ export const ROW_ACTIONS = {
     commandId: PROJECT_COMMANDS.MOVE_DOWN,
     icon: ArrowDownIcon,
     label: "Move Down",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_PROJECT_UP: {
     commandId: PROJECT_COMMANDS.MOVE_UP,
     icon: ArrowUpIcon,
     label: "Move Up",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_SESSION_DOWN: {
     commandId: SESSION_COMMANDS.MOVE_DOWN,
     icon: ArrowDownIcon,
     label: "Move Down",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_SESSION_UP: {
     commandId: SESSION_COMMANDS.MOVE_UP,
     icon: ArrowUpIcon,
     label: "Move Up",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   NEW_SESSION: {commandId: SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT, icon: PlusIcon, label: "New Session"},
   NEW_SESSION_ASKING_FOR_PROJECT: {
@@ -196,13 +206,30 @@ export const ROW_ACTIONS = {
     commandId: PROJECT_COMMANDS.REMOVE,
     icon: FolderMinusIcon,
     isDestructive: true,
-    label: "Remove Project"
+    label: "Remove Project",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
-  REMOVE_SESSION: {commandId: SESSION_COMMANDS.REMOVE, icon: Trash2Icon, isDestructive: true, label: "Remove"},
+  REMOVE_SESSION: {
+    commandId: SESSION_COMMANDS.REMOVE,
+    icon: Trash2Icon,
+    isDestructive: true,
+    label: "Remove",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   RENAME_BRANCH: {commandId: SESSION_COMMANDS.RENAME_BRANCH, icon: GitBranchIcon, label: "Rename Branch…"},
-  RENAME_SESSION: {commandId: SESSION_COMMANDS.RENAME, icon: PencilIcon, label: "Rename"},
+  RENAME_SESSION: {
+    commandId: SESSION_COMMANDS.RENAME,
+    icon: PencilIcon,
+    label: "Rename",
+    menuLayout: MENU_GROUP_LAYOUTS.LABELED_BUTTONS
+  },
   SHOW_WHATS_NEW: {commandId: WHATS_NEW_COMMANDS.SHOW, icon: SparklesIcon, label: WHATS_NEW_LABELS.MENU},
-  STOP_AGENT: {commandId: SESSION_COMMANDS.STOP_AGENT, icon: CircleStopIcon, label: "Stop Agent"},
+  STOP_AGENT: {
+    commandId: SESSION_COMMANDS.STOP_AGENT,
+    icon: CircleStopIcon,
+    label: "Stop Agent",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   STOP_ARCHIVED_AGENTS: {
     commandId: SESSION_COMMANDS.STOP_ARCHIVED_AGENTS,
     icon: CircleStopIcon,
@@ -218,7 +245,12 @@ export const ROW_ACTIONS = {
     icon: CircleStopIcon,
     label: "Stop All Agents"
   },
-  STOP_PROJECT_AGENTS: {commandId: SESSION_COMMANDS.STOP_PROJECT_AGENTS, icon: CircleStopIcon, label: "Stop Agents"},
+  STOP_PROJECT_AGENTS: {
+    commandId: SESSION_COMMANDS.STOP_PROJECT_AGENTS,
+    icon: CircleStopIcon,
+    label: "Stop Agents",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   UNARCHIVE: {commandId: SESSION_COMMANDS.UNARCHIVE, icon: ArchiveRestoreIcon, label: "Unarchive"},
   UNLINK_PULL_REQUEST: {
     commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,

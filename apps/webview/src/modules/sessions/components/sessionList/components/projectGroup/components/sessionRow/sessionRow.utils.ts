@@ -1,4 +1,7 @@
-import {keepApplyingActions} from "@/modules/sessions/components/sessionList/components/projectGroup/projectGroup.utils.ts";
+import {
+  keepApplyingActions,
+  markActionAvailability
+} from "@/modules/sessions/components/sessionList/components/projectGroup/projectGroup.utils.ts";
 import {ROW_ACTIONS, SESSIONS_LABELS} from "@/modules/sessions/sessions.constant.ts";
 import {SESSION_ROW_LABELS, STATUS_KIND_LABELS, STATUS_LABELS} from "@pkg/constants/src/sessionsView.constant.ts";
 
@@ -14,11 +17,7 @@ export const selectIsSessionInGitProject = (sessionListItem: SessionListItemDto)
 
 export const listSessionActionGroups = (sessionListItem: SessionListItemDto, isInGitProject: boolean) =>
   keepApplyingActions([
-    [
-      sessionListItem.canMoveUp && ROW_ACTIONS.MOVE_SESSION_UP,
-      sessionListItem.canMoveDown && ROW_ACTIONS.MOVE_SESSION_DOWN
-    ],
-    [sessionListItem.isAgentRunning && ROW_ACTIONS.STOP_AGENT],
+    [ROW_ACTIONS.RENAME_SESSION, sessionListItem.agentConversationId !== undefined && ROW_ACTIONS.COPY_SESSION_ID],
     [
       (sessionListItem.pullRequest !== undefined ||
         sessionListItem.branches.some((sessionBranch) => sessionBranch.pullRequest !== undefined)) &&
@@ -27,13 +26,16 @@ export const listSessionActionGroups = (sessionListItem: SessionListItemDto, isI
         (sessionListItem.isPullRequestLinked ? ROW_ACTIONS.CHANGE_PULL_REQUEST : ROW_ACTIONS.LINK_PULL_REQUEST),
       sessionListItem.isPullRequestLinked && ROW_ACTIONS.UNLINK_PULL_REQUEST
     ],
-    [sessionListItem.pendingReviewCommentCount > 0 && ROW_ACTIONS.DISCARD_REVIEW_COMMENTS],
     [
-      ROW_ACTIONS.RENAME_SESSION,
-      sessionListItem.agentConversationId !== undefined && ROW_ACTIONS.COPY_SESSION_ID,
       sessionListItem.worktreePath !== undefined && ROW_ACTIONS.RENAME_BRANCH,
       isInGitProject && ROW_ACTIONS.CHANGE_WORKING_TREE,
-      isInGitProject && sessionListItem.worktreePath !== undefined && ROW_ACTIONS.UNLINK_WORKTREE,
+      isInGitProject && sessionListItem.worktreePath !== undefined && ROW_ACTIONS.UNLINK_WORKTREE
+    ],
+    [sessionListItem.pendingReviewCommentCount > 0 && ROW_ACTIONS.DISCARD_REVIEW_COMMENTS],
+    [
+      markActionAvailability(ROW_ACTIONS.MOVE_SESSION_UP, sessionListItem.canMoveUp),
+      markActionAvailability(ROW_ACTIONS.MOVE_SESSION_DOWN, sessionListItem.canMoveDown),
+      markActionAvailability(ROW_ACTIONS.STOP_AGENT, sessionListItem.isAgentRunning),
       ROW_ACTIONS.REMOVE_SESSION
     ]
   ]);
