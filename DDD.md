@@ -583,6 +583,8 @@ apps/extension/src/
                                            Install button, or each tool's install page
     views/skillNotices/                    SkillNoticesView: the notice that the installed agent skill is older than
                                            the extension, with its Update button
+    views/worktreeNotices/                 WorktreeNoticesView: the warning that a new session's base branch could
+                                           not be fetched from origin, so it started from this machine's copy
     views/folderShellProfile/              FolderShellProfileView: the Aggregor terminal profile's provider, which
                                            VS Code calls for every terminal it opens itself in Aggregor's workspace
     views/reviewComments/                  ReviewCommentsView: the comment controller on files and on the Git

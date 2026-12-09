@@ -26,15 +26,17 @@ find ~/.config/Code/logs -name "Aggregor App.log" -printf '%T+ %s %p\n' | sort |
 - The headless test window: `node .claude/skills/verify-in-vscode/vscode.ts log`.
 
 Pick the window whose file grew when the user saw the problem; ask which window when several did. The 5 MB before the
-current file are in `Aggregor App.1.log` beside it; Aggregor deletes anything older.
+current file are in `Aggregor App.1.log` beside it, and older ones in `Aggregor App.2.log` up to `Aggregor App.6.log`.
 
 ## 2. Check that it holds spans
 
 A span line reads `[trace] aggregorApp.openSession > … 0.8ms ok`, or `[info] [trace] …` when the
 `aggregorApp.traceLogging` setting wrote it. A log with only `[warning]` and `[error]` lines ran at the channel's
-default level with trace logging off: read those, then ask the user to turn on **Aggregor App › Trace Logging** in the
-Settings editor, reproduce the problem, and run this again. Say what the warnings alone show and what they don't; don't
-fill the gaps with guesses.
+default level with trace logging off: read those, then ask the user to tick the groups the problem touches under
+**Aggregor App › Trace Logging** in the Settings editor (Commands for something they did, Background Jobs for something
+Aggregor did on its own, Sessions View Drawing for a row drawn wrong), reproduce the problem, and run this again. A log
+whose spans stop short of the problem may lack a group: ask for that one too. Say what the warnings alone show and what
+they don't; don't fill the gaps with guesses.
 
 ## 3. Read it
 

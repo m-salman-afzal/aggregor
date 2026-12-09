@@ -203,14 +203,19 @@ Commenting on code lines, and sending the comments to a session's agent.
 - **Decision:** a session's row shows the number of pending comments under its working folder, after its agent's icon,
   and a click on the number sends them to that session: the same paste, not sent, and the session comes into view. The
   row names the target, so this send skips the last-in-view rule. Every ongoing session in a folder shows the folder's
-  count, since any of them can take the comments; an archived session shows none.
+  count, since any of them can take the comments; an archived session shows none. The count pulses in the accent's
+  colour while it shows, the ring and waves of the update button, so comments waiting to go catch the eye; with less
+  motion its ring holds still.
 - **Solution:** `SessionListItemDto.pendingReviewCommentCount`, which `SessionService` works out with
   `ReviewCommentDomainService.findReviewCommentsInFolder`, the rule Send uses. A comment added or removed redraws the
   rows of the sessions in its folder, through one more source of `watchSessionListChanges`. The webview's chip runs
   `aggregorApp.sendSessionReviewComments` with the row's session id, a command of `ReviewCommentController` that
   `SESSIONS_WEBVIEW_COMMANDS` lists, and `ReviewCommentService.sendSessionReviewComments` sends. A session whose agent
-  isn't running answers with `SessionAgentNotRunningError`, as the other sends do.
+  isn't running answers with `SessionAgentNotRunningError`, as the other sends do. `ATTENTION_PULSE` in
+  `sessions.constant.ts` draws the pulse for both the count and the update button.
 - **Alternatives considered:**
+  - The count in muted text like the rest of the second line: it read as information, not as something to send.
+  - The whole row pulsing, or an amber ring set apart from the update's.
   - A button among the row's hover actions: hidden until the pointer is on the row.
   - The click opening the first commented file, with Send in the row's menu: a step more for the one thing the number is
     there for.

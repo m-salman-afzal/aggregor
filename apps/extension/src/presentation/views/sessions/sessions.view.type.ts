@@ -22,7 +22,6 @@ export interface SessionRowData {
 
 export interface ProjectRowData {
   readonly areSessionsLoading: boolean;
-  readonly hasLeftovers?: boolean;
   readonly projectListItem: ProjectListItemDto;
   readonly sessionPage: SessionPageDto;
   readonly sessionRows: readonly SessionRowData[];

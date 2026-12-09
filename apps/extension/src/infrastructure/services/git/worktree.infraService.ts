@@ -344,6 +344,8 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           yield* runGitCommand(createWorktreeRequest.projectPath, [
             "worktree",
             "add",
+            // Else a start point on origin becomes the new branch's upstream, and a pull or push there reaches it.
+            "--no-track",
             "-b",
             freeWorktree.branchName,
             freeWorktree.worktreePath,
@@ -550,6 +552,30 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         Effect.ignore({log: "Debug", message: "Could not prune origin's branches"})
       );
 
+      const hasRemoteBranch = Effect.fn("WorktreeInfraService.hasRemoteBranch")(function* (
+        projectPath: ProjectPathValueObject,
+        branchName: string
+      ) {
+        const referenceCheck = yield* Effect.result(
+          runGitCommand(projectPath, [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            `${GIT_COMMAND.REMOTE_BRANCH_REF_PREFIX}${branchName}`
+          ])
+        );
+
+        return Result.isSuccess(referenceCheck);
+      });
+
+      const fetchBranch = Effect.fn("WorktreeInfraService.fetchBranch")(
+        function* (projectPath: ProjectPathValueObject, branchName: string) {
+          yield* runGitCommand(projectPath, ["fetch", "origin", branchName]);
+        },
+        Effect.timeout(GIT_COMMAND.FETCH_BRANCH_TIMEOUT),
+        Effect.mapError((fetchError) => IWorktreeInfraServiceErrors.BranchFetchFailedError.make({cause: fetchError}))
+      );
+
       const fetchRemote = Effect.fn("WorktreeInfraService.fetchRemote")(
         function* (projectPath: ProjectPathValueObject) {
           yield* runGitCommand(projectPath, ["fetch", "--prune", "origin"]);
@@ -657,12 +683,15 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         copyIncludedFiles,
         createWorktree,
         deleteBranch,
+        fetchBranch,
         fetchRemote,
         findFreeBranchName,
         findWorktreesRootPath,
         hasChanges,
+        hasRemoteBranch,
         hasUpstream,
         isBranchMerged,
+        isBranchMergedIntoReference,
         isMadeByAggregor,
         listBranchNames,
         listIncludedFiles,

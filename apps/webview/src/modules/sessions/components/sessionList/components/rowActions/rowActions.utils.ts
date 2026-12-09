@@ -7,7 +7,12 @@ import {
   isAgentChoiceShown,
   makeNewSessionRequest
 } from "@/modules/sessions/components/userInputDialog/components/newSessionInput/newSessionInput.utils.ts";
-import {SESSIONS_LABELS, USER_INPUT_TAGS, WEBVIEW_ACTIONS} from "@/modules/sessions/sessions.constant.ts";
+import {
+  MENU_GROUP_LAYOUTS,
+  SESSIONS_LABELS,
+  USER_INPUT_TAGS,
+  WEBVIEW_ACTIONS
+} from "@/modules/sessions/sessions.constant.ts";
 import {
   askHostForImportableSessions,
   askHostForLeftovers,
@@ -29,23 +34,25 @@ import type {
   RowActionContext,
   MenuGroup
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.type.ts";
-import type {RowAction} from "@/modules/sessions/sessions.type.ts";
+import type {MenuGroupLayout, RowAction} from "@/modules/sessions/sessions.type.ts";
 import type {CommandRequest, ProjectRowData, RowCommandArgument} from "@/views/sessions/sessions.view.type.ts";
 
-const findSharedRowLabel = (actionGroup: readonly RowAction[]) => {
+// A group draws as a row of buttons only when all its items are made for that row.
+const findMenuGroupLayout = (actionGroup: readonly RowAction[]): MenuGroupLayout => {
   const [firstAction] = actionGroup;
-  if (firstAction === undefined) return undefined;
+  if (firstAction === undefined || firstAction.menuLayout === undefined) return MENU_GROUP_LAYOUTS.LIST;
+  const firstActionLayout = firstAction.menuLayout;
 
-  return actionGroup.every((rowAction) => rowAction.sharedRowLabel === firstAction.sharedRowLabel)
-    ? firstAction.sharedRowLabel
-    : undefined;
+  return actionGroup.every((rowAction) => rowAction.menuLayout === firstActionLayout)
+    ? firstActionLayout
+    : MENU_GROUP_LAYOUTS.LIST;
 };
 
 export const makeMenuGroups = (actionGroups: readonly (readonly RowAction[])[]): readonly MenuGroup[] =>
   actionGroups.map((actionGroup) => ({
     groupKey: actionGroup.map((rowAction) => rowAction.commandId).join(" "),
-    rowActions: actionGroup,
-    sharedRowLabel: findSharedRowLabel(actionGroup)
+    layout: findMenuGroupLayout(actionGroup),
+    rowActions: actionGroup
   }));
 
 const findSessionListItem = (rowActionContext: RowActionContext, sessionId: string | undefined) =>

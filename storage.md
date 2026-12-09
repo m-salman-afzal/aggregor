@@ -49,13 +49,14 @@ table as a Drizzle table, one file per table, and `base.model.ts` the shared col
   gives one), `customName` (the user's, from the row menu's Rename, or NULL), `viewedAt` (when the session last came
   into or left the user's view), `lifecycle` (`ongoing`, listed in the Sessions list, or `archived`, listed in the
   Archive list), `worktreePath` (the git worktree its agent works in, or NULL for its project's root), `baseBranchName`
-  (the branch, or detached commit, its project had checked out when Aggregor made that worktree, which its diff counts
-  from; NULL in the project's root, in a worktree it didn't make, and for sessions made before the column), `runState`
-  (`running` while Aggregor last saw its agent run, `interrupted` once a window started with every agent gone, as after
-  a restart, else NULL), `importedAgentSessionId` (the agent's own id for a conversation imported from its history,
-  which its arguments resume in place of the `id`; NULL for a session Aggregor started) and `pullRequestNumber` (the
-  pull request the user linked, shown in place of the worktree branch's own; NULL when none is linked). Otherwise the
-  `id` is also the agent's session id.
+  (the point Aggregor made that worktree from, which its diff counts from: the branch, or detached commit, its project
+  had checked out, or the base branch chosen in New Session, `origin/<branch>` when it started from origin's copy; NULL
+  in the project's root, in a worktree it didn't make, and for sessions made before the column), `runState` (`running`
+  while Aggregor last saw its agent run, `interrupted` once a window started with every agent gone, as after a restart,
+  else NULL), `importedAgentSessionId` (the agent's own id for a conversation imported from its history, which its
+  arguments resume in place of the `id`; NULL for a session Aggregor started) and `pullRequestNumber` (the pull request
+  the user linked, shown in place of the worktree branch's own; NULL when none is linked). Otherwise the `id` is also
+  the agent's session id.
 - **Written by:** `SessionService` through the base service: a row per New Session (and `SessionImportService`'s, a row
   per imported conversation), `name` when the agent's title in the row changes, `customName` on Rename,
   `PullRequestService`'s `pullRequestNumber` on Link Pull Request and Unlink Pull Request, `worktreePath` and

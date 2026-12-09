@@ -124,7 +124,6 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       ) {
         const projectRow: ProjectRowData = {
           areSessionsLoading: false,
-          ...(projectSessions.hasLeftovers === undefined ? {} : {hasLeftovers: projectSessions.hasLeftovers}),
           ...(projectSessions.worktrees === undefined ? {} : {worktrees: projectSessions.worktrees}),
           ...(projectSessions.worktreesRootPath === undefined
             ? {}
@@ -230,9 +229,11 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
 
       const drawLeftovers = Effect.fn("SessionsDrawingUtils.drawLeftovers")(
         function* (projectPath: string) {
-          const leftovers = yield* worktreeController.listProjectLeftoversForSessionsView(projectPath);
+          const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(projectPath);
 
-          yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN, leftovers});
+          yield* Stream.runForEach(projectLeftovers, (leftovers) =>
+            postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN, leftovers})
+          );
         },
         Effect.catch((leftoversError) => Effect.logWarning("Could not list the project's leftovers", leftoversError))
       );

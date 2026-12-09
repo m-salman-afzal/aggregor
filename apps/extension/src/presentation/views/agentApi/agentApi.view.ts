@@ -18,6 +18,7 @@ import {
   AGENT_API_ROUTES,
   AGENT_API_STATUSES
 } from "@pkg/constants/src/agentApi.constant.ts";
+import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 
 const CommandPathSchema = Schema.Struct({commandId: Schema.String});
 
@@ -73,7 +74,10 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         );
       });
 
-      const listCommands = Effect.fn("AgentApiView.listCommands", {root: true})(function* () {
+      const listCommands = Effect.fn(
+        "AgentApiView.listCommands",
+        TRACE_SPAN_OPTIONS.COMMAND
+      )(function* () {
         const registeredCommands = yield* registerCommandMiddleware.listRegisteredCommands;
 
         return HttpServerResponse.jsonUnsafe(registeredCommands);
@@ -89,7 +93,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         return yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(requestText);
       });
 
-      const runCommand = Effect.fn("AgentApiView.runCommand", {root: true})(
+      const runCommand = Effect.fn("AgentApiView.runCommand", TRACE_SPAN_OPTIONS.COMMAND)(
         function* (httpRequest: HttpServerRequest.HttpServerRequest) {
           const commandPath = yield* HttpRouter.schemaPathParams(CommandPathSchema);
           const commandRequest = yield* readCommandRequest(httpRequest);
@@ -119,13 +123,13 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         })
       );
 
-      const listProjects = Effect.fn("AgentApiView.listProjects", {root: true})(function* () {
+      const listProjects = Effect.fn("AgentApiView.listProjects", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const projectListItems = yield* projectController.listProjectsForSessionsView;
 
         return HttpServerResponse.jsonUnsafe(projectListItems);
       }, Effect.catch(respondWithReadFailure));
 
-      const listArchive = Effect.fn("AgentApiView.listArchive", {root: true})(function* () {
+      const listArchive = Effect.fn("AgentApiView.listArchive", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const projectsWithArchivedSessions = yield* sessionController.listProjectsWithArchivedSessionsForSessionsView(
           {}
         );
@@ -133,7 +137,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         return HttpServerResponse.jsonUnsafe(projectsWithArchivedSessions);
       }, Effect.catch(respondWithReadFailure));
 
-      const listProjectSessions = Effect.fn("AgentApiView.listProjectSessions", {root: true})(
+      const listProjectSessions = Effect.fn("AgentApiView.listProjectSessions", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const projectSessionsQuery = yield* HttpServerRequest.schemaSearchParams(ProjectSessionsQuerySchema);
           const projectSessions = yield* sessionController.getProjectSessionsForSessionsView(
@@ -150,19 +154,19 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
-      const listAgents = Effect.fn("AgentApiView.listAgents", {root: true})(function* () {
+      const listAgents = Effect.fn("AgentApiView.listAgents", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const agentListItems = yield* agentController.listAgentsForSessionsView;
 
         return HttpServerResponse.jsonUnsafe(agentListItems);
       }, Effect.catch(respondWithReadFailure));
 
-      const listSettings = Effect.fn("AgentApiView.listSettings", {root: true})(function* () {
+      const listSettings = Effect.fn("AgentApiView.listSettings", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const aggregorSettings = yield* settingsController.getSettingsForAgentApi;
 
         return HttpServerResponse.jsonUnsafe(aggregorSettings);
       }, Effect.catch(respondWithReadFailure));
 
-      const listImportableSessions = Effect.fn("AgentApiView.listImportableSessions", {root: true})(
+      const listImportableSessions = Effect.fn("AgentApiView.listImportableSessions", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
           const importableSessions = yield* sessionImportController.listImportableSessionsForSessionsView(
@@ -179,7 +183,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
       );
 
       // The branches come twice, before and after fetching origin; the agent gets the fetched ones.
-      const listProjectBranches = Effect.fn("AgentApiView.listProjectBranches", {root: true})(
+      const listProjectBranches = Effect.fn("AgentApiView.listProjectBranches", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
           const projectBranches = yield* worktreeController.listProjectBranchesForSessionsView(
@@ -196,14 +200,16 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
-      const listProjectLeftovers = Effect.fn("AgentApiView.listProjectLeftovers", {root: true})(
+      // The leftovers come twice, before and after pruning origin; the agent gets the pruned ones.
+      const listProjectLeftovers = Effect.fn("AgentApiView.listProjectLeftovers", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
           const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(
             projectQuery.projectPath
           );
+          const projectLeftoverLists = yield* Stream.runCollect(projectLeftovers);
 
-          return HttpServerResponse.jsonUnsafe(projectLeftovers);
+          return HttpServerResponse.jsonUnsafe(projectLeftoverLists.at(-1));
         },
         Effect.catchTag(
           AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
@@ -212,7 +218,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
-      const listSessionPullRequests = Effect.fn("AgentApiView.listSessionPullRequests", {root: true})(
+      const listSessionPullRequests = Effect.fn("AgentApiView.listSessionPullRequests", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const sessionQuery = yield* HttpServerRequest.schemaSearchParams(SessionIdQuerySchema);
           const sessionPullRequests = yield* pullRequestController.listSessionPullRequestsForSessionsView(
@@ -228,7 +234,7 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
-      const listSessionProcesses = Effect.fn("AgentApiView.listSessionProcesses", {root: true})(
+      const listSessionProcesses = Effect.fn("AgentApiView.listSessionProcesses", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const sessionQuery = yield* HttpServerRequest.schemaSearchParams(SessionIdQuerySchema);
           const sessionProcesses = yield* sessionProcessController.getSessionProcessesForAgentApi(
@@ -244,13 +250,13 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
-      const listReviewComments = Effect.fn("AgentApiView.listReviewComments", {root: true})(function* () {
+      const listReviewComments = Effect.fn("AgentApiView.listReviewComments", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const reviewComments = yield* reviewCommentController.listReviewCommentsForReviewCommentsView;
 
         return HttpServerResponse.jsonUnsafe(reviewComments);
       }, Effect.catch(respondWithReadFailure));
 
-      const listSkills = Effect.fn("AgentApiView.listSkills", {root: true})(function* () {
+      const listSkills = Effect.fn("AgentApiView.listSkills", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
         const skillList = yield* skillController.listSkillsForSessionsView;
 
         return HttpServerResponse.jsonUnsafe(skillList);

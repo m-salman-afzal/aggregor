@@ -26,6 +26,7 @@ import {ReviewCommentsView} from "@/views/reviewComments/reviewComments.view.ts"
 import {SessionAlertsView} from "@/views/sessionAlerts/sessionAlerts.view.ts";
 import {SessionsView} from "@/views/sessions/sessions.view.ts";
 import {SkillNoticesView} from "@/views/skillNotices/skillNotices.view.ts";
+import {WorktreeNoticesView} from "@/views/worktreeNotices/worktreeNotices.view.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -53,6 +54,7 @@ const PresentationLayer = Layer.mergeAll(
   GitHubCliNoticesView.layer,
   RequiredToolsNoticesView.layer,
   SkillNoticesView.layer,
+  WorktreeNoticesView.layer,
   FolderShellProfileView.layer,
   ReviewCommentsView.layer,
   AgentApiView.layer

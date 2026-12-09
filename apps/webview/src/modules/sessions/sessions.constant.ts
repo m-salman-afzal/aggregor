@@ -86,7 +86,19 @@ export const WEBVIEW_ACTIONS = {
   COPY_SESSION_ID: "copySessionId"
 } as const;
 
-const MOVE_ROW_LABEL = "Move";
+// It draws the eye to what waits on the user: its ring fades in and out and sends waves out; with less motion, it holds still.
+export const ATTENTION_PULSE =
+  "relative text-brand ring-2 ring-brand/60 motion-ok:ring-0 " +
+  "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:ring-2 before:ring-brand " +
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-2 after:ring-brand/70 " +
+  "before:hidden after:hidden motion-ok:before:block motion-ok:after:block " +
+  "motion-ok:before:animate-ring-fade motion-ok:after:animate-ring-wave";
+
+export const MENU_GROUP_LAYOUTS = {
+  ICON_BUTTONS: "iconButtons",
+  LABELED_BUTTONS: "labeledButtons",
+  LIST: "list"
+} as const;
 
 export const ROW_ACTIONS = {
   ADD_PROJECT: {commandId: PROJECT_COMMANDS.ADD, icon: FolderPlusIcon, label: PROJECT_LABELS.ADD_FOLDERS},
@@ -114,11 +126,16 @@ export const ROW_ACTIONS = {
   },
   CLEAN_UP_LEFTOVERS: {
     commandId: WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS,
-    hasAttentionDot: true,
     icon: BroomIcon,
     label: LEFTOVER_LABELS.CLEAN_UP
   },
-  COPY_SESSION_ID: {commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID, icon: CopyIcon, label: "Copy Session ID"},
+  COPY_SESSION_ID: {
+    commandId: WEBVIEW_ACTIONS.COPY_SESSION_ID,
+    icon: CopyIcon,
+    label: "Copy Session ID",
+    menuLayout: MENU_GROUP_LAYOUTS.LABELED_BUTTONS,
+    shortLabel: "Session ID"
+  },
   DISCARD_REVIEW_COMMENTS: {
     commandId: REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
     icon: MessageSquareXIcon,
@@ -140,25 +157,25 @@ export const ROW_ACTIONS = {
     commandId: PROJECT_COMMANDS.MOVE_DOWN,
     icon: ArrowDownIcon,
     label: "Move Down",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_PROJECT_UP: {
     commandId: PROJECT_COMMANDS.MOVE_UP,
     icon: ArrowUpIcon,
     label: "Move Up",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_SESSION_DOWN: {
     commandId: SESSION_COMMANDS.MOVE_DOWN,
     icon: ArrowDownIcon,
     label: "Move Down",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   MOVE_SESSION_UP: {
     commandId: SESSION_COMMANDS.MOVE_UP,
     icon: ArrowUpIcon,
     label: "Move Up",
-    sharedRowLabel: MOVE_ROW_LABEL
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
   NEW_SESSION: {commandId: SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT, icon: PlusIcon, label: "New Session"},
   NEW_SESSION_ASKING_FOR_PROJECT: {
@@ -197,13 +214,30 @@ export const ROW_ACTIONS = {
     commandId: PROJECT_COMMANDS.REMOVE,
     icon: FolderMinusIcon,
     isDestructive: true,
-    label: "Remove Project"
+    label: "Remove Project",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
-  REMOVE_SESSION: {commandId: SESSION_COMMANDS.REMOVE, icon: Trash2Icon, isDestructive: true, label: "Remove"},
+  REMOVE_SESSION: {
+    commandId: SESSION_COMMANDS.REMOVE,
+    icon: Trash2Icon,
+    isDestructive: true,
+    label: "Remove",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   RENAME_BRANCH: {commandId: SESSION_COMMANDS.RENAME_BRANCH, icon: GitBranchIcon, label: "Rename Branch…"},
-  RENAME_SESSION: {commandId: SESSION_COMMANDS.RENAME, icon: PencilIcon, label: "Rename"},
+  RENAME_SESSION: {
+    commandId: SESSION_COMMANDS.RENAME,
+    icon: PencilIcon,
+    label: "Rename",
+    menuLayout: MENU_GROUP_LAYOUTS.LABELED_BUTTONS
+  },
   SHOW_WHATS_NEW: {commandId: WHATS_NEW_COMMANDS.SHOW, icon: SparklesIcon, label: WHATS_NEW_LABELS.MENU},
-  STOP_AGENT: {commandId: SESSION_COMMANDS.STOP_AGENT, icon: CircleStopIcon, label: "Stop Agent"},
+  STOP_AGENT: {
+    commandId: SESSION_COMMANDS.STOP_AGENT,
+    icon: CircleStopIcon,
+    label: "Stop Agent",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   STOP_ARCHIVED_AGENTS: {
     commandId: SESSION_COMMANDS.STOP_ARCHIVED_AGENTS,
     icon: CircleStopIcon,
@@ -219,7 +253,12 @@ export const ROW_ACTIONS = {
     icon: CircleStopIcon,
     label: "Stop All Agents"
   },
-  STOP_PROJECT_AGENTS: {commandId: SESSION_COMMANDS.STOP_PROJECT_AGENTS, icon: CircleStopIcon, label: "Stop Agents"},
+  STOP_PROJECT_AGENTS: {
+    commandId: SESSION_COMMANDS.STOP_PROJECT_AGENTS,
+    icon: CircleStopIcon,
+    label: "Stop Agents",
+    menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
+  },
   UNARCHIVE: {commandId: SESSION_COMMANDS.UNARCHIVE, icon: ArchiveRestoreIcon, label: "Unarchive"},
   UNLINK_PULL_REQUEST: {
     commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
@@ -231,16 +270,13 @@ export const ROW_ACTIONS = {
 
 export const LIST_INLINE_ACTIONS = {
   [SESSION_LISTS.ARCHIVE]: [],
-  [SESSION_LISTS.SESSIONS]: [
-    ROW_ACTIONS.NEW_SESSION_ASKING_FOR_PROJECT,
-    ROW_ACTIONS.ADD_PROJECT,
-    ROW_ACTIONS.OPEN_SETTINGS
-  ]
+  [SESSION_LISTS.SESSIONS]: [ROW_ACTIONS.OPEN_SETTINGS]
 } as const;
 
 export const LIST_ACTION_GROUPS = {
   [SESSION_LISTS.ARCHIVE]: [[ROW_ACTIONS.STOP_ARCHIVED_AGENTS]],
   [SESSION_LISTS.SESSIONS]: [
+    [ROW_ACTIONS.NEW_SESSION_ASKING_FOR_PROJECT, ROW_ACTIONS.ADD_PROJECT],
     [ROW_ACTIONS.STOP_ONGOING_AGENTS, ROW_ACTIONS.ARCHIVE_ONGOING],
     [ROW_ACTIONS.SHOW_WHATS_NEW]
   ]

@@ -11,6 +11,8 @@ export const GIT_COMMAND = {
   COMMON_DIRECTORY_FILE_NAME: "commondir",
   // The extension host has no terminal to answer a credential prompt; git fails instead of waiting.
   ENVIRONMENT: {GIT_TERMINAL_PROMPT: "0"},
+  // A new session waits on its base branch's fetch, so an unreachable origin holds it back this long at most.
+  FETCH_BRANCH_TIMEOUT: "10 seconds",
   // A big fetch outlasts the prune timeout; killed midway, it keeps nothing and the next one starts over.
   FETCH_TIMEOUT: "30 seconds",
   GIT_PATH_NAME: ".git",
@@ -28,7 +30,7 @@ export const GIT_COMMAND = {
   PACKED_REFERENCES_FILE_NAME: "packed-refs",
   PORCELAIN_BRANCH_PREFIX: "branch refs/heads/",
   PORCELAIN_WORKTREE_PREFIX: "worktree ",
-  // An unreachable origin, or an ssh key waiting for its passphrase, would hold the cleanup dialog.
+  // An unreachable origin, or an ssh key waiting for its passphrase, would keep the cleanup dialog checking.
   PRUNE_TIMEOUT: "10 seconds",
   REMOTE_BRANCH_REF_PREFIX: "refs/remotes/origin/",
   SHORT_HASH_LENGTH: 7
@@ -43,6 +45,11 @@ export const WORKTREES = {
 
 export const WORKTREE_COMMANDS = {
   CLEAN_UP_LEFTOVERS: "aggregorApp.cleanUpProjectLeftovers"
+} as const;
+
+export const WORKTREE_NOTICES = {
+  BASE_BRANCH_NOT_FETCHED: (branchName: string) =>
+    `Could not fetch ${branchName} from origin, so the new session started from this machine's copy of it.`
 } as const;
 
 export const WORKTREE_ERRORS = {
@@ -60,10 +67,10 @@ export const WORKTREE_ERRORS = {
 export const LEFTOVER_LABELS = {
   BRANCHES_SECTION: "Branches",
   CHECKING: "Checking for merged branches…",
+  CHECKING_ORIGIN: "Checking origin for merged branches…",
   CLEAN_UP: "Clean Up Worktrees…",
   DELETE: "Delete",
   HAS_CHANGES: "has changes",
-  HAS_LEFTOVERS: "Worktrees or branches left over",
   IN_WORKTREE_WITH_CHANGES: "checked out in a worktree with changes",
   MERGED: (baseBranchName: string) => `merged into ${baseBranchName}`,
   NONE: "Nothing left over.",

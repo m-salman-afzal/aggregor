@@ -56,6 +56,7 @@ export interface CopyIncludedFilesRequest {
 
 export class IWorktreeInfraServiceErrors extends TaggedErrors({
   BranchDeleteFailedError: {gitError: Schema.String},
+  BranchFetchFailedError: {cause: Schema.Unknown},
   BranchRenameFailedError: {gitError: Schema.String},
   IncludedFilesListFailedError: {cause: Schema.Unknown},
   NotGitRepositoryError: {},
@@ -75,6 +76,11 @@ export class IWorktreeInfraService extends Context.Service<
       projectPath: ProjectPathValueObject,
       branchName: string
     ) => Effect.Effect<void, IWorktreeInfraServiceErrors["BranchDeleteFailedError"]>;
+    // Network: brings origin's copy of one branch up to date.
+    readonly fetchBranch: (
+      projectPath: ProjectPathValueObject,
+      branchName: string
+    ) => Effect.Effect<void, IWorktreeInfraServiceErrors["BranchFetchFailedError"]>;
     // Network: brings origin's branches up to date; offline, nothing changes.
     readonly fetchRemote: (projectPath: ProjectPathValueObject) => Effect.Effect<void>;
     readonly findFreeBranchName: (
@@ -83,8 +89,14 @@ export class IWorktreeInfraService extends Context.Service<
     ) => Effect.Effect<string, IWorktreeInfraServiceErrors["BranchRenameFailedError"]>;
     readonly findWorktreesRootPath: (worktreesFolderPath: string) => Effect.Effect<string>;
     readonly hasChanges: (worktreePath: ProjectPathValueObject) => Effect.Effect<boolean>;
+    readonly hasRemoteBranch: (projectPath: ProjectPathValueObject, branchName: string) => Effect.Effect<boolean>;
     readonly hasUpstream: (worktreePath: ProjectPathValueObject) => Effect.Effect<boolean>;
     readonly isBranchMerged: (branchMergeCheck: BranchMergeCheck) => Effect.Effect<boolean>;
+    readonly isBranchMergedIntoReference: (
+      projectPath: ProjectPathValueObject,
+      branchName: string,
+      baseReferenceName: string
+    ) => Effect.Effect<boolean>;
     readonly isMadeByAggregor: (
       worktreePath: ProjectPathValueObject,
       worktreesFolderPath: string

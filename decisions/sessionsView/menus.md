@@ -6,16 +6,19 @@ The Sessions view's buttons and menus, on its lists and its rows, and the questi
 
 - **Problem:** VS Code's title bar held New Session…, Add Project, Open Settings and a … menu whose items were text with
   glyphs, apart from the webview's lists and their icons.
-- **Decision:** the manifest gives the view no title actions; the Sessions list's header in the webview holds New
-  Session…, Add Project and Open Settings as buttons, always shown, then its … menu (Stop All Agents, Archive All
-  Sessions). VS Code still draws the view's name above. One place for a list's actions, drawn like every row.
+- **Decision:** the manifest gives the view no title actions; the Sessions list's header in the webview holds Open
+  Settings as a button, always shown, then its … menu: New Session… and Add Project, then Stop All Agents and Archive
+  All Sessions, then What's New. VS Code still draws the view's name above. One place for a list's actions, drawn like
+  every row, and a header that holds one button: a session is mostly started from its project's own New Session button,
+  and a project is added rarely.
 - **Solution:** `LIST_INLINE_ACTIONS` and `LIST_ACTION_GROUPS` in the webview's `sessions.constant.ts`. Open Settings
   (`aggregorApp.openSettings`) opens the Settings editor at `@ext:<extension id>`; `AppController` registers it and
   calls `VscodeUtils`'s `openAggregorSettingsInSettingsEditor` in `@pkg/vscode`, with `AppErrorMessage`, since it reads
   and writes no data.
-- **Alternatives considered:** a toolbar of its own at the webview's top, a row that holds nothing else; keeping VS
-  Code's title actions, with their glyphs and apart from the lists; a controller and a settings service for Open
-  Settings, so every command takes the same path.
+- **Alternatives considered:** New Session… and Add Project as header buttons beside Open Settings, the decision before
+  this one; a toolbar of its own at the webview's top, a row that holds nothing else; keeping VS Code's title actions,
+  with their glyphs and apart from the lists; a controller and a settings service for Open Settings, so every command
+  takes the same path.
 
 ## The webview asks the user, and the extension takes complete requests
 
@@ -73,33 +76,48 @@ The Sessions view's buttons and menus, on its lists and its rows, and the questi
 ## A row has buttons, a … menu, and the same menu on right-click
 
 - **Problem:** the webview's rows had no actions after the tree's menus went, so Archive, Move Up and Down, Stop Agent,
-  Rename, Remove and New Session in a project could be reached from no row.
+  Rename, Remove and New Session in a project could be reached from no row; the menu that came back was a long column of
+  items, the everyday ones mixed in with the git ones.
 - **Decision:** a session's and a project's row shows its buttons and a … button over its end while it is hovered or
   focused, or while its menu is open; right-clicking it opens the same menu. A session's button is Archive, or Unarchive
-  in the Archive; a project in the Sessions list has + for New Session. A list's header shows its buttons always. The
-  menu items are the tree's, in its groups (order, agents, the row itself) and under the same conditions: Stop Agent
-  only while the agent runs, Remove Project only for an added project. Move Up and Move Down share one row, Move, as its
-  two arrow buttons, each shown only where the row moves that way. Each runs its command on the row's session id or
-  project path. The buttons sit over the row's end on the hover colour, so showing them changes no row's size, and a
-  right-click is what the tree offered.
+  in the Archive; a project in the Sessions list has + for New Session. A list's header shows its buttons always. A
+  session's menu opens on one row of Rename and Session ID (which copies it) side by side, each with its label, short so
+  the menu stays narrow; then, each set apart by a separator, its pull request items, its branch and worktree items
+  (Rename Branch…, Change Working Tree…, Unlink Worktree) and Discard Comments; and ends on one row of icon buttons:
+  Move Up, Move Down, Stop Agent and Remove. A project's menu in the Sessions list holds Project Settings… and Import
+  Sessions…, then Archive Sessions, and ends on the same row: Move Up, Move Down, Stop Agents and Remove Project. An
+  icon button names itself in the tooltip VS Code's webview draws for its `title`. A button in that row that doesn't
+  apply (no way to move, no agent running, sessions still loading, a project from the workspace's folders) shows
+  disabled rather than gone, so each keeps its place and Remove is always in the corner; a disabled one shows no
+  tooltip. Remove and Remove Project stay red. A menu keeps no room for a scrollbar until it scrolls, so its separators
+  reach both edges and its sides match. Each runs its command on the row's session id or project path. The buttons sit
+  over the row's end on the hover colour, so showing them changes no row's size, and a right-click is what the tree
+  offered.
 - **Solution:** shadcn's dropdown and context menus on Base UI, in `@pkg/ui`; Base UI builds its context menu from its
-  menu's parts, so `actionMenuItems.tsx` draws the items for both. The webview picks the items from the row's DTO
-  (`sessionRow.utils.ts`, `projectGroup.utils.ts`); every item is a `ROW_ACTIONS` constant with its command, label and
-  lucide icon, and the two moves name the row they share (`sharedRowLabel`). `rowActions.constant.ts` holds the two ways
-  the buttons sit. Keyboard access beyond Tab and the menus' own keys comes with drag and drop.
-- **Alternatives considered:** Move Up and Move Down as two menu items, which took two rows for one idea; the buttons in
-  line after the row's text, which grew the row while hovered; buttons always shown, which crowd every row; Archive
-  inside the … menu, a click more for the commonest action; the menus' items sent by the host, which would move the
-  view's drawing into the extension.
+  menu's parts, so `actionMenuItems.tsx` draws the items for both, each through `actionMenuItem.tsx`. The webview picks
+  the items from the row's DTO (`sessionRow.utils.ts`, `projectGroup.utils.ts`); every item is a `ROW_ACTIONS` constant
+  with its command, label and lucide icon, and the items made for a row of buttons name it (`menuLayout`): a group whose
+  items all name the same one draws as that row (`MENU_GROUP_LAYOUTS`), any other as a list. `markActionAvailability`
+  marks a button that doesn't apply as `isDisabled`. `rowActions.constant.ts` holds the two ways the buttons sit and
+  each layout's classes. Keyboard access beyond Tab and the menus' own keys comes with drag and drop.
+- **Alternatives considered:** the menu as the tree's groups, a column of up to ten items with Move as one row of two
+  arrows, the decision before this one; a labelled row for the icon buttons too, which doesn't fit four labels; hiding a
+  button that doesn't apply, as the menu did, which moves the rest under the pointer; shadcn's Tooltip on Base UI,
+  styled and immediate, a component more for what `title` already shows; the icon row on the session's menu only;
+  Discard Comments in the icon row, a destructive action without its label; Move Up and Move Down as two menu items,
+  which took two rows for one idea; the buttons in line after the row's text, which grew the row while hovered; buttons
+  always shown, which crowd every row; Archive inside the … menu, a click more for the commonest action; the menus'
+  items sent by the host, which would move the view's drawing into the extension.
 
 ## Copy Session ID copies the agent's own id for the conversation, in the webview
 
 - **Problem:** resuming a session outside Aggregor, or finding it in the agent's history, needs the id the agent knows
   it by, which no row showed.
-- **Decision:** a session's … menu has Copy Session ID, and its row's tooltip ends with `Session ID: ‹id›`. The id is
-  the agent's resume argument that names the conversation, filled in: Aggregor's id for Claude Code and Copilot,
-  `ses_‹id›` for OpenCode, and Codex's own id once it has shown one. The webview copies it itself, since copying asks
-  nothing of the extension, and shows the id in a text field to copy by hand when the clipboard refuses.
+- **Decision:** a session's … menu has Session ID, which copies it (Copy Session ID to a screen reader), and its row's
+  tooltip ends with `Session ID: ‹id›`. The id is the agent's resume argument that names the conversation, filled in:
+  Aggregor's id for Claude Code and Copilot, `ses_‹id›` for OpenCode, and Codex's own id once it has shown one. The
+  webview copies it itself, since copying asks nothing of the extension, and shows the id in a text field to copy by
+  hand when the clipboard refuses.
 - **Solution:** `getAgentConversationId` in `session.domainService.ts` fills in the first resume argument holding
   `${sessionId}` or `${agentSessionId}`; the session list item carries it as `agentConversationId`, absent while Codex
   hasn't shown its id or for an agent that resumes without one (Antigravity's `-c`), which also hides the item.
