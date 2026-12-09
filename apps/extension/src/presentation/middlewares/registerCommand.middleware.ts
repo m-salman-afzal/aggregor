@@ -1,6 +1,6 @@
 import {Context, Effect, Layer, Array, JsonSchema, Ref, Schema} from "effect";
 
-import {APP_ERRORS} from "@pkg/constants/src/app.constant.ts";
+import {APP_ERRORS, TRACE_SPAN_OPTIONS} from "@pkg/constants/src/app.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
@@ -95,7 +95,7 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
         const commandContext = yield* Effect.context<R>();
         const runPromise = Effect.runPromiseWith(commandContext);
         // oxlint-disable-next-line aggregor/span-name -- a command's root span is named by its command ID
-        const runCommand = Effect.fn(commandId, {root: true})(
+        const runCommand = Effect.fn(commandId, TRACE_SPAN_OPTIONS.COMMAND)(
           function* (commandArgument: unknown) {
             return yield* commandRegistration.controller(commandArgument);
           },
@@ -124,7 +124,7 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
         const commandContext = yield* Effect.context<R>();
 
         // oxlint-disable-next-line aggregor/span-name -- a command's root span is named by its command ID
-        return Effect.fn(commandRegistration.commandId, {root: true})(
+        return Effect.fn(commandRegistration.commandId, TRACE_SPAN_OPTIONS.COMMAND)(
           function* (commandArgument: unknown) {
             return yield* commandRegistration.controller(commandArgument);
           },
@@ -137,7 +137,10 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
             (commandError) => failWithCommandErrorMessage(commandError, commandRegistration.getCommandErrorMessage)
           ),
           Effect.tapDefect((defect) => Effect.logError(`Command ${commandRegistration.commandId} crashed`, defect)),
-          Effect.provideContext(commandContext)
+          // The running context goes on top, so the command's root span, not the registration's, parents its spans.
+          Effect.updateContext((runningContext: Context.Context<never>) =>
+            Context.merge(commandContext, runningContext)
+          )
         );
       });
 

@@ -27,19 +27,25 @@ export const OUTPUT_CHANNEL_LOG_METHODS = {
   Warn: "warn"
 } as const;
 
+export const TRACE_GROUPS = {
+  BACKGROUND_JOBS: "backgroundJobs",
+  COMMANDS: "commands",
+  SESSIONS_VIEW_DRAWING: "sessionsViewDrawing"
+} as const;
+
 export const TRACE_LOGGING = {
   FORCED_LINE: (logMethod: string, logLine: string) => `[${logMethod}] ${logLine}`,
+  GROUP_ATTRIBUTE: "traceGroup",
   LINE_BREAK_PATTERN: /\s*\n\s*/gu,
   SETTING: "traceLogging",
   TYPE_MARKER_PREFIX: "~",
   VALUE_DEPTH: 3
 } as const;
 
-// VS Code rotates the channel's file every 5 MB into `<name>.1.log`, the newest, up to `<name>.6.log`.
-export const ROTATED_TRACE_LOGS = {
-  FILE_NAME_PATTERN: /^Aggregor App\.(?<rotationNumber>\d+)\.log$/u,
-  KEPT_COUNT: 1,
-  WATCH_GLOB: `${APP_NAME}.*.log`
+// A span with no group of its own takes its nearest ancestor's, and one with none at all is a background job.
+export const TRACE_SPAN_OPTIONS = {
+  COMMAND: {attributes: {[TRACE_LOGGING.GROUP_ATTRIBUTE]: TRACE_GROUPS.COMMANDS}, root: true},
+  SESSIONS_VIEW_DRAWING: {attributes: {[TRACE_LOGGING.GROUP_ATTRIBUTE]: TRACE_GROUPS.SESSIONS_VIEW_DRAWING}}
 } as const;
 
 export const TRACE_LOGGING_SETTING_ID = `${SETTINGS_SECTION}.${TRACE_LOGGING.SETTING}`;

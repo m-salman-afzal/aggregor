@@ -182,4 +182,4 @@ stable, so they are listed here only so the search is not run again.
   outside `globalStorageUri`, since each profile has its own. `ipc` and `dataChannels` don't connect windows, and
   `profileContentHandlers` only exports and imports profiles.
 - **The trace log** (`decisions/tracing.md`): the `aggregorApp.traceLogging` setting, since an extension can't set its
-  output channel's level.
+  output channel's level, and 35 MB of log at most, since an extension can't set its rotation.

@@ -382,9 +382,23 @@
         "title": "Diagnostics",
         "properties": {
           "aggregorApp.traceLogging": {
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "Log every step Aggregor runs, with the fields of each error it meets, even one it handles, to the **Aggregor App** output channel and its log file, whatever log level the channel is set to (unless **Off**). Turn it on to report a problem, reproduce it, and attach the log; the `trace` skill in Aggregor's repository reads it and files the issue."
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "commands",
+                "backgroundJobs",
+                "sessionsViewDrawing"
+              ],
+              "enumDescriptions": [
+                "What you and the agent API run: each command and Sessions view action, from start to end.",
+                "What Aggregor runs on its own: starting up, watchers, polls, syncs and pull request lookups.",
+                "Each redraw of the Sessions view's rows, most of a full trace."
+              ]
+            },
+            "uniqueItems": true,
+            "default": [],
+            "markdownDescription": "The groups of steps Aggregor logs, with the fields of each error it meets, even one it handles, to the **Aggregor App** output channel and its log file, whatever log level the channel is set to (unless **Off**). Warnings and errors are always logged, and the channel's **Trace** level logs every group. Tick the groups a problem touches, reproduce it, and attach the log; the `trace` skill in Aggregor's repository reads it and files the issue."
           }
         }
       }

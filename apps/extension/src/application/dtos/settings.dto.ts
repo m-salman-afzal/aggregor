@@ -4,7 +4,7 @@ import {AgentIdValueObjectSchema} from "@/valueObjects/agentId.valueObject.ts";
 import {AgentStatusValueObjectSchema} from "@/valueObjects/agentStatus.valueObject.ts";
 import {EnvironmentVariablesValueObjectSchema} from "@/valueObjects/environmentVariables.valueObject.ts";
 import {AGENT_ICON, AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
-import {TRACE_LOGGING} from "@pkg/constants/src/app.constant.ts";
+import {TRACE_GROUPS, TRACE_LOGGING} from "@pkg/constants/src/app.constant.ts";
 import {PULL_REQUEST_OPEN_PLACES} from "@pkg/constants/src/gitHubCli.constant.ts";
 import {SESSION_SETTINGS} from "@pkg/constants/src/session.constant.ts";
 import {SESSIONS_VIEW_SETTINGS} from "@pkg/constants/src/sessionsView.constant.ts";
@@ -46,7 +46,7 @@ export const AggregorSettingsDtoSchema = Schema.Struct({
   pinSessionTabs: Schema.Boolean,
   sessionMemoryLimit: Schema.String.check(Schema.isPattern(SESSION_SETTINGS.MEMORY_LIMIT_PATTERN)),
   skipAgentPicker: Schema.Boolean,
-  traceLogging: Schema.Boolean
+  traceLogging: Schema.UniqueArray(Schema.Enum(TRACE_GROUPS))
 });
 
 export type AggregorSettingsDto = typeof AggregorSettingsDtoSchema.Type;

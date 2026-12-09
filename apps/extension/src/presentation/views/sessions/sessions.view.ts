@@ -7,7 +7,7 @@ import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
-import {SETTINGS_SECTION} from "@pkg/constants/src/app.constant.ts";
+import {SETTINGS_SECTION, TRACE_SPAN_OPTIONS} from "@pkg/constants/src/app.constant.ts";
 import {
   SESSION_LISTS,
   SESSIONS_VIEW,
@@ -64,7 +64,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const openDropdownSessionIds: OpenDropdownSessionIds = yield* SubscriptionRef.make<readonly string[]>([]);
       const pageDrawnLatch = yield* Latch.make(true);
 
-      const redrawChange = Effect.fn("SessionsView.redrawChange")(
+      const redrawChange = Effect.fn("SessionsView.redrawChange", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* (sessionListChange: SessionListChangeDto) {
           yield* sessionsDrawingUtils.drawChange(sessionListChange);
         },
@@ -72,14 +72,20 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view", drawError))
       );
 
-      const redrawSessionProcesses = Effect.fn("SessionsView.redrawSessionProcesses")(
+      const redrawSessionProcesses = Effect.fn(
+        "SessionsView.redrawSessionProcesses",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* (sessionProcesses: SessionProcessesDto) {
           yield* sessionsDrawingUtils.drawSessionProcesses(sessionProcesses);
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawViewedSession = Effect.fn("SessionsView.redrawViewedSession")(
+      const redrawViewedSession = Effect.fn(
+        "SessionsView.redrawViewedSession",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* () {
           yield* sessionsDrawingUtils.drawViewedSession;
         },
@@ -100,21 +106,24 @@ export class SessionsView extends Context.Service<SessionsView>()(
       });
 
       // Until VS Code first shows the view there are no counts to draw, and a failed read leaves them as they were.
-      const updateWaitingCounts = Effect.fn("SessionsView.updateWaitingCounts")(
+      const updateWaitingCounts = Effect.fn(
+        "SessionsView.updateWaitingCounts",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* () {
           yield* sessionsDrawingUtils.drawWaitingCounts;
         },
         Effect.ignore({log: "Debug", message: "Could not update the Sessions view's badge and counts"})
       );
 
-      const redrawAppearance = Effect.fn("SessionsView.redrawAppearance")(
+      const redrawAppearance = Effect.fn("SessionsView.redrawAppearance", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAppearance;
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawAgents = Effect.fn("SessionsView.redrawAgents")(
+      const redrawAgents = Effect.fn("SessionsView.redrawAgents", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAgents;
         },
@@ -122,14 +131,14 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view's agents", drawError))
       );
 
-      const redrawVsCodeLook = Effect.fn("SessionsView.redrawVsCodeLook")(
+      const redrawVsCodeLook = Effect.fn("SessionsView.redrawVsCodeLook", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawVsCodeLook;
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate")(
+      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAppUpdate;
         },
@@ -143,14 +152,14 @@ export class SessionsView extends Context.Service<SessionsView>()(
         );
       });
 
-      const drawWholePage = Effect.fn("SessionsView.drawWholePage")(
+      const drawWholePage = Effect.fn("SessionsView.drawWholePage", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawEverything;
         },
         Effect.ensuring(Latch.open(pageDrawnLatch))
       );
 
-      const handleWebviewMessage = Effect.fn("SessionsView.handleWebviewMessage", {root: true})(
+      const handleWebviewMessage = Effect.fn("SessionsView.handleWebviewMessage", TRACE_SPAN_OPTIONS.COMMAND)(
         function* (webviewMessage: unknown) {
           const sessionsWebviewMessage = yield* vscodeUtils.decodeVsCodeArgument(
             SessionsWebviewMessageSchema,
