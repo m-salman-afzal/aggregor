@@ -114,7 +114,6 @@ export const ROW_ACTIONS = {
   },
   CLEAN_UP_LEFTOVERS: {
     commandId: WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS,
-    hasAttentionDot: true,
     icon: BroomIcon,
     label: LEFTOVER_LABELS.CLEAN_UP
   },

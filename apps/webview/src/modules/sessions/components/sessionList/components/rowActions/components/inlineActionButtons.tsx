@@ -3,7 +3,6 @@ import {cn} from "cn";
 import {
   ACTION_BUTTON,
   ACTION_ICON,
-  ATTENTION_DOT,
   PULSING_ACTION_BUTTON
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {Button} from "@pkg/ui/src/components/base/button.tsx";
@@ -28,6 +27,5 @@ export const InlineActionButtons = (props: InlineActionButtonsProps) =>
       title={rowAction.label}
       variant="soft">
       <rowAction.icon aria-hidden className={ACTION_ICON} />
-      {rowAction.hasAttentionDot === true && <span aria-hidden className={ATTENTION_DOT} />}
     </Button>
   ));

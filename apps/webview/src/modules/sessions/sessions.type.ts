@@ -18,7 +18,6 @@ export interface RowAction {
   readonly commandId:
     | (typeof SESSIONS_WEBVIEW_COMMANDS)[number]
     | (typeof WEBVIEW_ACTIONS)[keyof typeof WEBVIEW_ACTIONS];
-  readonly hasAttentionDot?: boolean;
   readonly icon: LucideIcon;
   readonly isDestructive?: boolean;
   readonly isPulsing?: boolean;
