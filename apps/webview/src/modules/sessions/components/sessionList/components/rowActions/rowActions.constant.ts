@@ -20,14 +20,6 @@ export const ACTION_BUTTON =
 
 export const ACTION_ICON = "size-4";
 
-// It draws the eye while an update waits: its ring fades in and out and sends waves out; with less motion, it holds still.
-export const PULSING_ACTION_BUTTON =
-  "text-brand ring-2 ring-brand/60 motion-ok:ring-0 " +
-  "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:ring-2 before:ring-brand " +
-  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-2 after:ring-brand/70 " +
-  "before:hidden after:hidden motion-ok:before:block motion-ok:after:block " +
-  "motion-ok:before:animate-ring-fade motion-ok:after:animate-ring-wave";
-
 export const TURN_RUNNING_STATUSES: readonly SessionListItemDto["status"][] = ["working", "blocked"];
 
 export const MENU_GROUP_CLASSES = {

@@ -19,14 +19,13 @@ import {
   Tracer
 } from "effect";
 
+import {APP_NAME, SETTINGS_SECTION} from "@pkg/constants/src/app.constant.ts";
 import {
-  APP_NAME,
   OUTPUT_CHANNEL_LOG_METHODS,
-  SETTINGS_SECTION,
   TRACE_GROUPS,
   TRACE_LOGGING,
   TRACE_LOGGING_SETTING_ID
-} from "@pkg/constants/src/app.constant.ts";
+} from "@pkg/constants/src/tracing.constant.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 

@@ -18,7 +18,7 @@ import {
   AGENT_API_ROUTES,
   AGENT_API_STATUSES
 } from "@pkg/constants/src/agentApi.constant.ts";
-import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/app.constant.ts";
+import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 
 const CommandPathSchema = Schema.Struct({commandId: Schema.String});
 

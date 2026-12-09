@@ -54,8 +54,8 @@
   Effect's `HttpClient` and reads every platform VSIX's version; `WhatsNewService.startAvailableVersionCheck`, a
   background job, repeats `checkAvailableVersion` hourly into a `SubscriptionRef`, which the Sessions view draws as
   `AppUpdateDrawn`. The button is `ROW_ACTIONS.OPEN_APP_UPDATE` with `isPulsing`, added by `listListInlineActions`, and
-  runs `aggregorApp.openAppUpdate`, which runs VS Code's `extension.open`. `PULSING_ACTION_BUTTON` draws the ring and
-  the wave as the button's `::before` and `::after`, with `@pkg/ui`'s `animate-ring-fade` and `animate-ring-wave`.
+  runs `aggregorApp.openAppUpdate`, which runs VS Code's `extension.open`. `ATTENTION_PULSE` draws the ring and the wave
+  as the button's `::before` and `::after`, with `@pkg/ui`'s `animate-ring-fade` and `animate-ring-wave`.
 - **Alternatives considered:** GitHub's latest release, which can be ahead of the Marketplace by the 5 to 15 minutes the
   Marketplace takes, so the button would point at an update VS Code can't find yet; installing the update from the
   button with `workbench.extensions.installExtension`, which skips VS Code's own page and its changelog; the whole

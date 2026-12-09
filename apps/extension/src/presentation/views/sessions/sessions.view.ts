@@ -7,7 +7,7 @@ import {WhatsNewController} from "@/controllers/whatsNew.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
 import {SessionsPageUtils} from "@/views/sessions/sessionsPage.utils.ts";
 import {AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
-import {SETTINGS_SECTION, TRACE_SPAN_OPTIONS} from "@pkg/constants/src/app.constant.ts";
+import {SETTINGS_SECTION} from "@pkg/constants/src/app.constant.ts";
 import {
   SESSION_LISTS,
   SESSIONS_VIEW,
@@ -16,6 +16,7 @@ import {
   SESSIONS_WEBVIEW_MESSAGE_TAGS
 } from "@pkg/constants/src/sessionsView.constant.ts";
 import {VSCODE_LOOK} from "@pkg/constants/src/settings.constant.ts";
+import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";

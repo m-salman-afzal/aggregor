@@ -1,6 +1,7 @@
 import {Context, Effect, Layer, Array, JsonSchema, Ref, Schema} from "effect";
 
-import {APP_ERRORS, TRACE_SPAN_OPTIONS} from "@pkg/constants/src/app.constant.ts";
+import {APP_ERRORS} from "@pkg/constants/src/app.constant.ts";
+import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
