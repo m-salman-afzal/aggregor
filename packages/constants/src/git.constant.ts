@@ -28,7 +28,7 @@ export const GIT_COMMAND = {
   PACKED_REFERENCES_FILE_NAME: "packed-refs",
   PORCELAIN_BRANCH_PREFIX: "branch refs/heads/",
   PORCELAIN_WORKTREE_PREFIX: "worktree ",
-  // An unreachable origin, or an ssh key waiting for its passphrase, would hold the cleanup dialog.
+  // An unreachable origin, or an ssh key waiting for its passphrase, would keep the cleanup dialog checking.
   PRUNE_TIMEOUT: "10 seconds",
   REMOTE_BRANCH_REF_PREFIX: "refs/remotes/origin/",
   SHORT_HASH_LENGTH: 7
@@ -60,10 +60,10 @@ export const WORKTREE_ERRORS = {
 export const LEFTOVER_LABELS = {
   BRANCHES_SECTION: "Branches",
   CHECKING: "Checking for merged branches…",
+  CHECKING_ORIGIN: "Checking origin for merged branches…",
   CLEAN_UP: "Clean Up Worktrees…",
   DELETE: "Delete",
   HAS_CHANGES: "has changes",
-  HAS_LEFTOVERS: "Worktrees or branches left over",
   IN_WORKTREE_WITH_CHANGES: "checked out in a worktree with changes",
   MERGED: (baseBranchName: string) => `merged into ${baseBranchName}`,
   NONE: "Nothing left over.",

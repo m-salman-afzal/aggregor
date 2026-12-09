@@ -27,10 +27,10 @@ export const listProjectActionGroups = (
         [ROW_ACTIONS.PROJECT_SETTINGS, projectListItem.isAdded && ROW_ACTIONS.REMOVE_PROJECT]
       ]);
 
-export const listProjectInlineActions = (listId: SessionListId, hasLeftovers: boolean) => {
+export const listProjectInlineActions = (listId: SessionListId, isGitProject: boolean) => {
   if (listId !== SESSION_LISTS.SESSIONS) return [];
 
-  return hasLeftovers
+  return isGitProject
     ? [ROW_ACTIONS.CLEAN_UP_LEFTOVERS, ROW_ACTIONS.OPEN_PROJECT_TERMINAL, ROW_ACTIONS.NEW_SESSION]
     : [ROW_ACTIONS.OPEN_PROJECT_TERMINAL, ROW_ACTIONS.NEW_SESSION];
 };

@@ -94,7 +94,6 @@ export const SessionPageDtoSchema = Schema.Struct({
 export type SessionPageDto = typeof SessionPageDtoSchema.Type;
 
 export const ProjectSessionsDtoSchema = Schema.Struct({
-  hasLeftovers: Schema.optional(Schema.Boolean),
   projectListItem: ProjectListItemDtoSchema,
   sessionListItems: Schema.Array(SessionListItemDtoSchema),
   sessionPage: SessionPageDtoSchema,

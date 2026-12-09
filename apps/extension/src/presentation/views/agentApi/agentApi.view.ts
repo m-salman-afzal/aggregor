@@ -200,14 +200,16 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
         )
       );
 
+      // The leftovers come twice, before and after pruning origin; the agent gets the pruned ones.
       const listProjectLeftovers = Effect.fn("AgentApiView.listProjectLeftovers", TRACE_SPAN_OPTIONS.COMMAND)(
         function* () {
           const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
           const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(
             projectQuery.projectPath
           );
+          const projectLeftoverLists = yield* Stream.runCollect(projectLeftovers);
 
-          return HttpServerResponse.jsonUnsafe(projectLeftovers);
+          return HttpServerResponse.jsonUnsafe(projectLeftoverLists.at(-1));
         },
         Effect.catchTag(
           AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,

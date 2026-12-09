@@ -1,7 +1,6 @@
 import {ChevronRightIcon} from "lucide-react";
 
 import {CountBadge} from "@/modules/sessions/components/sessionList/components/countBadge.tsx";
-import {LeftoverDot} from "@/modules/sessions/components/sessionList/components/projectGroup/components/leftoverDot.tsx";
 import {ProjectSessionRows} from "@/modules/sessions/components/sessionList/components/projectGroup/components/projectSessionRows.tsx";
 import {useProjectGroup} from "@/modules/sessions/components/sessionList/components/projectGroup/projectGroup.hook.ts";
 import {RowActions} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.tsx";
@@ -34,7 +33,6 @@ export const ProjectGroup = (props: ProjectGroupProps) => {
           />
           <span className="truncate">{props.projectRow.projectListItem.name}</span>
           {!projectGroupView.areSessionsLoading && <CountBadge count={projectGroupView.sessionCount} />}
-          {projectGroupView.hasLeftovers && <LeftoverDot />}
         </CollapsibleTrigger>
       </RowActions>
       <CollapsibleContent className={COLLAPSIBLE_PANEL}>

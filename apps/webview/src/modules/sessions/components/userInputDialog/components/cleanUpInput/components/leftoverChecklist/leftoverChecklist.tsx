@@ -1,3 +1,4 @@
+import {CheckingOriginNote} from "@/modules/sessions/components/userInputDialog/components/cleanUpInput/components/leftoverChecklist/components/checkingOriginNote.tsx";
 import {CleanUpButtons} from "@/modules/sessions/components/userInputDialog/components/cleanUpInput/components/leftoverChecklist/components/cleanUpButtons.tsx";
 import {LeftoverList} from "@/modules/sessions/components/userInputDialog/components/cleanUpInput/components/leftoverChecklist/components/leftoverList.tsx";
 import {useLeftoverChecklist} from "@/modules/sessions/components/userInputDialog/components/cleanUpInput/components/leftoverChecklist/leftoverChecklist.hook.ts";
@@ -30,6 +31,7 @@ export const LeftoverChecklist = (props: LeftoverChecklistProps) => {
           worktreeRows={leftoverChecklistView.worktreeRows}
         />
       )}
+      {props.leftovers.isPruningRemote && <CheckingOriginNote />}
       <CleanUpButtons
         isDeleteShown={!leftoverChecklistView.isEmpty}
         isNothingTicked={leftoverChecklistView.isNothingTicked}

@@ -415,22 +415,21 @@ The Sessions view drawn in a webview of our own.
   git's diff stats. Showing a session in another folder swaps the workspace's folder, which counted as a change of the
   project list: 9 of the 10 redraws of every project and the whole Archive followed such a swap, 0.6 to 1.9 s each, with
   the list unchanged. A list read its projects one after another, a row its tracked changes and then its new files, and
-  a project's draw listed its worktrees twice, once for the dropdown and once for its cleanup dot. The badge's count
+  a project's draw listed its worktrees twice, once for the dropdown and once for its cleanup check. The badge's count
   built the whole row of each waiting session, its diff stats and pull request included, to read its name and status.
 - **Decision:** a change of the workspace's folders redraws every project only when the projects listed changed. A list
   reads up to 8 of its projects at a time, each project's rows still in order, so at most 16 git processes run at once:
   the Sessions list posts each project as its reads finish, after its headers (see the next entry), and the Archive
   still waits for all of its projects and posts them in one message. A row's two diff reads run together. A project's
-  draw lists its worktrees once, and a project outside git skips the cleanup dot's check. The badge reads each waiting
+  draw lists its worktrees once and reads no leftovers (see `sessions/worktrees.md`). The badge reads each waiting
   session's name, status and list alone. Each row's draw still reads its diff from git.
 - **Solution:** `SessionService.watchProjectListChanges` reads the listed projects' paths and names at each change of
   the workspace's folders, starting with the list as it stands, and passes the change on when they differ from the last
   read (`Stream.changesWith`); a read that fails passes, so the draw reports it. A project row's write always passes.
   `SessionsDrawingUtils.drawAllProjects` draws each project with `SESSION_PAGES.PROJECT_READ_CONCURRENCY`, as
   `SessionService.listProjectsWithArchivedSessions` reads the Archive's, `IWorktreeInfraService.readDiffStats` with
-  `Effect.all`, `WorktreeService.hasProjectLeftovers` takes the worktrees `findProjectWorktrees` listed, and
-  `listSessionsWaitingOnUser` returns `SessionWaitingOnUserDto`s (see `alerts.md`). A worktree made outside Aggregor, or
-  a cleanup dot that changed in git alone, now shows at its project's next draw, no longer at the next swap.
+  `Effect.all`, and `listSessionsWaitingOnUser` returns `SessionWaitingOnUserDto`s (see `alerts.md`). A worktree made
+  outside Aggregor now shows at its project's next draw, no longer at the next swap.
 - **Alternatives considered:** keeping each worktree's diff stats and refreshing them behind the draw, as pull requests
   are, which ends git in a row's draw but is a second cache with its own queue and background job, left until the rows'
   draws themselves are the cost. No bound on the projects read at once, a git chain per project however many are listed.

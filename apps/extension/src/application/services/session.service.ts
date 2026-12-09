@@ -573,7 +573,7 @@ export class SessionService extends Context.Service<SessionService>()(
             baseBranchName: sessionWorkingTree.baseBranchName,
             worktreePath: sessionWorkingTree.worktreePath
           });
-          // The worktree left behind may be a leftover now, and only a project's draw reads its leftovers.
+          // A worktree made or left behind changes the project's worktrees, which only a project's draw reads.
           yield* projectBaseService.updateEntity(session.projectId, {});
           if (!isAgentRunning && sessionWorkingTree.setupScript === undefined) return;
 
@@ -977,7 +977,6 @@ export class SessionService extends Context.Service<SessionService>()(
         const projectWorktrees = projectWorktreesResult.success;
 
         return {
-          hasLeftovers: yield* worktreeService.hasProjectLeftovers(projectListItem, projectWorktrees),
           worktrees: Array.map(projectWorktrees, (projectWorktree) =>
             WorktreeListItemDtoSchema.make({
               branchName: projectWorktree.branchName,
@@ -1187,22 +1186,6 @@ export class SessionService extends Context.Service<SessionService>()(
         return yield* Effect.forEach(waitingSessions, makeSessionWaitingOnUser);
       });
 
-      // An archived session's worktree is left over once its agent stops, which changes its project's cleanup dot.
-      const makeSessionListChangeForAgentRun = Effect.fn("SessionService.makeSessionListChangeForAgentRun")(function* (
-        sessionId: EntityIdValueObject
-      ) {
-        const sessionResult = yield* Effect.result(findSession(sessionId));
-        const sessionChanged = SessionListChangeDtoSchema.cases.SessionChanged.make({sessionId});
-        if (Result.isFailure(sessionResult)) return sessionChanged;
-        const session = sessionResult.success;
-        const isWorktreeLeftOver =
-          session.lifecycle === SESSION_LIFECYCLES.ARCHIVED && session.worktreePath !== undefined;
-
-        return isWorktreeLeftOver
-          ? SessionListChangeDtoSchema.cases.ProjectSessionsChanged.make({projectPath: session.projectPath})
-          : sessionChanged;
-      });
-
       const makeSessionListChangesForPullRequest = Effect.fn("SessionService.makeSessionListChangesForPullRequest")(
         function* (folderPath: ProjectPathValueObject) {
           const sessions = yield* sessionBaseService.findEntities({});
@@ -1276,8 +1259,8 @@ export class SessionService extends Context.Service<SessionService>()(
                   projectPath: sessionChange.entity.projectPath
                 })
           ),
-          Stream.mapEffect(tmuxInfraService.startedOrStoppedSessionIds, (sessionId) =>
-            makeSessionListChangeForAgentRun(sessionId)
+          Stream.map(tmuxInfraService.startedOrStoppedSessionIds, (sessionId) =>
+            SessionListChangeDtoSchema.cases.SessionChanged.make({sessionId})
           ),
           Stream.flatMap(gitHubCliInfraService.pullRequestChangedFolderPaths, (folderPath) =>
             Stream.fromIterableEffect(makeSessionListChangesForPullRequest(folderPath))

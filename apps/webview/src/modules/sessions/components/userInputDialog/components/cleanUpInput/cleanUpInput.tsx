@@ -14,8 +14,16 @@ interface CleanUpInputProps {
 }
 
 export const CleanUpInput = (props: CleanUpInputProps) => {
+  // Mounted again once origin is pruned, so the merged rows it found start ticked.
   if (props.leftovers !== undefined)
-    return <LeftoverChecklist leftovers={props.leftovers} onCancel={props.onCancel} onDelete={props.onDelete} />;
+    return (
+      <LeftoverChecklist
+        key={String(props.leftovers.isPruningRemote)}
+        leftovers={props.leftovers}
+        onCancel={props.onCancel}
+        onDelete={props.onDelete}
+      />
+    );
 
   return (
     <>
