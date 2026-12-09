@@ -56,18 +56,18 @@ export class RequiredToolsService extends Context.Service<RequiredToolsService>(
           installedCommands.has(candidateCommand.packageManager)
         );
 
-        return yield* Effect.fromResult(
-          Result.map(
-            Result.fromOption(installCommand, () => RequiredToolsServiceErrors.NoPackageManagerError.make()),
-            (foundCommand) =>
-              Array.join(
-                [
-                  foundCommand.installCommandLine,
-                  ...Array.map(missingTools, (missingTool) => foundCommand.packageNames[missingTool.toolName])
-                ],
-                " "
-              )
-          )
+        return yield* installCommand.pipe(
+          Result.fromOption(() => RequiredToolsServiceErrors.NoPackageManagerError.make()),
+          Result.map((foundCommand) =>
+            Array.join(
+              [
+                foundCommand.installCommandLine,
+                ...Array.map(missingTools, (missingTool) => foundCommand.packageNames[missingTool.toolName])
+              ],
+              " "
+            )
+          ),
+          Effect.fromResult
         );
       });
 
@@ -92,9 +92,9 @@ export class RequiredToolsService extends Context.Service<RequiredToolsService>(
       const watchMissingTools = Effect.fn("RequiredToolsService.watchMissingTools")(function* () {
         const toolChecks = Stream.concat(Stream.succeed(undefined), terminalInfraService.closedSetupTerminals);
 
-        return Stream.filter(
-          Stream.mapEffect(toolChecks, () => checkRequiredTools()),
-          (missingToolsDto) => missingToolsDto.missingTools.length > 0
+        return toolChecks.pipe(
+          Stream.mapEffect(() => checkRequiredTools()),
+          Stream.filter((missingToolsDto) => missingToolsDto.missingTools.length > 0)
         );
       });
 

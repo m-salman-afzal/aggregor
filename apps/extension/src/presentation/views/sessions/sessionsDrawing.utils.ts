@@ -448,9 +448,9 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
           yield* drawAllWhatsNew();
         },
         Effect.catchTag("WebviewNotShownError", () =>
-          Effect.andThen(
-            Ref.set(isWhatsNewRequested, true),
-            Effect.promise(() => vsCodeApi.commands.executeCommand(`${SESSIONS_VIEW.ID}.focus`))
+          isWhatsNewRequested.pipe(
+            Ref.set(true),
+            Effect.andThen(Effect.promise(() => vsCodeApi.commands.executeCommand(`${SESSIONS_VIEW.ID}.focus`)))
           )
         )
       );

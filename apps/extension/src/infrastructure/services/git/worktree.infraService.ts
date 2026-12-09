@@ -71,9 +71,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         blockLines: readonly string[],
         linePrefix: string
       ) {
-        return Result.map(
-          Result.fromOption(Array.findFirst(blockLines, String.startsWith(linePrefix)), () => undefined),
-          (blockLine) => String.slice(linePrefix.length)(blockLine)
+        return Array.findFirst(blockLines, String.startsWith(linePrefix)).pipe(
+          Result.fromOption(() => undefined),
+          Result.map((blockLine) => String.slice(linePrefix.length)(blockLine))
         );
       });
 
@@ -165,12 +165,13 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           Effect.map(isBranchTaken(worktreePath, candidate), (isTaken) => !isTaken)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(freeBranchName, () =>
+        return yield* freeBranchName.pipe(
+          Result.fromOption(() =>
             IWorktreeInfraServiceErrors.BranchRenameFailedError.make({
               gitError: `${branchName} and its numbered names are taken`
             })
-          )
+          ),
+          Effect.fromResult
         );
       });
 
@@ -276,12 +277,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
 
           return packedReferenceNames.has(branchReferenceName)
             ? Effect.succeed(true)
-            : Effect.orElseSucceed(
-                Effect.map(
-                  fileSystem.stat(path.join(commonDirectoryPath, branchReferenceName)),
-                  (referenceInfo) => referenceInfo.type === "File"
-                ),
-                () => false
+            : fileSystem.stat(path.join(commonDirectoryPath, branchReferenceName)).pipe(
+                Effect.map((referenceInfo) => referenceInfo.type === "File"),
+                Effect.orElseSucceed(() => false)
               );
         });
       });
@@ -328,12 +326,13 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           Effect.map(isNameTaken(createWorktreeRequest.projectPath, candidate), (isTaken) => !isTaken)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(freeCandidate, () =>
+        return yield* freeCandidate.pipe(
+          Result.fromOption(() =>
             WorktreeInfraServiceErrors.GitCommandFailedError.make({
               gitError: `${createWorktreeRequest.branchName} and its numbered names are taken`
             })
-          )
+          ),
+          Effect.fromResult
         );
       });
 

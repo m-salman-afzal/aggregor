@@ -67,10 +67,11 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
             String.includes(SESSION_ID_VARIABLE)(resumeArgument) ||
             String.includes(AGENT_SESSION_ID_VARIABLE)(resumeArgument)
         );
-        const resumeArgument = yield* Effect.fromResult(
-          Result.fromOption(conversationIdArgument, () =>
+        const resumeArgument = yield* conversationIdArgument.pipe(
+          Result.fromOption(() =>
             SessionDomainServiceErrors.AgentConversationIdNotFoundError.make({agentName: agent.name})
-          )
+          ),
+          Effect.fromResult
         );
 
         return yield* fillInVariables(resumeArgument, agent, session);
@@ -138,8 +139,9 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
             !START_TIME_TITLE.test(title)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(sessionTitle, () => SessionDomainServiceErrors.SessionTitleNotFoundError.make())
+        return yield* sessionTitle.pipe(
+          Result.fromOption(() => SessionDomainServiceErrors.SessionTitleNotFoundError.make()),
+          Effect.fromResult
         );
       });
 

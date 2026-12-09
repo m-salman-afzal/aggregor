@@ -31,8 +31,9 @@ export class OpenCodeHistoryUtils extends Context.Service<OpenCodeHistoryUtils>(
           OPENCODE_HISTORY.DATA_HOME_ENV,
           OPENCODE_HISTORY.DEFAULT_DATA_HOME
         );
-        const configuredDatabase = yield* Effect.orDie(
-          Config.withDefault(Config.String(OPENCODE_HISTORY.DATABASE_ENV), "")
+        const configuredDatabase = yield* Config.String(OPENCODE_HISTORY.DATABASE_ENV).pipe(
+          Config.withDefault(""),
+          Effect.orDie
         );
         if (path.isAbsolute(configuredDatabase)) return configuredDatabase;
 

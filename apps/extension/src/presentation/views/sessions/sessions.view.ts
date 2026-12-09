@@ -259,10 +259,11 @@ export class SessionsView extends Context.Service<SessionsView>()(
           SubscriptionRef.changes(openDropdownSessionIds)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(sessionProcessReadings, (sessionProcesses) =>
+        yield* sessionProcessReadings.pipe(
+          Stream.runForEach((sessionProcesses) =>
             Effect.withTracerEnabled(redrawSessionProcesses(sessionProcesses), false)
-          )
+          ),
+          Effect.forkScoped
         );
       });
 
@@ -278,9 +279,18 @@ export class SessionsView extends Context.Service<SessionsView>()(
         ]);
         const vsCodeLookChanges = yield* watchVsCodeLookChanges();
 
-        yield* Effect.forkScoped(Stream.runForEach(appearanceChanges, () => redrawAppearance()));
-        yield* Effect.forkScoped(Stream.runForEach(agentSettingChanges, () => redrawAgents()));
-        yield* Effect.forkScoped(Stream.runForEach(vsCodeLookChanges, () => redrawVsCodeLook()));
+        yield* appearanceChanges.pipe(
+          Stream.runForEach(() => redrawAppearance()),
+          Effect.forkScoped
+        );
+        yield* agentSettingChanges.pipe(
+          Stream.runForEach(() => redrawAgents()),
+          Effect.forkScoped
+        );
+        yield* vsCodeLookChanges.pipe(
+          Stream.runForEach(() => redrawVsCodeLook()),
+          Effect.forkScoped
+        );
       });
 
       yield* registerWebviewViewProvider();
@@ -288,19 +298,32 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const viewedSessionIds = yield* sessionController.watchViewedSessionIdsForSessionsView;
 
       // The counts read every stored session's status after each change, so they go untraced.
-      yield* Effect.forkScoped(
-        Stream.runForEach(sessionListChanges, (sessionListChange) =>
+      yield* sessionListChanges.pipe(
+        Stream.runForEach((sessionListChange) =>
           Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
-        )
+        ),
+        Effect.forkScoped
       );
       const agentSkillInstalls = yield* skillController.watchAgentSkillInstallsForSessionsView;
 
-      yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));
-      yield* Effect.forkScoped(Stream.runForEach(agentSkillInstalls, () => redrawAgents()));
+      yield* viewedSessionIds.pipe(
+        Stream.runForEach(() => redrawViewedSession()),
+        Effect.forkScoped
+      );
+      yield* agentSkillInstalls.pipe(
+        Stream.runForEach(() => redrawAgents()),
+        Effect.forkScoped
+      );
       const whatsNewRequests = yield* whatsNewController.watchWhatsNewRequestsForSessionsView;
       const availableVersions = yield* whatsNewController.watchAvailableVersionForSessionsView;
-      yield* Effect.forkScoped(Stream.runForEach(whatsNewRequests, () => sessionsDrawingUtils.showWhatsNew));
-      yield* Effect.forkScoped(Stream.runForEach(availableVersions, () => redrawAppUpdate()));
+      yield* whatsNewRequests.pipe(
+        Stream.runForEach(() => sessionsDrawingUtils.showWhatsNew),
+        Effect.forkScoped
+      );
+      yield* availableVersions.pipe(
+        Stream.runForEach(() => redrawAppUpdate()),
+        Effect.forkScoped
+      );
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 

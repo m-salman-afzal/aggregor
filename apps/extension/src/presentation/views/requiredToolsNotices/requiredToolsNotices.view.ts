@@ -82,8 +82,9 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
       const missingToolsChecks = yield* requiredToolsController.watchMissingToolsForRequiredToolsNoticesView;
 
       // In the background, so a notice waiting for a click holds back the next check.
-      yield* Effect.forkScoped(
-        Stream.runForEach(missingToolsChecks, (missingToolsDto) => Effect.forkScoped(offerInstall(missingToolsDto)))
+      yield* missingToolsChecks.pipe(
+        Stream.runForEach((missingToolsDto) => Effect.forkScoped(offerInstall(missingToolsDto))),
+        Effect.forkScoped
       );
 
       return {};

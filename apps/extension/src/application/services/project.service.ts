@@ -126,11 +126,9 @@ export class ProjectService extends Context.Service<ProjectService>()(
       ) {
         const projectListItems = yield* listProjects();
 
-        return yield* Effect.fromResult(
-          Result.fromOption(
-            Array.findFirst(projectListItems, (projectListItem) => projectListItem.path === projectPath),
-            () => ProjectServiceErrors.ProjectNotListedError.make({projectPath})
-          )
+        return yield* Array.findFirst(projectListItems, (projectListItem) => projectListItem.path === projectPath).pipe(
+          Result.fromOption(() => ProjectServiceErrors.ProjectNotListedError.make({projectPath})),
+          Effect.fromResult
         );
       });
 

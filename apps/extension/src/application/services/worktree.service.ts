@@ -178,9 +178,9 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       ) {
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
 
-        return Stream.concat(
-          Stream.fromEffect(readProjectLeftovers(projectListItem, true)),
-          Stream.fromEffect(pruneAndReadProjectLeftovers(projectListItem))
+        return readProjectLeftovers(projectListItem, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(pruneAndReadProjectLeftovers(projectListItem)))
         );
       });
 
@@ -328,9 +328,9 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       ) {
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
 
-        return Stream.concat(
-          Stream.fromEffect(readProjectBranches(projectListItem.path, true)),
-          Stream.fromEffect(fetchProjectBranches(projectListItem.path))
+        return readProjectBranches(projectListItem.path, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(fetchProjectBranches(projectListItem.path)))
         );
       });
 
@@ -340,7 +340,7 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         },
         (effect, _projectPath, branchName) =>
           Effect.catchTag(effect, "BranchFetchFailedError", () =>
-            Effect.asVoid(PubSub.publish(unfetchedBaseBranchNames, branchName))
+            unfetchedBaseBranchNames.pipe(PubSub.publish(branchName), Effect.asVoid)
           )
       );
 

@@ -145,11 +145,12 @@ export class TmuxServerUtils extends Context.Service<TmuxServerUtils>()(
       const findTmuxClient = Effect.fn("TmuxServerUtils.findTmuxClient")(function* (terminalProcessId: number) {
         const tmuxClients = yield* listTmuxClients();
 
-        return yield* Effect.fromResult(
-          Result.fromOption(
-            Array.findFirst(tmuxClients, (tmuxClient) => tmuxClient.terminalProcessId === terminalProcessId),
-            () => TmuxServerUtilsErrors.TmuxClientNotFoundError.make()
-          )
+        return yield* Array.findFirst(
+          tmuxClients,
+          (tmuxClient) => tmuxClient.terminalProcessId === terminalProcessId
+        ).pipe(
+          Result.fromOption(() => TmuxServerUtilsErrors.TmuxClientNotFoundError.make()),
+          Effect.fromResult
         );
       });
 

@@ -23,8 +23,9 @@ export class GitHubCliNoticesView extends Context.Service<GitHubCliNoticesView>(
       const gitHubCliSignedOutProblems = yield* pullRequestController.watchGitHubCliSignedOutForGitHubCliNoticesView;
 
       // In the background, so a notice waiting for a click holds back no other.
-      yield* Effect.forkScoped(
-        Stream.runForEach(gitHubCliSignedOutProblems, () => Effect.forkScoped(showGitHubCliSignInNotice()))
+      yield* gitHubCliSignedOutProblems.pipe(
+        Stream.runForEach(() => Effect.forkScoped(showGitHubCliSignInNotice())),
+        Effect.forkScoped
       );
 
       return {};

@@ -30,8 +30,9 @@ export class CodexHistoryUtils extends Context.Service<CodexHistoryUtils>()(
           CODEX_HISTORY.HOME_ENV,
           CODEX_HISTORY.DEFAULT_HOME_FOLDER
         );
-        const sqliteHomePath = yield* Effect.orDie(
-          Config.withDefault(Config.String(CODEX_HISTORY.SQLITE_HOME_ENV), "")
+        const sqliteHomePath = yield* Config.String(CODEX_HISTORY.SQLITE_HOME_ENV).pipe(
+          Config.withDefault(""),
+          Effect.orDie
         );
 
         return path.join(sqliteHomePath === "" ? codexHomePath : sqliteHomePath, CODEX_HISTORY.DATABASE_FILE_NAME);

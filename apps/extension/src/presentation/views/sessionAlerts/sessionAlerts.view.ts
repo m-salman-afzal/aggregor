@@ -76,7 +76,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
         const notificationClosedAt = yield* Clock.currentTimeMillis;
         const isClickFocus = (focusedAt: number) =>
           focusedAt >= notificationClosedAt - DESKTOP_NOTIFICATION.CLICK_FOCUS_MS;
-        const clickFocuses = Stream.take(Stream.filter(SubscriptionRef.changes(windowFocusedAt), isClickFocus), 1);
+        const clickFocuses = windowFocusedAt.pipe(SubscriptionRef.changes, Stream.filter(isClickFocus), Stream.take(1));
         const clickFocusResult = yield* clickFocuses.pipe(
           Stream.runCollect,
           Effect.timeout(Duration.millis(DESKTOP_NOTIFICATION.CLICK_FOCUS_MS)),
@@ -140,15 +140,17 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       // A change of only `active` while focused isn't a new focus.
       const trackWindowFocus = Effect.fn("SessionAlertsView.trackWindowFocus")(function* () {
         const windowStateChanges = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidChangeWindowState);
-        const focusChanges = Stream.changesWith(
-          Stream.map(windowStateChanges, (windowState) => windowState.focused),
-          (wasFocused, isFocused) => wasFocused === isFocused
+        const focusChanges = windowStateChanges.pipe(
+          Stream.map((windowState) => windowState.focused),
+          Stream.changesWith((wasFocused, isFocused) => wasFocused === isFocused)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(Stream.filter(focusChanges, Boolean), () =>
+        yield* focusChanges.pipe(
+          Stream.filter(Boolean),
+          Stream.runForEach(() =>
             Effect.flatMap(Clock.currentTimeMillis, (focusedAt) => SubscriptionRef.set(windowFocusedAt, focusedAt))
-          )
+          ),
+          Effect.forkScoped
         );
       });
 
@@ -156,7 +158,10 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       yield* trackWindowFocus();
       const sessionAlerts = yield* sessionAlertController.watchSessionAlertsForSessionAlertsView;
 
-      yield* Effect.forkScoped(Stream.runForEach(sessionAlerts, (sessionAlert) => showSessionAlert(sessionAlert)));
+      yield* sessionAlerts.pipe(
+        Stream.runForEach((sessionAlert) => showSessionAlert(sessionAlert)),
+        Effect.forkScoped
+      );
 
       return {};
     })

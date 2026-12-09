@@ -91,8 +91,10 @@ Effect here is `4.1.4`. Most Effect material online is v3 and the names differ (
   and `TaggedErrors`, which builds a file's errors class when the file loads, outside any effect. Error handling and
   other combinators go in `Effect.fn`'s extra arguments after the body, not in a `.pipe`; handling that only one caller
   needs gets its own small `Effect.fn`. A service member that takes no arguments is an `Effect`, not a function: `make`
-  calls its `Effect.fn` once (`readSettings: readSettings()`), and every run still gets its own span. `.pipe` is only
-  for what is not a function: layers, streams and schedules. Lint bans `Effect.gen` and `Effect.withSpan`.
+  calls its `Effect.fn` once (`readSettings: readSettings()`), and every run still gets its own span. A call nested in
+  another library call is a `.pipe` on its value, the form Effect's team writes and `missedPipeableOpportunity` checks:
+  `Array.findFirst(agents, …).pipe(Result.fromOption(…), Effect.fromResult)`. Lint bans `Effect.gen` and
+  `Effect.withSpan`.
 - **A file that holds functions is a unit.** It exports one `Context.Service` class in the form Effect's docs use, whose
   `make: Effect.fn("<Owner>.make")(…)` yields the unit's dependencies once at its top and holds each of its functions as
   a const, and whose `static layer` is `Layer.effect(this, this.make())`

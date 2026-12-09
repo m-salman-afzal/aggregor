@@ -50,7 +50,10 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
         terminals: readonly Terminal[]
       ) {
         const sessionTerminalResults = yield* Effect.forEach(terminals, (terminal) =>
-          Effect.result(Effect.map(identifySessionTerminal(terminal), (sessionId) => [sessionId, terminal] as const))
+          identifySessionTerminal(terminal).pipe(
+            Effect.map((sessionId) => [sessionId, terminal] as const),
+            Effect.result
+          )
         );
         const openSessionTerminals: ReadonlyMap<EntityIdValueObject, Terminal> = new Map(
           Array.getSuccesses(sessionTerminalResults)
@@ -66,11 +69,10 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
         const openTerminals = yield* SubscriptionRef.get(sessionTerminals);
         const trackedEntry = Array.findFirst([...openTerminals], ([, sessionTerminal]) => sessionTerminal === terminal);
 
-        return yield* Effect.fromResult(
-          Result.map(
-            Result.fromOption(trackedEntry, () => TerminalUtilsErrors.UntrackedTerminalError.make()),
-            ([sessionId]) => sessionId
-          )
+        return yield* trackedEntry.pipe(
+          Result.fromOption(() => TerminalUtilsErrors.UntrackedTerminalError.make()),
+          Result.map(([sessionId]) => sessionId),
+          Effect.fromResult
         );
       });
 

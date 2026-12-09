@@ -29,11 +29,10 @@ export class LinuxProcessUtils extends Context.Service<LinuxProcessUtils>()(
         const cgroupText = yield* fileSystem.readFileString(LINUX_PROCESS_FILES.CGROUP_FILE(processId));
         const unifiedLine = Array.findFirst(String.split("\n")(cgroupText), String.startsWith("0::"));
 
-        return yield* Effect.fromResult(
-          Result.map(
-            Result.fromOption(unifiedLine, () => LinuxProcessUtilsErrors.CgroupNotFoundError.make({processId})),
-            String.slice(3)
-          )
+        return yield* unifiedLine.pipe(
+          Result.fromOption(() => LinuxProcessUtilsErrors.CgroupNotFoundError.make({processId})),
+          Result.map(String.slice(3)),
+          Effect.fromResult
         );
       });
 

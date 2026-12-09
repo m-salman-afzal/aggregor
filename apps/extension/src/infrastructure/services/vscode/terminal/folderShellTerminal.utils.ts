@@ -42,10 +42,9 @@ export class FolderShellTerminalUtils extends Context.Service<FolderShellTermina
           (terminal) => terminal.exitStatus === undefined && terminal.name === FOLDER_SHELL_TERMINAL.NAME
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(folderShellTerminal, () =>
-            ITerminalInfraServiceErrors.NoFolderShellTerminalOpenError.make()
-          )
+        return yield* folderShellTerminal.pipe(
+          Result.fromOption(() => ITerminalInfraServiceErrors.NoFolderShellTerminalOpenError.make()),
+          Effect.fromResult
         );
       });
 

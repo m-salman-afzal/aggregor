@@ -53,16 +53,16 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
           entityTable.tableModel.updatedAt
         );
         const changedRowResults = yield* Effect.forEach(storedRows, (storedRow) =>
-          Effect.result(
+          BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow).pipe(
             Effect.zipWith(
-              BaseEntity.decodeStoredRow(entityTable.entitySchema, storedRow),
               Schema.encodeUnknownEffect(StoredRowJsonSchema)(storedRow),
               (entity, storedRowJson): ChangedRow<Entity> => ({
                 entity,
                 storedRowJson,
                 updatedAt: DateTime.formatIso(entity.updatedAt)
               })
-            )
+            ),
+            Effect.result
           )
         );
 

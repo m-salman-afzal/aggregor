@@ -172,13 +172,12 @@
                 "matchBooleanToIsSuccess": "error",
                 "matchEffectToMapBoth": "error",
                 "matchEffectToMatch": "error",
-                // Since 0.76.0 it asks for .pipe on any nested call; .pipe stays for layers, streams and schedules.
-                "missedPipeableOpportunity": "off",
+                "missedPipeableOpportunity": "error",
                 "missingEffectContext": "error",
                 "missingEffectError": "error",
                 "missingEffectServiceDependency": "error",
                 "missingLayerContext": "error",
-                // Functions are called data-first; .pipe stays for layers, streams and schedules.
+                // Our own functions take their data as arguments; only Effect's APIs need a pipeable form.
                 "missingPipeableSignature": "off",
                 "missingReturnYieldStar": "error",
                 "missingStarInYieldEffectGen": "error",

@@ -131,7 +131,10 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
 
         return SessionAlertDtoSchema.make({
           displayName: heldStatusChange.session.displayName,
-          icon: Result.getOrUndefined(Result.map(agentResult, (sessionAgent) => sessionAgent.icon)),
+          icon: agentResult.pipe(
+            Result.map((sessionAgent) => sessionAgent.icon),
+            Result.getOrUndefined
+          ),
           sessionId: heldStatusChange.session.id,
           status: alertedStatus,
           statusKind: alertedStatus === AGENT_STATUSES.BLOCKED ? heldStatusChange.session.statusKind : undefined,
@@ -141,10 +144,11 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
 
       const watchSessionAlerts = Effect.fn("SessionAlertService.watchSessionAlerts")(function* () {
         const changedSessions = yield* watchChangedSessions();
-        const heldStatusChanges = Stream.flatMap(
-          Stream.groupByKey(changedSessions, (changedSession) => changedSession.id),
-          ([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap),
-          {concurrency: "unbounded"}
+        const heldStatusChanges = changedSessions.pipe(
+          Stream.groupByKey((changedSession) => changedSession.id),
+          Stream.flatMap(([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap), {
+            concurrency: "unbounded"
+          })
         );
 
         return Stream.filterMapEffect(heldStatusChanges, (heldStatusChange) =>

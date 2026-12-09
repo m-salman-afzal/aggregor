@@ -22,10 +22,9 @@ export class WorktreeNoticesView extends Context.Service<WorktreeNoticesView>()(
       const unfetchedBaseBranchNames = yield* worktreeController.watchUnfetchedBaseBranchesForWorktreeNoticesView;
 
       // In the background, so a notice still shown holds back no other.
-      yield* Effect.forkScoped(
-        Stream.runForEach(unfetchedBaseBranchNames, (branchName) =>
-          Effect.forkScoped(showBaseBranchNotFetchedNotice(branchName))
-        )
+      yield* unfetchedBaseBranchNames.pipe(
+        Stream.runForEach((branchName) => Effect.forkScoped(showBaseBranchNotFetchedNotice(branchName))),
+        Effect.forkScoped
       );
 
       return {};

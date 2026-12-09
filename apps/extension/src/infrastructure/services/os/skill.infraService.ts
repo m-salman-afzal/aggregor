@@ -219,10 +219,9 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         const installedFolderPaths = yield* Effect.filter(skillFolderPaths, (skillFolderPath) =>
           hasSkillFile(skillFolderPath)
         );
-        const installedFolderPath = yield* Effect.fromResult(
-          Result.fromOption(Array.head(installedFolderPaths), () =>
-            ISkillInfraServiceErrors.SkillNotInstalledError.make({skillName})
-          )
+        const installedFolderPath = yield* Array.head(installedFolderPaths).pipe(
+          Result.fromOption(() => ISkillInfraServiceErrors.SkillNotInstalledError.make({skillName})),
+          Effect.fromResult
         );
 
         return yield* readSkillFileVersion(path.join(installedFolderPath, SKILL_FILE.FILE_NAME));

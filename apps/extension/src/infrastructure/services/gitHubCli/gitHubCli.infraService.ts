@@ -278,14 +278,14 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
       const watchRefreshHints = Effect.fn("GitHubCliInfraService.watchRefreshHints")(function* () {
         const windowStateChanges = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidChangeWindowState);
         const closedTerminals = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidCloseTerminal);
-        const refreshHints = Stream.merge(
-          Stream.as(
-            Stream.filter(windowStateChanges, (windowState) => windowState.focused),
-            false
-          ),
-          Stream.as(
-            Stream.filter(closedTerminals, (closedTerminal) => closedTerminal.name === SETUP_TERMINAL.NAME),
-            true
+        const refreshHints = windowStateChanges.pipe(
+          Stream.filter((windowState) => windowState.focused),
+          Stream.as(false),
+          Stream.merge(
+            closedTerminals.pipe(
+              Stream.filter((closedTerminal) => closedTerminal.name === SETUP_TERMINAL.NAME),
+              Stream.as(true)
+            )
           )
         );
 
@@ -293,12 +293,11 @@ export class GitHubCliInfraService extends Context.Service<GitHubCliInfraService
       });
 
       const runPullRequestLookups = Effect.fn("GitHubCliInfraService.runPullRequestLookups")(function* () {
-        yield* Stream.runDrain(
-          Stream.mapEffect(
-            Stream.fromQueue(pullRequestLookups),
-            (pullRequestLookup) => fetchPullRequest(pullRequestLookup),
-            {concurrency: GITHUB_CLI.LOOKUP_CONCURRENCY}
-          )
+        yield* Stream.fromQueue(pullRequestLookups).pipe(
+          Stream.mapEffect((pullRequestLookup) => fetchPullRequest(pullRequestLookup), {
+            concurrency: GITHUB_CLI.LOOKUP_CONCURRENCY
+          }),
+          Stream.runDrain
         );
       });
 

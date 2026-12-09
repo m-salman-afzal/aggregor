@@ -82,6 +82,17 @@ How the extension uses Effect.
 - **Decision:** `@effect/tsgo` reports each Effect rule as an error in `pnpm typecheck` and the editor;
   `packages/tsconfigs/tsconfig.base.json` gives the reason for each one turned off.
 
+## A nested call is written as a pipe
+
+- **Problem:** `@effect/tsgo` 0.76.0 reports every library call nested in another
+  (`Result.fromOption(Array.findFirst(…), …)`, `Stream.concat(Stream.fromEffect(…), …)`) as `missedPipeableOpportunity`:
+  75 places, most of them Results, Options and effects, which our rule kept out of `.pipe`.
+- **Decision:** write the call as a `.pipe` on its value, the form Effect's team writes, and keep the rule an error.
+  Error handling and other combinators of an `Effect.fn` still go in its extra arguments.
+- **Solution:** the language service's own quick fix rewrote the 75 calls, and oxfmt formatted them; AGENTS.md says it.
+- **Alternatives considered:** turning the rule off, which kept our rule that `.pipe` is only for layers, streams and
+  schedules but parted from how Effect's team writes; staying on 0.74.2, which only waited for the next update.
+
 ## Match on tags; no switch or else
 
 - **Problem:** code branched on a tagged value by comparing `_tag`, as in the Sessions and Archive trees' node kinds and

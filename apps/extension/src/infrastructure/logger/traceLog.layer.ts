@@ -69,12 +69,12 @@ export class TraceLog extends Context.Service<TraceLog>()(
         Match.valueTags(span, {
           ExternalSpan: () => "external",
           Span: (localSpan) =>
-            Result.match(
-              Result.fromOption(localSpan.parent, () => "root"),
-              {
+            localSpan.parent.pipe(
+              Result.fromOption(() => "root"),
+              Result.match({
                 onFailure: () => localSpan.name,
                 onSuccess: (parentSpan) => `${formatSpanPath(parentSpan)} > ${localSpan.name}`
-              }
+              })
             )
         });
 
@@ -84,17 +84,18 @@ export class TraceLog extends Context.Service<TraceLog>()(
           Span: (localSpan) =>
             localSpan.attributes.has(TRACE_LOGGING.GROUP_ATTRIBUTE)
               ? localSpan.attributes.get(TRACE_LOGGING.GROUP_ATTRIBUTE)
-              : Result.match(
-                  Result.fromOption(localSpan.parent, () => "root"),
-                  {onFailure: () => TRACE_GROUPS.BACKGROUND_JOBS, onSuccess: findTraceGroup}
+              : localSpan.parent.pipe(
+                  Result.fromOption(() => "root"),
+                  Result.match({onFailure: () => TRACE_GROUPS.BACKGROUND_JOBS, onSuccess: findTraceGroup})
                 )
         });
 
       // A log call outside any span, such as one while the extension starts, is a background job's.
       const findLogCallTraceGroup = (logCallContext: Context.Context<never>) =>
-        Result.match(
-          Result.fromOption(Context.getOption(logCallContext, Tracer.ParentSpan), () => "no span"),
-          {onFailure: () => TRACE_GROUPS.BACKGROUND_JOBS, onSuccess: findTraceGroup}
+        logCallContext.pipe(
+          Context.getOption(Tracer.ParentSpan),
+          Result.fromOption(() => "no span"),
+          Result.match({onFailure: () => TRACE_GROUPS.BACKGROUND_JOBS, onSuccess: findTraceGroup})
         );
 
       const formatTraceValue = (traceValue: unknown) =>

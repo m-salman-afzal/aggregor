@@ -107,12 +107,10 @@ export class ClaudeHistoryUtils extends Context.Service<ClaudeHistoryUtils>()(
         const agentConversation: AgentConversation = {
           agentSessionId: path.basename(conversationFilePath, CLAUDE_HISTORY.CONVERSATION_FILE_EXTENSION),
           title: yield* agentHistoryUtils.formatTextAsOneLineTitle(titleText.success),
-          updatedAtMillis: Result.getOrElse(
-            Result.map(
-              Result.fromOption(fileInfo.mtime, () => undefined),
-              (modifiedAt) => modifiedAt.getTime()
-            ),
-            () => 0
+          updatedAtMillis: fileInfo.mtime.pipe(
+            Result.fromOption(() => undefined),
+            Result.map((modifiedAt) => modifiedAt.getTime()),
+            Result.getOrElse(() => 0)
           )
         };
 

@@ -86,7 +86,7 @@ export class RepositoryUtils extends Context.Service<RepositoryUtils>()(
           Schedule.spaced(DATABASE_POLL_INTERVAL)
         );
 
-        return Stream.drop(Stream.changes(dataVersions), 1);
+        return dataVersions.pipe(Stream.changes, Stream.drop(1));
       });
 
       const buildJoinedSelect = Effect.fn("RepositoryUtils.buildJoinedSelect")(function* <Entity>(

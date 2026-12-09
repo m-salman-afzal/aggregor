@@ -423,10 +423,10 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
           Effect.withTracerEnabled(moveShownThreadsWithDocumentChange(documentChange), false)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(Stream.debounce(movedDocumentChanges, REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY), () =>
-            Effect.withTracerEnabled(saveShownThreadMoves(), false)
-          )
+        yield* movedDocumentChanges.pipe(
+          Stream.debounce(REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY),
+          Stream.runForEach(() => Effect.withTracerEnabled(saveShownThreadMoves(), false)),
+          Effect.forkScoped
         );
       });
 
@@ -458,8 +458,9 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
       yield* startShownThreadMoves();
       const reviewCommentChanges = yield* reviewCommentController.watchReviewCommentChangesForReviewCommentsView;
 
-      yield* Effect.forkScoped(
-        Stream.runForEach(reviewCommentChanges, (reviewCommentChange) => drawReviewCommentChange(reviewCommentChange))
+      yield* reviewCommentChanges.pipe(
+        Stream.runForEach((reviewCommentChange) => drawReviewCommentChange(reviewCommentChange)),
+        Effect.forkScoped
       );
       yield* drawPendingReviewComments();
 

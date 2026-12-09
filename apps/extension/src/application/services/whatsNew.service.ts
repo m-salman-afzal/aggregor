@@ -110,7 +110,10 @@ export class WhatsNewService extends Context.Service<WhatsNewService>()(
       );
 
       const startAvailableVersionCheck = Effect.fn("WhatsNewService.startAvailableVersionCheck")(function* () {
-        yield* Effect.forkScoped(Effect.repeat(checkAvailableVersion(), Schedule.spaced(APP_RELEASES.CHECK_INTERVAL)));
+        yield* checkAvailableVersion().pipe(
+          Effect.repeat(Schedule.spaced(APP_RELEASES.CHECK_INTERVAL)),
+          Effect.forkScoped
+        );
       });
 
       const watchAvailableVersion = Effect.fn("WhatsNewService.watchAvailableVersion")(function* () {

@@ -99,11 +99,9 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
       const findAgentById = Effect.fn("AgentRepository.findAgentById")(function* (agentId: AgentIdValueObject) {
         const currentAgents = yield* Ref.get(agents);
 
-        return yield* Effect.fromResult(
-          Result.fromOption(
-            Array.findFirst(currentAgents, (agent) => agent.id === agentId),
-            () => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})
-          )
+        return yield* Array.findFirst(currentAgents, (agent) => agent.id === agentId).pipe(
+          Result.fromOption(() => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})),
+          Effect.fromResult
         );
       });
 
