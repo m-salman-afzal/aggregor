@@ -11,7 +11,7 @@
   menu and **Aggregor: What's New** in the Command Palette show every release's notes again, and the command opens the
   view first when it is hidden. A dialog already open, such as the agent skill's offer, goes first, and What's New
   follows it. Each release's notes are a Markdown file in the extension, so they need no network and are reviewed with
-  the code; only the last 3 releases' notes and clips are kept, so the extension stays small.
+  the code; only the last 5 releases' notes and clips are kept, so the extension stays small.
 - **Solution:** the next release's notes are `apps/extension/assets/whats-new/unreleased.md`, and `pnpm bump` refuses to
   start without one that has an item, before it picks a version or changes a file, then renames it to `<version>.md` in
   the bump commit, so every release has notes under its own version. In a notes file each `## Title` is a slide, the
@@ -22,8 +22,9 @@
   `sortVersionsNewestFirst`, and `markWhatsNewSeen` writes the installed version. The Sessions view's first draw
   (`drawWhatsNewOnLoad`) sends `WhatsNewShown` with the clips as webview URIs; `aggregorApp.showWhatsNew` sends every
   release's notes, or, with the view hidden, focuses it and its first draw sends them; the dialog's closing runs
-  `aggregorApp.markWhatsNewSeen`. The carousel is shadcn's (`embla-carousel-react`) in `@pkg/ui`. A clip is an animated
-  WebP shown in an `<img>`, since VS Code 1.148's webviews fail to open WebM, VP8 or VP9, even one they record
+  `aggregorApp.markWhatsNewSeen`. The carousel is shadcn's (`embla-carousel-react`) in `@pkg/ui`; its dots wrap onto a
+  second line, since 5 releases' slides are more than one line holds at the side bar's default width. A clip is an
+  animated WebP shown in an `<img>`, since VS Code 1.148's webviews fail to open WebM, VP8 or VP9, even one they record
   themselves, and have no H.264. **What's New** lists `unreleased.md` first, as the next release, so an F5 build
   previews it, while a released version's dialog never shows it. The release workflow fails without the version's notes,
   and puts them, without their title and clip lines, above GitHub's generated ones. The `whats-new` skill
@@ -38,7 +39,8 @@
   picked another, and a bump that only warned without them; WebM clips, which VS Code's webviews can't play, and GIFs,
   several times larger than WebP and needing an encoder of our own; recording with ffmpeg, which isn't installed here,
   where the window's Chromium already encodes WebP; a slide component of our own, where shadcn's carousel already
-  handles swiping and keys.
+  handles swiping and keys; keeping only the last 3 releases' notes, which showed someone updating from further back
+  nothing of the releases before those.
 
 ## A pulsing button in the Sessions list's header says a newer Aggregor is published
 

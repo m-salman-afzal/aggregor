@@ -33,7 +33,7 @@ One or two sentences, in the README's voice: what it is and where to find it.
   notes file so its Markdown preview shows the clip too. A slide without one is fine. VS Code's webviews can't play WebM
   or MP4 video, so a clip is an image that loops.
 - Only user-facing changes get a slide, a handful per release; fixes and refactors stay out.
-- Keep the last 3 releases' notes and delete older ones with their clips, so the extension stays small.
+- Keep the last 5 releases' notes and delete older ones with their clips, so the extension stays small.
 - The release workflow puts the notes, without the `#` title and the clip lines, at the top of the GitHub release.
 
 ## Recording a clip

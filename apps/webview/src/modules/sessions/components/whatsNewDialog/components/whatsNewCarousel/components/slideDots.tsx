@@ -9,7 +9,7 @@ interface SlideDotsProps {
 }
 
 export const SlideDots = (props: SlideDotsProps) => (
-  <div className="flex flex-1 items-center justify-center gap-1.5">
+  <div className="flex flex-1 flex-wrap items-center justify-center gap-1.5">
     {props.slides.map((whatsNewSlide, slideIndex) => (
       <button
         aria-current={slideIndex === props.shownSlideIndex}
