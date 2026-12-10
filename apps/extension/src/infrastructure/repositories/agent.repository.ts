@@ -74,8 +74,10 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
         const agentSettings: unknown = config.get(AGENT_SETTINGS.AGENTS);
         const agentEntries = Predicate.isObject(agentSettings) ? Record.toEntries(agentSettings) : [];
         const shownAgentEntries = Array.filter(agentEntries, ([, agentSetting]) => agentSetting !== null);
-        const agentResults = yield* Effect.forEach(shownAgentEntries, (agentEntry) =>
-          Effect.result(decodeAgentFromSettingEntry(agentEntry))
+        const agentResults = yield* Effect.forEach(
+          shownAgentEntries,
+          (agentEntry) => Effect.result(decodeAgentFromSettingEntry(agentEntry)),
+          {concurrency: "unbounded"}
         );
 
         return Array.getSuccesses(agentResults);
@@ -99,11 +101,9 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
       const findAgentById = Effect.fn("AgentRepository.findAgentById")(function* (agentId: AgentIdValueObject) {
         const currentAgents = yield* Ref.get(agents);
 
-        return yield* Effect.fromResult(
-          Result.fromOption(
-            Array.findFirst(currentAgents, (agent) => agent.id === agentId),
-            () => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})
-          )
+        return yield* Array.findFirst(currentAgents, (agent) => agent.id === agentId).pipe(
+          Result.fromOption(() => IAgentRepositoryErrors.AgentNotFoundError.make({agentId})),
+          Effect.fromResult
         );
       });
 

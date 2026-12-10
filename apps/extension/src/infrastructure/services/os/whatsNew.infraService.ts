@@ -66,11 +66,15 @@ export class WhatsNewInfraService extends Context.Service<WhatsNewInfraService>(
       ) {
         const itemTexts = Array.drop(String.split(WHATS_NEW_MARKDOWN.ITEM_HEADING)(notesText), 1);
 
-        return yield* Effect.forEach(itemTexts, (itemText) => {
-          const [titleLine, ...bodyLines] = String.split(WHATS_NEW_MARKDOWN.LINE_BREAK)(itemText);
+        return yield* Effect.forEach(
+          itemTexts,
+          (itemText) => {
+            const [titleLine, ...bodyLines] = String.split(WHATS_NEW_MARKDOWN.LINE_BREAK)(itemText);
 
-          return makeReleaseNoteItem(String.trim(titleLine), Array.map(bodyLines, String.trim));
-        });
+            return makeReleaseNoteItem(String.trim(titleLine), Array.map(bodyLines, String.trim));
+          },
+          {concurrency: "unbounded"}
+        );
       });
 
       const readReleaseNotes = Effect.fn("WhatsNewInfraService.readReleaseNotes")(
@@ -97,7 +101,9 @@ export class WhatsNewInfraService extends Context.Service<WhatsNewInfraService>(
             WHATS_NEW_FILES.RELEASED_NOTES_FILE_NAME.test(entryName) ||
             entryName === WHATS_NEW_FILES.UNRELEASED_NOTES_FILE_NAME
         );
-        const releaseNotes = yield* Effect.forEach(notesFileNames, (notesFileName) => readReleaseNotes(notesFileName));
+        const releaseNotes = yield* Effect.forEach(notesFileNames, (notesFileName) => readReleaseNotes(notesFileName), {
+          concurrency: "unbounded"
+        });
 
         return Array.flatten(releaseNotes);
       });

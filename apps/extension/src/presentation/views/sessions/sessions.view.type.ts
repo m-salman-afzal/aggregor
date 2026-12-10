@@ -22,7 +22,6 @@ export interface SessionRowData {
 
 export interface ProjectRowData {
   readonly areSessionsLoading: boolean;
-  readonly hasLeftovers?: boolean;
   readonly projectListItem: ProjectListItemDto;
   readonly sessionPage: SessionPageDto;
   readonly sessionRows: readonly SessionRowData[];
@@ -33,6 +32,12 @@ export interface ProjectRowData {
 export interface AgentRowData {
   readonly agentListItem: AgentListItemDto;
   readonly iconUri: string;
+}
+
+export interface SessionAlertNotification {
+  readonly headline: string;
+  readonly sessionId: string;
+  readonly statusMessage?: string | undefined;
 }
 
 export interface WhatsNewItemRowData {
@@ -86,6 +91,10 @@ export type SessionsViewMessage =
   | {
       readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.PULL_REQUESTS_DRAWN;
       readonly pullRequests: SessionPullRequestsDto;
+    }
+  | {
+      readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.SESSION_ALERT_RAISED;
+      readonly sessionAlertNotification: SessionAlertNotification;
     }
   | {readonly _tag: typeof SESSIONS_VIEW_MESSAGE_TAGS.SESSION_DRAWN; readonly sessionRow: SessionRowData}
   | {

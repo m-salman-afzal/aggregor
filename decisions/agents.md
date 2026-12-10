@@ -28,11 +28,11 @@ Which CLIs a session can run, and how a session picks one.
     in the variables and returns a `LaunchPlanValueObject`, which the session's tab runs under `aggregor-pty`.
   - A session whose agent is gone shows a warning icon, and opening it fails with `AgentNotFoundError`.
   - An icon is the path of an SVG or PNG image (an entry naming another file is left out), relative ones inside the
-    extension; codicons were dropped, so every agent shows a logo, in its rows, tabs, picker and desktop notifications
-    alike. `assets/agents/` holds Claude Code's logo, OpenCode's and Copilot's (simple-icons 16.30.0, CC0, in OpenCode's
-    grey `#8B929C`), Codex's and Antigravity's app icons (lobe-icons 1.102.0, MIT; Codex's without its white tile, which
-    stood out on a dark theme), and Aggregor's logo in the same grey, which an entry without an icon shows. Codicons for
-    Codex (`code`), Antigravity (`rocket`) and Copilot (`copilot`) came first.
+    extension; codicons were dropped, so every agent shows a logo, in its rows, tabs and picker alike. `assets/agents/`
+    holds Claude Code's logo, OpenCode's and Copilot's (simple-icons 16.30.0, CC0, in OpenCode's grey `#8B929C`),
+    Codex's and Antigravity's app icons (lobe-icons 1.102.0, MIT; Codex's without its white tile, which stood out on a
+    dark theme), and Aggregor's logo in the same grey, which an entry without an icon shows. Codicons for Codex
+    (`code`), Antigravity (`rocket`) and Copilot (`copilot`) came first.
 
   Another CLI is one settings entry, and the rules about launching and titles are the domain's, the same for every
   agent.

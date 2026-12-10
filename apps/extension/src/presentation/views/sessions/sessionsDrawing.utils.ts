@@ -40,6 +40,7 @@ import type {WhatsNewItemDto, WhatsNewReleaseDto} from "@/dtos/whatsNew.dto.ts";
 import type {
   AgentRowData,
   ProjectRowData,
+  SessionAlertNotification,
   SessionListId,
   SessionRowData,
   SessionsViewMessage,
@@ -107,6 +108,20 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         yield* Effect.promise(() => webviewView.webview.postMessage(sessionsViewMessage));
       });
 
+      // postMessage answers false when no page is live to take the message, so the alert's sender shows it another way.
+      const drawSessionAlert = Effect.fn("SessionsDrawingUtils.drawSessionAlert")(function* (
+        sessionAlertNotification: SessionAlertNotification
+      ) {
+        const webviewView = yield* findShownWebviewView();
+        const sessionAlertRaised: SessionsViewMessage = {
+          _tag: SESSIONS_VIEW_MESSAGE_TAGS.SESSION_ALERT_RAISED,
+          sessionAlertNotification
+        };
+        const isPosted = yield* Effect.promise(() => webviewView.webview.postMessage(sessionAlertRaised));
+
+        return yield* isPosted ? Effect.void : Effect.fail(SessionsDrawingUtilsErrors.WebviewNotShownError.make());
+      });
+
       const makeSessionRow = Effect.fn("SessionsDrawingUtils.makeSessionRow")(function* (
         sessionListItem: SessionListItemDto
       ) {
@@ -124,15 +139,16 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
       ) {
         const projectRow: ProjectRowData = {
           areSessionsLoading: false,
-          ...(projectSessions.hasLeftovers === undefined ? {} : {hasLeftovers: projectSessions.hasLeftovers}),
           ...(projectSessions.worktrees === undefined ? {} : {worktrees: projectSessions.worktrees}),
           ...(projectSessions.worktreesRootPath === undefined
             ? {}
             : {worktreesRootPath: projectSessions.worktreesRootPath}),
           projectListItem: projectSessions.projectListItem,
           sessionPage: projectSessions.sessionPage,
-          sessionRows: yield* Effect.forEach(projectSessions.sessionListItems, (sessionListItem) =>
-            makeSessionRow(sessionListItem)
+          sessionRows: yield* Effect.forEach(
+            projectSessions.sessionListItems,
+            (sessionListItem) => makeSessionRow(sessionListItem),
+            {concurrency: "unbounded"}
           )
         };
 
@@ -164,8 +180,10 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         const projectsWithArchivedSessions = yield* sessionController.listProjectsWithArchivedSessionsForSessionsView(
           shownPageCounts[SESSION_LISTS.ARCHIVE]
         );
-        const projectRows = yield* Effect.forEach(projectsWithArchivedSessions, (projectSessions) =>
-          makeProjectRow(projectSessions)
+        const projectRows = yield* Effect.forEach(
+          projectsWithArchivedSessions,
+          (projectSessions) => makeProjectRow(projectSessions),
+          {concurrency: "unbounded"}
         );
 
         yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.ARCHIVE_DRAWN, projectRows});
@@ -187,8 +205,10 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
 
       const drawAllProjects = Effect.fn("SessionsDrawingUtils.drawAllProjects")(function* () {
         const projectListItems = yield* projectController.listProjectsForSessionsView;
-        const projectRows = yield* Effect.forEach(projectListItems, (projectListItem) =>
-          makeLoadingProjectRow(projectListItem)
+        const projectRows = yield* Effect.forEach(
+          projectListItems,
+          (projectListItem) => makeLoadingProjectRow(projectListItem),
+          {concurrency: "unbounded"}
         );
 
         yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.PROJECT_LIST_DRAWN, projectRows});
@@ -230,9 +250,11 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
 
       const drawLeftovers = Effect.fn("SessionsDrawingUtils.drawLeftovers")(
         function* (projectPath: string) {
-          const leftovers = yield* worktreeController.listProjectLeftoversForSessionsView(projectPath);
+          const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(projectPath);
 
-          yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN, leftovers});
+          yield* Stream.runForEach(projectLeftovers, (leftovers) =>
+            postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN, leftovers})
+          );
         },
         Effect.catch((leftoversError) => Effect.logWarning("Could not list the project's leftovers", leftoversError))
       );
@@ -384,7 +406,9 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
           () => false
         );
         const agentListItems = yield* agentController.listAgentsForSessionsView;
-        const agentRows = yield* Effect.forEach(agentListItems, (agentListItem) => makeAgentRow(agentListItem));
+        const agentRows = yield* Effect.forEach(agentListItems, (agentListItem) => makeAgentRow(agentListItem), {
+          concurrency: "unbounded"
+        });
 
         yield* postToWebview({
           _tag: SESSIONS_VIEW_MESSAGE_TAGS.AGENTS_DRAWN,
@@ -416,8 +440,10 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         const webviewView = yield* findShownWebviewView();
         const whatsNewReleaseRow: WhatsNewReleaseRowData = {
           isUnreleased: whatsNewRelease.isUnreleased,
-          items: yield* Effect.forEach(whatsNewRelease.items, (whatsNewItem) =>
-            makeWhatsNewItemRow(webviewView, whatsNewItem)
+          items: yield* Effect.forEach(
+            whatsNewRelease.items,
+            (whatsNewItem) => makeWhatsNewItemRow(webviewView, whatsNewItem),
+            {concurrency: "unbounded"}
           ),
           version: whatsNewRelease.version
         };
@@ -429,8 +455,10 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         whatsNewReleases: readonly WhatsNewReleaseDto[]
       ) {
         if (whatsNewReleases.length === 0) return;
-        const whatsNewReleaseRows = yield* Effect.forEach(whatsNewReleases, (whatsNewRelease) =>
-          makeWhatsNewReleaseRow(whatsNewRelease)
+        const whatsNewReleaseRows = yield* Effect.forEach(
+          whatsNewReleases,
+          (whatsNewRelease) => makeWhatsNewReleaseRow(whatsNewRelease),
+          {concurrency: "unbounded"}
         );
 
         yield* postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.WHATS_NEW_SHOWN, whatsNewReleases: whatsNewReleaseRows});
@@ -447,9 +475,9 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
           yield* drawAllWhatsNew();
         },
         Effect.catchTag("WebviewNotShownError", () =>
-          Effect.andThen(
-            Ref.set(isWhatsNewRequested, true),
-            Effect.promise(() => vsCodeApi.commands.executeCommand(`${SESSIONS_VIEW.ID}.focus`))
+          isWhatsNewRequested.pipe(
+            Ref.set(true),
+            Effect.andThen(Effect.promise(() => vsCodeApi.commands.executeCommand(`${SESSIONS_VIEW.ID}.focus`)))
           )
         )
       );
@@ -500,6 +528,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         drawLeftovers,
         drawMoreSessions,
         drawPullRequests,
+        drawSessionAlert,
         drawSessionProcesses,
         drawSkills: drawSkills(),
         drawViewedSession: drawViewedSession(),

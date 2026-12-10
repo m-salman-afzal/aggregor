@@ -5,7 +5,7 @@ import type {SessionPullRequestsDto} from "@/dtos/pullRequest.dto.ts";
 import type {SessionListItemDto} from "@/dtos/session.dto.ts";
 import type {ImportableSessionsDto, ImportedSessionDto} from "@/dtos/sessionImport.dto.ts";
 import type {ProjectBranchesDto, ProjectLeftoversDto} from "@/dtos/worktree.dto.ts";
-import type {USER_INPUT_TAGS, WEBVIEW_ACTIONS} from "@/modules/sessions/sessions.constant.ts";
+import type {MENU_GROUP_LAYOUTS, USER_INPUT_TAGS, WEBVIEW_ACTIONS} from "@/modules/sessions/sessions.constant.ts";
 import type {CommandRequest} from "@/views/sessions/sessions.view.type.ts";
 import type {SESSION_LISTS, SESSIONS_WEBVIEW_COMMANDS} from "@pkg/constants/src/sessionsView.constant.ts";
 
@@ -14,16 +14,19 @@ export interface ChosenLeftovers {
   readonly worktreePaths: readonly string[];
 }
 
+export type MenuGroupLayout = (typeof MENU_GROUP_LAYOUTS)[keyof typeof MENU_GROUP_LAYOUTS];
+
 export interface RowAction {
   readonly commandId:
     | (typeof SESSIONS_WEBVIEW_COMMANDS)[number]
     | (typeof WEBVIEW_ACTIONS)[keyof typeof WEBVIEW_ACTIONS];
-  readonly hasAttentionDot?: boolean;
   readonly icon: LucideIcon;
   readonly isDestructive?: boolean;
+  readonly isDisabled?: boolean;
   readonly isPulsing?: boolean;
   readonly label: string;
-  readonly sharedRowLabel?: string;
+  readonly menuLayout?: MenuGroupLayout;
+  readonly shortLabel?: string;
 }
 
 export type SessionListId = (typeof SESSION_LISTS)[keyof typeof SESSION_LISTS];

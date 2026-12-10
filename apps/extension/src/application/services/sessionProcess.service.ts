@@ -93,8 +93,10 @@ export class SessionProcessService extends Context.Service<SessionProcessService
       const readWatchedSessionProcesses = Effect.fn("SessionProcessService.readWatchedSessionProcesses")(function* (
         watchRequest: WatchSessionProcessesRequestDto
       ) {
-        const sessionProcessResults = yield* Effect.forEach(watchRequest.sessionIds, (sessionId) =>
-          Effect.result(readSessionProcesses(sessionId))
+        const sessionProcessResults = yield* Effect.forEach(
+          watchRequest.sessionIds,
+          (sessionId) => Effect.result(readSessionProcesses(sessionId)),
+          {concurrency: "unbounded"}
         );
 
         return Array.getSuccesses(sessionProcessResults);

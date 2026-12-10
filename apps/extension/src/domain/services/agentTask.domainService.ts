@@ -23,8 +23,9 @@ export class AgentTaskDomainService extends Context.Service<AgentTaskDomainServi
       const getAgentTaskKind = Effect.fn("AgentTaskDomainService.getAgentTaskKind")(function* (taskId: string) {
         const taskIdPrefix = String.slice(0, 1)(taskId);
 
-        return Result.merge(
-          Result.fromOption(Record.get(AGENT_TASK_KINDS_BY_ID_PREFIX, taskIdPrefix), () => AGENT_TASK_KINDS.OTHER)
+        return Record.get(AGENT_TASK_KINDS_BY_ID_PREFIX, taskIdPrefix).pipe(
+          Result.fromOption(() => AGENT_TASK_KINDS.OTHER),
+          Result.merge
         );
       });
 

@@ -53,7 +53,7 @@ Where a session works: its project's root, or a git worktree of its own.
   folder (`/proc/‹pid›/cwd`), turned down for the pull request row too; removing the worktree left behind, which can
   hold work.
 
-## A new worktree is named after its session, made from the project's current commit or a chosen branch
+## A new worktree is named after its session, made from the project's current commit or a chosen branch's latest
 
 - **Problem:** a worktree needs a folder, a branch and a commit to start from, and the project its own place for them.
 - **Decision:** the worktree is created when the session is, from the project's `HEAD` unless New Session's **From**
@@ -63,16 +63,22 @@ Where a session works: its project's root, or a git worktree of its own.
   and the dropdown opens on the tab holding the chosen branch. The branches show at once as of the last fetch, so the
   dialog never waits on the network; `git fetch --prune origin` runs behind them, a spinner on the Remote tab says so,
   and the list is drawn again when it ends. A fetch that fails or passes 30 s (offline, signed out, a slow origin) only
-  leaves the list as it was; git is never left waiting on a credential prompt. Local branches are not fast-forwarded:
-  the Remote tab is where the latest is. The worktree gets its own branch either way, starting at the chosen one, and
-  From always opens on Current commit. It is named after the session's default name: "jsTester #3" works in
-  `jstester-3`, on `aggregor/jstester-3`; a name taken as a branch or a folder gets `-2`, `-3` and so on. It goes in
-  `~/.aggregor/worktrees/<project>-<6 characters of its id>/`, or the project's worktree folder setting. The project's
-  files to copy (its `.worktreeinclude`, else its settings' patterns, `.env*` by default) are copied in, matched as
-  .gitignore matches them, and its setup script runs in the session's tab before the agent, on the first start only; the
-  agent starts whether or not the script succeeds. The session stores `worktreePath`; its tab, tmux session and agent
-  work there (`SessionEntity.workingFolderPath`), and the window shows the worktree while the session is in front, so
-  Explorer, search and Source Control show the session's own changes. A worktree shown is not listed as a project.
+  leaves the list as it was; git is never left waiting on a credential prompt. Creating the session fetches the chosen
+  branch from origin first (at most 10 s), so work starts on everything the base branch has: a remote branch starts from
+  its fetched copy, and a local one from origin's copy when the local branch has nothing origin lacks, else from the
+  local branch, so unpushed commits are never dropped; a local branch origin doesn't have starts as it is. Local
+  branches are never written. A fetch that fails starts from what the machine has and says so in a warning naming the
+  branch. Current commit starts from `HEAD` as it is. The worktree gets its own branch either way, starting at that
+  point, with no upstream, so a pull or push in it never reaches the base branch; its diff stats count from that point
+  (`baseBranchName`). From always opens on Current commit. It is named after the session's default name: "jsTester #3"
+  works in `jstester-3`, on `aggregor/jstester-3`; a name taken as a branch or a folder gets `-2`, `-3` and so on. It
+  goes in `~/.aggregor/worktrees/<project>-<6 characters of its id>/`, or the project's worktree folder setting. The
+  project's files to copy (its `.worktreeinclude`, else its settings' patterns, `.env*` by default) are copied in,
+  matched as .gitignore matches them, and its setup script runs in the session's tab before the agent, on the first
+  start only; the agent starts whether or not the script succeeds. The session stores `worktreePath`; its tab, tmux
+  session and agent work there (`SessionEntity.workingFolderPath`), and the window shows the worktree while the session
+  is in front, so Explorer, search and Source Control show the session's own changes. A worktree shown is not listed as
+  a project.
 - **Solution:** `IWorktreeInfraService` (`infrastructure/services/git/`) runs `git worktree` on the command line, with
   `GIT_TERMINAL_PROMPT=0`; `createWorktree` takes the start point, `listBranchNames` reads `refs/heads` and
   `refs/remotes/origin` with `git for-each-ref` into `localBranchNames` and `remoteBranchNames`, leaving out
@@ -81,17 +87,23 @@ Where a session works: its project's root, or a git worktree of its own.
   stream of two `ProjectBranchesDto`s, the refs as they are with `isFetchingRemote` and the refs after the fetch without
   it, and the view posts each as `BRANCHES_DRAWN`. Until the first comes back only Current commit is offered. The tabs
   are shadcn's on Base UI (`@pkg/ui`'s `tabs.tsx`), above the combobox's list in `OptionPickerPopup`.
+  `WorktreeService.findLatestStartPoint` checks `refs/remotes/origin/<branch>` (`hasRemoteBranch`), fetches the one
+  branch (`fetchBranch`, `git fetch origin <branch>`), and asks `isBranchMergedIntoReference` whether the local branch
+  is in origin's; a failed fetch goes to `unfetchedBaseBranchNames`, which `WorktreeNoticesView` shows. The files to
+  copy are listed while it runs. `createWorktree` passes `--no-track`.
 
 - **Alternatives considered:** the Git extension's `createWorktree` and `state.worktrees`, agreed first: its API reaches
   only repositories open in Source Control, so every project would have to be opened there to list or create its
   worktrees. Worktrees beside the repository or inside it (`.worktrees/`, which needs a `.gitignore` entry). The
   repository's default branch as the base. Fetching before listing the branches, which waits on the network; fetching
-  only when a remote branch is chosen, which still starts from stale lists. One list with local and remote branches
-  mixed, agreed first: `dev` and `origin/dev` read alike at a glance. Remote names without `origin/`, which hides the
-  side once the dropdown closes. Two plain buttons instead of a tab component. Fast-forwarding local branches after the
-  fetch, which writes refs the user may have checked out. No fetching indicator, the list just changing under the user.
-  The prune's 10 s timeout, which a big fetch outlasts and is then killed every time. Reading the branches on every
-  project draw, a git process each time. A project setting for the default start point.
+  only when a remote branch is chosen, which still starts from stale lists. Starting from the local branch as it is, the
+  decision before this one, which started work on a base branch days behind origin. Fast-forwarding the local branch
+  itself, a literal pull, which writes a branch the user may have checked out and fails on one with changes. One list
+  with local and remote branches mixed, agreed first: `dev` and `origin/dev` read alike at a glance. Remote names
+  without `origin/`, which hides the side once the dropdown closes. Two plain buttons instead of a tab component. No
+  fetching indicator, the list just changing under the user. The prune's 10 s timeout, which a big fetch outlasts and is
+  then killed every time. Reading the branches on every project draw, a git process each time. A project setting for the
+  default start point.
 
 ## A new worktree's files to copy are listed while git makes it, and the view shows progress meanwhile
 
@@ -158,42 +170,53 @@ Where a session works: its project's root, or a git worktree of its own.
   linked worktree is only forgotten. Leftovers are the worktrees Aggregor made that no ongoing session works in and no
   archived session's agent still runs in; the `aggregor/*` branches with no worktree or a leftover one; and any other
   local branch with no worktree whose upstream is gone, pushed and then deleted on origin after it merged. The project's
-  Clean Up base branch is never one. A red dot shows on the project's row while it has any, and its broom button, beside
-  New Session, opens a dialog listing them: it prunes origin first (`gdrb`'s step, at most 10 seconds), then counts a
+  Clean Up base branch is never one. Every git project's row in the Sessions list shows its broom button, beside New
+  Session, whatever it holds, so the user checks or cleans when they choose, and no project's draw reads its leftovers.
+  The button opens a dialog that lists them at once from the local refs, then prunes origin (`gdrb`'s step, at most 10
+  seconds) and lists them again, a spinner saying so meanwhile; ticks start over with the pruned list. It counts a
   branch as merged when its upstream is gone or its last commit is in the project's Clean Up base branch, a project
   setting that is `dev` until changed: origin's copy of it first, else the local one. Merged rows start ticked,
   never-pushed and unmerged ones are listed but not ticked, and a worktree with changes, with its branch, can't be
-  ticked. Delete removes the ticked worktrees first, forgetting their archived sessions, then deletes the ticked
-  branches with `git branch -D`, since a squash-merged branch never looks merged to git; anything kept is named in one
-  message. Deleting a worktree leaves nothing of it behind: its project's folder under Aggregor's worktrees folder goes
-  with the project's last worktree, and a window showing the worktree shows its project instead.
+  ticked. Delete removes the ticked worktrees first, git removing them side by side and the window then switching away
+  from each one at a time, forgetting their archived sessions, then deletes the ticked branches with `git branch -D`,
+  since a squash-merged branch never looks merged to git; anything kept is named in one message. Deleting a worktree
+  leaves nothing of it behind: its project's folder under Aggregor's worktrees folder goes with the project's last
+  worktree, and a window showing the worktree shows its project instead.
 - **Solution:** `worktree.service.ts` holds the leftover rules; `IWorktreeInfraService` gained `hasChanges`,
   `removeWorktree`, `isMadeByAggregor`, `listLocalBranches` (`git for-each-ref` over every local branch, with its
   upstream track and worktree), `pruneRemote`, `isBranchMerged` and `deleteBranch`; `WorktreeService.isLeftoverBranch`
-  picks the leftovers, with `WorktreeDomainService.isWorktreeBranchName` telling Aggregor's branches apart. The dot
-  reads local refs only, on each project draw, which now sends the project's whole row (`PROJECT_DRAWN`) rather than its
-  sessions; an archived worktree session's agent starting or stopping redraws its project, so the dot follows it. The
-  dialog asks the host with a `LIST_LEFTOVERS` message and fills in when `LEFTOVERS_DRAWN` comes back. Cleanup changes
-  no session row when it only deletes branches, so it touches the project row and the change feed redraws the list.
-  `removeWorktree` deletes the project's folder once it is empty, and only under Aggregor's own worktrees folder: a
-  project's worktree folder setting names the user's folder, which stays. Effect's `FileSystem` has no `rmdir`, so it
-  reads the folder and then removes it, and a worktree added between the two would go too.
-  `showProjectInPlaceOfWorktree` runs after git has deleted the worktree and before its session is forgotten: while the
-  session is stored its worktree is no project, and once it is forgotten the window's folder would be listed as a
-  project of its own (`listProjects`), which the next switch saves (`keepWorkspaceFoldersListed`). The settings sync
-  skips a folder that is gone (see `projects/workspace.md`), so the switch away writes nothing into it.
+  picks the leftovers, with `WorktreeDomainService.isWorktreeBranchName` telling Aggregor's branches apart. The broom
+  shows on a project row that has `worktrees`, which only a git project's draw sets. The dialog asks the host with a
+  `LIST_LEFTOVERS` message; `WorktreeService.listProjectLeftovers` returns a stream of two `ProjectLeftoversDto`s, the
+  local one with `isPruningRemote` and the pruned one without, each read with its rows' checks run side by side, and the
+  view posts each as `LEFTOVERS_DRAWN`; the agent API answers with the pruned one. The checklist mounts again when
+  `isPruningRemote` changes. `removeLeftoverWorktrees` runs `removeWorktree` for every ticked worktree at once, then
+  `forgetRemovedWorktree` for each one removed, in turn, since a workspace folder switch can wedge the extension host
+  when another runs. Cleanup changes no session row when it only deletes branches, so it touches the project row and the
+  change feed redraws the list. `removeWorktree` deletes the project's folder once it is empty, and only under
+  Aggregor's own worktrees folder: a project's worktree folder setting names the user's folder, which stays. Effect's
+  `FileSystem` has no `rmdir`, so it reads the folder and then removes it, and a worktree added between the two would go
+  too; of worktrees removed side by side, the last one to finish finds the folder empty. `showProjectInPlaceOfWorktree`
+  runs after git has deleted the worktree and before its session is forgotten: while the session is stored its worktree
+  is no project, and once it is forgotten the window's folder would be listed as a project of its own (`listProjects`),
+  which the next switch saves (`keepWorkspaceFoldersListed`). The settings sync skips a folder that is gone (see
+  `projects/workspace.md`), so the switch away writes nothing into it.
 - **Alternatives considered:** removing the worktree on archive, which pulls the folder from under an agent still at
   work; forcing removal of a worktree with changes; deleting the branch on Remove; a merge check against the base branch
   only, which misses squash merges, and only `gdrb`'s gone-upstream check, which misses local merges; pruning on every
-  draw, which waits on the network; a cleanup item in the project's … menu for every git project, shown even with
-  nothing to clean. Only `aggregor/*` branches, the first build: the user's own merged branches never showed. Every
-  merged local branch, whatever its upstream: it would offer branches never pushed and kept on purpose, and only an
-  upstream that origin deleted says the user is done with one. Origin's default branch as the base (`origin/HEAD`), the
-  first build: a repository that releases from `main` merges its work into `dev`, so nothing merged showed as merged
-  until a release. Leaving the project's empty folder behind, which piled up one per project. Showing the project before
-  deleting the worktree, agreed first: the switch away writes the workspace's settings edits into the worktree, which
-  git then refuses to delete as changed, and a refusal leaves the window away from the worktree whose changes it asks
-  the user to commit or discard. Taking the folder out of the window and showing no project.
+  draw, which waits on the network; a red dot on a project's row while it had leftovers, with the broom shown only then,
+  the decision before this one: every project draw ran git for it (about 50 ms each), an archived agent's start or stop
+  redrew its whole project to keep it right, and the user couldn't check on their own; a cleanup item in the project's …
+  menu, one click further; pruning origin before listing anything, which kept the dialog empty for 5 to 6 seconds;
+  removing the worktrees one after another, about 2.7 s each. Only `aggregor/*` branches, the first build: the user's
+  own merged branches never showed. Every merged local branch, whatever its upstream: it would offer branches never
+  pushed and kept on purpose, and only an upstream that origin deleted says the user is done with one. Origin's default
+  branch as the base (`origin/HEAD`), the first build: a repository that releases from `main` merges its work into
+  `dev`, so nothing merged showed as merged until a release. Leaving the project's empty folder behind, which piled up
+  one per project. Showing the project before deleting the worktree, agreed first: the switch away writes the
+  workspace's settings edits into the worktree, which git then refuses to delete as changed, and a refusal leaves the
+  window away from the worktree whose changes it asks the user to commit or discard. Taking the folder out of the window
+  and showing no project.
 
 ## New Session points to trusting the worktrees folder once
 
@@ -222,13 +245,13 @@ Where a session works: its project's root, or a git worktree of its own.
 - **Decision:** the row's second line shows a diff icon, the number of files changed, and the lines added in green
   stacked over those deleted in red, at 10px, before the branch, so large counts take little of the line's width. They
   count everything the session's branch changed since it split from its base branch: its commits, its uncommitted edits
-  and its new files. The base is the branch chosen in New Session's From, or, with Current commit, the branch the
-  project had checked out when Aggregor made the worktree, since the worktree starts from that HEAD; it is stored on the
-  session as `baseBranchName` (a detached HEAD stores its short hash). A session without one, from before the column or
-  in a worktree Aggregor didn't make, counts from the branch the project has checked out now. A new file's lines count
-  as added; a binary one, or one over 1 MB, counts as a file only. Nothing shows while nothing changed, and only
-  worktree sessions count, since the project root's sessions share one working tree. No file list and no diff open from
-  it.
+  and its new files. The base is the point the worktree started from: the branch chosen in New Session's From
+  (`origin/<branch>` when it started from origin's copy), or, with Current commit, the branch the project had checked
+  out when Aggregor made the worktree, since the worktree starts from that HEAD; it is stored on the session as
+  `baseBranchName` (a detached HEAD stores its short hash). A session without one, from before the column or in a
+  worktree Aggregor didn't make, counts from the branch the project has checked out now. A new file's lines count as
+  added; a binary one, or one over 1 MB, counts as a file only. Nothing shows while nothing changed, and only worktree
+  sessions count, since the project root's sessions share one working tree. No file list and no diff open from it.
 - **Solution:** `IWorktreeInfraService.readDiffStats` runs `git merge-base HEAD <base>`, `git diff --numstat` against
   that commit, and `git ls-files --others --exclude-standard`, reading each new file to count its lines; the tracked
   files and the new files are read at the same time. `SessionListItemDto.diffStats` carries the counts, read on each

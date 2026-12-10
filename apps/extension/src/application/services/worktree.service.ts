@@ -1,4 +1,4 @@
-import {Array, Context, Effect, Layer, Result, Schema, Stream, SubscriptionRef} from "effect";
+import {Array, Context, Effect, Layer, PubSub, Result, Schema, Stream, String} from "effect";
 import {Path} from "effect/Path";
 
 import {WorktreeDomainService} from "@/domainServices/worktree.domainService.ts";
@@ -11,6 +11,7 @@ import {IWorktreeInfraService} from "@/interfaces/worktree.infraService.interfac
 import {BaseService} from "@/services/base.service.ts";
 import {ProjectService} from "@/services/project.service.ts";
 import {SESSION_LIFECYCLES} from "@/valueObjects/sessionLifecycle.valueObject.ts";
+import {GIT_COMMAND} from "@pkg/constants/src/git.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
 import type {ProjectListItemDto} from "@/dtos/project.dto.ts";
@@ -48,6 +49,7 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       const baseService = yield* BaseService;
       const projectBaseService = yield* baseService.makeForRepository(projectRepository);
       const sessionBaseService = yield* baseService.makeForRepository(sessionRepository);
+      const unfetchedBaseBranchNames = yield* PubSub.unbounded<string>();
 
       const findUsedWorktreePaths = Effect.fn("WorktreeService.findUsedWorktreePaths")(function* (
         runningSessionIds: ReadonlySet<EntityIdValueObject>
@@ -110,23 +112,6 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         return projectLeftovers;
       });
 
-      // Reads local refs only, so drawing a project never waits on the network.
-      const hasProjectLeftovers = Effect.fn("WorktreeService.hasProjectLeftovers")(function* (
-        projectListItem: ProjectListItemDto,
-        projectWorktrees: readonly GitWorktree[]
-      ) {
-        const runningSessionIds = yield* SubscriptionRef.get(tmuxInfraService.runningSessionIds);
-        const projectLeftoversResult = yield* Effect.result(
-          findProjectLeftovers(projectListItem, runningSessionIds, projectWorktrees)
-        );
-
-        return Result.match(projectLeftoversResult, {
-          onFailure: () => false,
-          onSuccess: (projectLeftovers) =>
-            projectLeftovers.leftoverWorktrees.length + projectLeftovers.leftoverBranches.length > 0
-        });
-      });
-
       const makeLeftoverWorktree = Effect.fn("WorktreeService.makeLeftoverWorktree")(function* (
         leftoverWorktree: GitWorktree
       ) {
@@ -152,12 +137,10 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         return {branchName: leftoverBranch.branchName, isMerged: leftoverBranch.isUpstreamGone || isInBaseBranch};
       });
 
-      // Pruning first marks the branches whose pull request merged and whose remote branch was deleted.
-      const listProjectLeftovers = Effect.fn("WorktreeService.listProjectLeftovers")(function* (
-        request: ListProjectLeftoversRequestDto
+      const readProjectLeftovers = Effect.fn("WorktreeService.readProjectLeftovers")(function* (
+        projectListItem: ProjectListItemDto,
+        isPruningRemote: boolean
       ) {
-        const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
-        yield* worktreeInfraService.pruneRemote(projectListItem.path);
         const runningSessionIds = yield* tmuxInfraService.refreshRunningSessionIds;
         const projectWorktrees = yield* worktreeInfraService.listWorktrees(projectListItem.path);
         const projectLeftovers = yield* findProjectLeftovers(projectListItem, runningSessionIds, projectWorktrees);
@@ -165,14 +148,40 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
 
         return ProjectLeftoversDtoSchema.make({
           baseBranchName,
-          branches: yield* Effect.forEach(projectLeftovers.leftoverBranches, (leftoverBranch) =>
-            makeLeftoverBranch(projectListItem.path, leftoverBranch, baseBranchName)
+          branches: yield* Effect.forEach(
+            projectLeftovers.leftoverBranches,
+            (leftoverBranch) => makeLeftoverBranch(projectListItem.path, leftoverBranch, baseBranchName),
+            {concurrency: "unbounded"}
           ),
+          isPruningRemote,
           projectPath: projectListItem.path,
-          worktrees: yield* Effect.forEach(projectLeftovers.leftoverWorktrees, (leftoverWorktree) =>
-            makeLeftoverWorktree(leftoverWorktree)
+          worktrees: yield* Effect.forEach(
+            projectLeftovers.leftoverWorktrees,
+            (leftoverWorktree) => makeLeftoverWorktree(leftoverWorktree),
+            {concurrency: "unbounded"}
           )
         });
+      });
+
+      // Pruning marks the branches whose pull request merged and whose remote branch was deleted.
+      const pruneAndReadProjectLeftovers = Effect.fn("WorktreeService.pruneAndReadProjectLeftovers")(function* (
+        projectListItem: ProjectListItemDto
+      ) {
+        yield* worktreeInfraService.pruneRemote(projectListItem.path);
+
+        return yield* readProjectLeftovers(projectListItem, false);
+      });
+
+      // The local refs show at once, then again once origin is pruned, so the dialog never waits on the network.
+      const listProjectLeftovers = Effect.fn("WorktreeService.listProjectLeftovers")(function* (
+        request: ListProjectLeftoversRequestDto
+      ) {
+        const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
+
+        return readProjectLeftovers(projectListItem, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(pruneAndReadProjectLeftovers(projectListItem)))
+        );
       });
 
       // A deleted worktree still shown would be listed as a project of its own, and saved as one on the next switch.
@@ -189,24 +198,42 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
         if (isWorktreeShown) yield* workspaceInfraService.showOnlyProjectFolder(projectPath, undefined);
       });
 
-      const removeLeftoverWorktree = Effect.fn("WorktreeService.removeLeftoverWorktree")(function* (
+      const forgetRemovedWorktree = Effect.fn("WorktreeService.forgetRemovedWorktree")(function* (
         projectPath: ProjectPathValueObject,
-        leftoverWorktree: GitWorktree
+        removedWorktree: GitWorktree
       ) {
-        const worktreeName = path.basename(leftoverWorktree.worktreePath);
-        const removeResult = yield* Effect.result(
-          worktreeInfraService.removeWorktree(projectPath, leftoverWorktree.worktreePath)
+        yield* tmuxInfraService.endFolderShell(removedWorktree.worktreePath);
+        yield* showProjectInPlaceOfWorktree(projectPath, removedWorktree.worktreePath);
+        const worktreeSessions = yield* sessionBaseService.findEntities({worktreePath: removedWorktree.worktreePath});
+        yield* Effect.forEach(
+          worktreeSessions,
+          (worktreeSession) => sessionBaseService.removeEntity(worktreeSession.id),
+          {concurrency: "unbounded"}
         );
-        if (Result.isFailure(removeResult)) return [worktreeName];
-        yield* tmuxInfraService.endFolderShell(leftoverWorktree.worktreePath);
-        yield* showProjectInPlaceOfWorktree(projectPath, leftoverWorktree.worktreePath);
-        const worktreeSessions = yield* sessionBaseService.findEntities({worktreePath: leftoverWorktree.worktreePath});
-        yield* Effect.forEach(worktreeSessions, (worktreeSession) =>
-          sessionBaseService.removeEntity(worktreeSession.id)
-        );
-        const keptNames: readonly string[] = [];
+      });
 
-        return keptNames;
+      // Git removes the worktrees side by side; the window's folder switch then runs one at a time.
+      const removeLeftoverWorktrees = Effect.fn("WorktreeService.removeLeftoverWorktrees")(function* (
+        projectPath: ProjectPathValueObject,
+        chosenWorktrees: readonly GitWorktree[]
+      ) {
+        const removeResults = yield* Effect.forEach(
+          chosenWorktrees,
+          (chosenWorktree) =>
+            Effect.result(worktreeInfraService.removeWorktree(projectPath, chosenWorktree.worktreePath)),
+          {concurrency: "unbounded"}
+        );
+        const worktreeRemovals = Array.zip(chosenWorktrees, removeResults);
+        yield* Effect.forEach(
+          Array.filter(worktreeRemovals, ([, removeResult]) => Result.isSuccess(removeResult)),
+          ([removedWorktree]) => forgetRemovedWorktree(projectPath, removedWorktree),
+          {concurrency: "unbounded"}
+        );
+
+        return Array.map(
+          Array.filter(worktreeRemovals, ([, removeResult]) => Result.isFailure(removeResult)),
+          ([keptWorktree]) => path.basename(keptWorktree.worktreePath)
+        );
       });
 
       const deleteLeftoverBranch = Effect.fn("WorktreeService.deleteLeftoverBranch")(
@@ -220,12 +247,14 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
           Effect.catchTag(effect, "BranchDeleteFailedError", () => Effect.succeed([leftoverBranch.branchName]))
       );
 
-      // Git changes reach no change feed, so touching the project redraws its row and its dot.
+      // Git changes reach no change feed, so touching the project redraws its row and its worktrees.
       const redrawProject = Effect.fn("WorktreeService.redrawProject")(
         function* (projectPath: ProjectPathValueObject) {
           const storedProjects = yield* projectBaseService.findEntities({path: projectPath});
-          yield* Effect.forEach(storedProjects, (storedProject) =>
-            projectBaseService.updateEntity(storedProject.id, {})
+          yield* Effect.forEach(
+            storedProjects,
+            (storedProject) => projectBaseService.updateEntity(storedProject.id, {}),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catchTag("EntityNotFoundError", () => Effect.void)
@@ -244,14 +273,14 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
           const chosenBranches = Array.filter(projectLeftovers.leftoverBranches, (leftoverBranch) =>
             request.branchNames.includes(leftoverBranch.branchName)
           );
-          const keptWorktreeNames = yield* Effect.forEach(chosenWorktrees, (chosenWorktree) =>
-            removeLeftoverWorktree(projectListItem.path, chosenWorktree)
-          );
-          const keptBranchNames = yield* Effect.forEach(chosenBranches, (chosenBranch) =>
-            deleteLeftoverBranch(projectListItem.path, chosenBranch)
+          const keptWorktreeNames = yield* removeLeftoverWorktrees(projectListItem.path, chosenWorktrees);
+          const keptBranchNames = yield* Effect.forEach(
+            chosenBranches,
+            (chosenBranch) => deleteLeftoverBranch(projectListItem.path, chosenBranch),
+            {concurrency: "unbounded"}
           );
           yield* redrawProject(projectListItem.path);
-          const keptNames = [...Array.flatten(keptWorktreeNames), ...Array.flatten(keptBranchNames)];
+          const keptNames = [...keptWorktreeNames, ...Array.flatten(keptBranchNames)];
 
           return yield* keptNames.length > 0
             ? Effect.fail(WorktreeServiceErrors.LeftoversKeptError.make({keptNames}))
@@ -306,18 +335,53 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
       ) {
         const projectListItem = yield* projectService.findProjectListItem(request.projectPath);
 
-        return Stream.concat(
-          Stream.fromEffect(readProjectBranches(projectListItem.path, true)),
-          Stream.fromEffect(fetchProjectBranches(projectListItem.path))
+        return readProjectBranches(projectListItem.path, true).pipe(
+          Stream.fromEffect,
+          Stream.concat(Stream.fromEffect(fetchProjectBranches(projectListItem.path)))
         );
+      });
+
+      const fetchBaseBranch = Effect.fn("WorktreeService.fetchBaseBranch")(
+        function* (projectPath: ProjectPathValueObject, branchName: string) {
+          yield* worktreeInfraService.fetchBranch(projectPath, branchName);
+        },
+        (effect, _projectPath, branchName) =>
+          Effect.catchTag(effect, "BranchFetchFailedError", () =>
+            unfetchedBaseBranchNames.pipe(PubSub.publish(branchName), Effect.asVoid)
+          )
+      );
+
+      // Origin's copy after fetching it, unless the local branch has commits origin lacks; one origin lacks stays local.
+      const findLatestStartPoint = Effect.fn("WorktreeService.findLatestStartPoint")(function* (
+        projectPath: ProjectPathValueObject,
+        chosenBaseBranchName: string
+      ) {
+        const isRemoteChoice = String.startsWith(GIT_COMMAND.ORIGIN_BRANCH_PREFIX)(chosenBaseBranchName);
+        const branchName = isRemoteChoice
+          ? String.slice(GIT_COMMAND.ORIGIN_BRANCH_PREFIX.length)(chosenBaseBranchName)
+          : chosenBaseBranchName;
+        const remoteBranchName = `${GIT_COMMAND.ORIGIN_BRANCH_PREFIX}${branchName}`;
+        if (!isRemoteChoice && !(yield* worktreeInfraService.hasRemoteBranch(projectPath, branchName)))
+          return chosenBaseBranchName;
+        yield* fetchBaseBranch(projectPath, branchName);
+        if (isRemoteChoice) return remoteBranchName;
+        const isLocalBranchBehind = yield* worktreeInfraService.isBranchMergedIntoReference(
+          projectPath,
+          branchName,
+          remoteBranchName
+        );
+        yield* Effect.annotateCurrentSpan({isLocalBranchBehind});
+
+        return isLocalBranchBehind ? remoteBranchName : branchName;
       });
 
       return {
         cleanUpProjectLeftovers,
-        hasProjectLeftovers,
+        findLatestStartPoint,
         listProjectBranches,
         listProjectLeftovers,
-        removeSessionWorktree
+        removeSessionWorktree,
+        unfetchedBaseBranchNames: Stream.fromPubSub(unfetchedBaseBranchNames)
       };
     })
   }

@@ -16,6 +16,7 @@ import {
   SESSIONS_WEBVIEW_MESSAGE_TAGS
 } from "@pkg/constants/src/sessionsView.constant.ts";
 import {VSCODE_LOOK} from "@pkg/constants/src/settings.constant.ts";
+import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
@@ -64,7 +65,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const openDropdownSessionIds: OpenDropdownSessionIds = yield* SubscriptionRef.make<readonly string[]>([]);
       const pageDrawnLatch = yield* Latch.make(true);
 
-      const redrawChange = Effect.fn("SessionsView.redrawChange")(
+      const redrawChange = Effect.fn("SessionsView.redrawChange", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* (sessionListChange: SessionListChangeDto) {
           yield* sessionsDrawingUtils.drawChange(sessionListChange);
         },
@@ -72,14 +73,20 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view", drawError))
       );
 
-      const redrawSessionProcesses = Effect.fn("SessionsView.redrawSessionProcesses")(
+      const redrawSessionProcesses = Effect.fn(
+        "SessionsView.redrawSessionProcesses",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* (sessionProcesses: SessionProcessesDto) {
           yield* sessionsDrawingUtils.drawSessionProcesses(sessionProcesses);
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawViewedSession = Effect.fn("SessionsView.redrawViewedSession")(
+      const redrawViewedSession = Effect.fn(
+        "SessionsView.redrawViewedSession",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* () {
           yield* sessionsDrawingUtils.drawViewedSession;
         },
@@ -100,21 +107,24 @@ export class SessionsView extends Context.Service<SessionsView>()(
       });
 
       // Until VS Code first shows the view there are no counts to draw, and a failed read leaves them as they were.
-      const updateWaitingCounts = Effect.fn("SessionsView.updateWaitingCounts")(
+      const updateWaitingCounts = Effect.fn(
+        "SessionsView.updateWaitingCounts",
+        TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING
+      )(
         function* () {
           yield* sessionsDrawingUtils.drawWaitingCounts;
         },
         Effect.ignore({log: "Debug", message: "Could not update the Sessions view's badge and counts"})
       );
 
-      const redrawAppearance = Effect.fn("SessionsView.redrawAppearance")(
+      const redrawAppearance = Effect.fn("SessionsView.redrawAppearance", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAppearance;
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawAgents = Effect.fn("SessionsView.redrawAgents")(
+      const redrawAgents = Effect.fn("SessionsView.redrawAgents", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAgents;
         },
@@ -122,14 +132,14 @@ export class SessionsView extends Context.Service<SessionsView>()(
         Effect.catch((drawError) => Effect.logWarning("Could not redraw the Sessions view's agents", drawError))
       );
 
-      const redrawVsCodeLook = Effect.fn("SessionsView.redrawVsCodeLook")(
+      const redrawVsCodeLook = Effect.fn("SessionsView.redrawVsCodeLook", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawVsCodeLook;
         },
         Effect.catchTag("WebviewNotShownError", () => Effect.void)
       );
 
-      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate")(
+      const redrawAppUpdate = Effect.fn("SessionsView.redrawAppUpdate", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawAppUpdate;
         },
@@ -143,14 +153,14 @@ export class SessionsView extends Context.Service<SessionsView>()(
         );
       });
 
-      const drawWholePage = Effect.fn("SessionsView.drawWholePage")(
+      const drawWholePage = Effect.fn("SessionsView.drawWholePage", TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING)(
         function* () {
           yield* sessionsDrawingUtils.drawEverything;
         },
         Effect.ensuring(Latch.open(pageDrawnLatch))
       );
 
-      const handleWebviewMessage = Effect.fn("SessionsView.handleWebviewMessage", {root: true})(
+      const handleWebviewMessage = Effect.fn("SessionsView.handleWebviewMessage", TRACE_SPAN_OPTIONS.COMMAND)(
         function* (webviewMessage: unknown) {
           const sessionsWebviewMessage = yield* vscodeUtils.decodeVsCodeArgument(
             SessionsWebviewMessageSchema,
@@ -203,21 +213,25 @@ export class SessionsView extends Context.Service<SessionsView>()(
         return runPromise;
       });
 
-      // VS Code disposes the webview's events with it.
+      // VS Code disposes the webview's events with it; the page stays alive while hidden, to raise desktop notifications.
       const registerWebviewViewProvider = Effect.fn("SessionsView.registerWebviewViewProvider")(function* () {
         const runPromise = yield* makeRunPromise();
 
         yield* vscodeUtils.acquireScopedDisposable(() =>
-          vsCodeApi.window.registerWebviewViewProvider(SESSIONS_VIEW.ID, {
-            resolveWebviewView: (webviewView) => {
-              webviewView.webview.onDidReceiveMessage((webviewMessage) =>
-                runPromise(handleWebviewMessage(webviewMessage))
-              );
-              webviewView.onDidDispose(() => runPromise(detachWebviewView()));
+          vsCodeApi.window.registerWebviewViewProvider(
+            SESSIONS_VIEW.ID,
+            {
+              resolveWebviewView: (webviewView) => {
+                webviewView.webview.onDidReceiveMessage((webviewMessage) =>
+                  runPromise(handleWebviewMessage(webviewMessage))
+                );
+                webviewView.onDidDispose(() => runPromise(detachWebviewView()));
 
-              return runPromise(attachWebviewView(webviewView));
-            }
-          })
+                return runPromise(attachWebviewView(webviewView));
+              }
+            },
+            {webviewOptions: {retainContextWhenHidden: true}}
+          )
         );
       });
 
@@ -249,10 +263,11 @@ export class SessionsView extends Context.Service<SessionsView>()(
           SubscriptionRef.changes(openDropdownSessionIds)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(sessionProcessReadings, (sessionProcesses) =>
+        yield* sessionProcessReadings.pipe(
+          Stream.runForEach((sessionProcesses) =>
             Effect.withTracerEnabled(redrawSessionProcesses(sessionProcesses), false)
-          )
+          ),
+          Effect.forkScoped
         );
       });
 
@@ -268,9 +283,18 @@ export class SessionsView extends Context.Service<SessionsView>()(
         ]);
         const vsCodeLookChanges = yield* watchVsCodeLookChanges();
 
-        yield* Effect.forkScoped(Stream.runForEach(appearanceChanges, () => redrawAppearance()));
-        yield* Effect.forkScoped(Stream.runForEach(agentSettingChanges, () => redrawAgents()));
-        yield* Effect.forkScoped(Stream.runForEach(vsCodeLookChanges, () => redrawVsCodeLook()));
+        yield* appearanceChanges.pipe(
+          Stream.runForEach(() => redrawAppearance()),
+          Effect.forkScoped
+        );
+        yield* agentSettingChanges.pipe(
+          Stream.runForEach(() => redrawAgents()),
+          Effect.forkScoped
+        );
+        yield* vsCodeLookChanges.pipe(
+          Stream.runForEach(() => redrawVsCodeLook()),
+          Effect.forkScoped
+        );
       });
 
       yield* registerWebviewViewProvider();
@@ -278,19 +302,32 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const viewedSessionIds = yield* sessionController.watchViewedSessionIdsForSessionsView;
 
       // The counts read every stored session's status after each change, so they go untraced.
-      yield* Effect.forkScoped(
-        Stream.runForEach(sessionListChanges, (sessionListChange) =>
+      yield* sessionListChanges.pipe(
+        Stream.runForEach((sessionListChange) =>
           Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
-        )
+        ),
+        Effect.forkScoped
       );
       const agentSkillInstalls = yield* skillController.watchAgentSkillInstallsForSessionsView;
 
-      yield* Effect.forkScoped(Stream.runForEach(viewedSessionIds, () => redrawViewedSession()));
-      yield* Effect.forkScoped(Stream.runForEach(agentSkillInstalls, () => redrawAgents()));
+      yield* viewedSessionIds.pipe(
+        Stream.runForEach(() => redrawViewedSession()),
+        Effect.forkScoped
+      );
+      yield* agentSkillInstalls.pipe(
+        Stream.runForEach(() => redrawAgents()),
+        Effect.forkScoped
+      );
       const whatsNewRequests = yield* whatsNewController.watchWhatsNewRequestsForSessionsView;
       const availableVersions = yield* whatsNewController.watchAvailableVersionForSessionsView;
-      yield* Effect.forkScoped(Stream.runForEach(whatsNewRequests, () => sessionsDrawingUtils.showWhatsNew));
-      yield* Effect.forkScoped(Stream.runForEach(availableVersions, () => redrawAppUpdate()));
+      yield* whatsNewRequests.pipe(
+        Stream.runForEach(() => sessionsDrawingUtils.showWhatsNew),
+        Effect.forkScoped
+      );
+      yield* availableVersions.pipe(
+        Stream.runForEach(() => redrawAppUpdate()),
+        Effect.forkScoped
+      );
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 

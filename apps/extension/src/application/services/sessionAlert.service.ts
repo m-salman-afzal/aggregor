@@ -2,9 +2,7 @@ import {Context, DateTime, Duration, Effect, Layer, Result, Stream, Subscription
 
 import {SessionDomainService} from "@/domainServices/session.domainService.ts";
 import {SessionAlertDtoSchema} from "@/dtos/sessionAlert.dto.ts";
-import {IAgentRepository} from "@/entities/agent/agent.repository.interface.ts";
 import {ISessionRepository} from "@/entities/session/session.repository.interface.ts";
-import {IDesktopNotificationInfraService} from "@/interfaces/desktopNotification.infraService.interface.ts";
 import {ISettingsConfig} from "@/interfaces/settings.config.interface.ts";
 import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
 import {AGENT_STATUSES} from "@/valueObjects/agentStatus.valueObject.ts";
@@ -12,7 +10,6 @@ import {ENTITY_CHANGE_KINDS} from "@/valueObjects/entityChangeKind.valueObject.t
 import {SESSION_ALERT_HOLD_MS} from "@pkg/constants/src/sessionAlert.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
-import type {NotifyOnDesktopRequestDto} from "@/dtos/sessionAlert.dto.ts";
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
 import type {AgentStatusValueObject} from "@/valueObjects/agentStatus.valueObject.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
@@ -34,9 +31,7 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
   "aggregor-app/application/services/sessionAlert.service/SessionAlertService",
   {
     make: Effect.fn("SessionAlertService.make")(function* () {
-      const agentRepository = yield* IAgentRepository;
       const sessionRepository = yield* ISessionRepository;
-      const desktopNotificationInfraService = yield* IDesktopNotificationInfraService;
       const settingsConfig = yield* ISettingsConfig;
       const terminalInfraService = yield* ITerminalInfraService;
       const sessionDomainService = yield* SessionDomainService;
@@ -127,11 +122,9 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
         const notifyOnStatuses = yield* readNotifyOnStatuses();
         if (!notifyOnStatuses.includes(alertedStatus))
           return yield* SessionAlertServiceErrors.SessionAlertSkippedError.make();
-        const agentResult = yield* Effect.result(agentRepository.findById(heldStatusChange.session.agentId));
 
         return SessionAlertDtoSchema.make({
           displayName: heldStatusChange.session.displayName,
-          icon: Result.getOrUndefined(Result.map(agentResult, (sessionAgent) => sessionAgent.icon)),
           sessionId: heldStatusChange.session.id,
           status: alertedStatus,
           statusKind: alertedStatus === AGENT_STATUSES.BLOCKED ? heldStatusChange.session.statusKind : undefined,
@@ -141,10 +134,11 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
 
       const watchSessionAlerts = Effect.fn("SessionAlertService.watchSessionAlerts")(function* () {
         const changedSessions = yield* watchChangedSessions();
-        const heldStatusChanges = Stream.flatMap(
-          Stream.groupByKey(changedSessions, (changedSession) => changedSession.id),
-          ([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap),
-          {concurrency: "unbounded"}
+        const heldStatusChanges = changedSessions.pipe(
+          Stream.groupByKey((changedSession) => changedSession.id),
+          Stream.flatMap(([, sessionWrites]) => holdStatusChanges(sessionWrites).pipe(Stream.unwrap), {
+            concurrency: "unbounded"
+          })
         );
 
         return Stream.filterMapEffect(heldStatusChanges, (heldStatusChange) =>
@@ -152,13 +146,7 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
         );
       });
 
-      const notifyOnDesktop = Effect.fn("SessionAlertService.notifyOnDesktop")(function* (
-        request: NotifyOnDesktopRequestDto
-      ) {
-        yield* desktopNotificationInfraService.notifyOnDesktop(request);
-      });
-
-      return {notifyOnDesktop, watchSessionAlerts: watchSessionAlerts()};
+      return {watchSessionAlerts: watchSessionAlerts()};
     })
   }
 ) {

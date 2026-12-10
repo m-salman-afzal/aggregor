@@ -58,38 +58,57 @@ Span names, the trace log, and the skill that reads it.
 - **Problem:** the user's log held five warnings and no spans: the installed extension writes span lines at trace level,
   which the output channel hides unless the user finds **Developer: Set Log Level...**, and a failure line named only
   the error's tag, so the cause had to be inferred.
-- **Decision:** `aggregorApp.traceLogging` (off by default) writes every line the channel's level would hide again at
-  Info, led by its level (`[info] [trace] …`), and follows the setting live; the channel's level still works alone. A
-  span line ends with each failure's fields, its cause included
+- **Decision:** `aggregorApp.traceLogging` writes every line the channel's level would hide again at Info, led by its
+  level (`[info] [trace] …`), for the trace groups it ticks (see below), and follows the setting live; the channel's
+  level still works alone. A span line ends with each failure's fields, its cause included
   (`failed: SettingsFileNotSavedError settingsFilePath=…`), and with what the span was annotated with; a logged cause
   leads with the same fields before its stack. `showOnlyProjectFolder` annotates the project and the folders the
   extension host sees, and `saveWorkspaceFileFolders` the file's folders before and after. A failure a caller handles
   stays visible on the span that failed, so the catches that return `Effect.void` stay; the five `Effect.ignore` calls
   that logged nothing now log at Debug or Warn. The headless test window takes `AGGREGOR_VERIFY_LOG_LEVEL` for the
-  channel's level. A user can turn on the full trace from Settings and reproduce, and a trace says what failed and with
-  which values, so the cause is read, not guessed.
-- **Solution:** with the setting on, a switch writes several hundred lines; Effect's SQL spans add their query text.
-- **Alternatives considered:** writing spans at Info always, which fills the log of every user; a trace file of
-  Aggregor's own in `~/.aggregor`, a second log to rotate; replacing each handled `Effect.void` with a log line, which
-  the failed span already records.
+  channel's level. A user can turn on the trace from Settings and reproduce, and a trace says what failed and with which
+  values, so the cause is read, not guessed.
+- **Solution:** with every group ticked, a switch writes several hundred lines; Effect's SQL spans add their query text.
+- **Alternatives considered:** writing spans at Info always, which fills the log of every user; replacing each handled
+  `Effect.void` with a log line, which the failed span already records.
 
-## The trace log keeps its newest 5 to 10 MB
+## The trace setting ticks groups, so a log holds the steps a problem touches
+
+- **Problem:** with trace logging on, the log filled VS Code's 5 MB file in about seven minutes, and 72% of it was the
+  Sessions view's redraws (13,061 lines in one window, about 500 bytes each), so a problem met an hour earlier had
+  already rotated out when it was read.
+- **Decision:** `aggregorApp.traceLogging` is a list of checkboxes, none ticked by default: **commands** (what the user
+  and the agent API run, each command and Sessions view action from start to end), **backgroundJobs** (what Aggregor
+  runs on its own: starting up, watchers, polls, syncs, pull request lookups) and **sessionsViewDrawing** (each redraw
+  of the view's rows). Only the ticked groups' lines go out at Info; warnings and errors always do, at their own level,
+  and the channel's Trace level writes every group. The user picks what a problem touches, instead of filtering a full
+  trace afterwards. A `true` from the boolean setting before it reads as no group.
+- **Solution:** a span names its group in its options: `TRACE_SPAN_OPTIONS.COMMAND` (a root span with the commands
+  group) on each command's root in `RegisterCommandMiddleware`, `SessionsView.handleWebviewMessage` and the agent API's
+  routes, and `TRACE_SPAN_OPTIONS.SESSIONS_VIEW_DRAWING` on `SessionsView`'s redraws and `drawWholePage`. `TraceLog`
+  gives a span the group of its nearest ancestor that has one, and a span with none, or a log call outside any span, is
+  a background job; the group attribute is left out of the printed line. The agent API's HTTP span (`POST`) is the
+  server library's, under `AgentApiView.make`, so it is a background job, while the command it runs is a command. An
+  API-run command's spans used to nest under `SessionController.make`: the services captured at registration, provided
+  inside the command's root span, carried the registration's span too. The running context now goes on top of them
+  (`Effect.updateContext` with `Context.merge`), so the lines read `aggregorApp.<command> > …` as from the webview.
+- **Alternatives considered:** ordered levels (Off, Commands, plus Background, Everything), which can't log drawing
+  without everything else; the groups as a list of span names in `TraceLog`, which a rename by `pnpm lint:fix` breaks
+  without a word; filtering lines after they are written, which still fills the file.
+
+## The trace log keeps everything VS Code keeps, up to 35 MB
 
 - **Problem:** VS Code writes the log output channel to the extension's log folder as `Aggregor App.log` and rotates it
-  every 5 MB into `Aggregor App.1.log`, the newest, up to `Aggregor App.6.log`: seven files and 35 MB per window. An
-  extension can't configure the size or the count.
-- **Decision:** keep `Aggregor App.log` and `Aggregor App.1.log` and delete every higher-numbered rotated file, once
-  when the window's extension starts and each time VS Code creates a rotated file. Since VS Code rotates at 5 MB, what
-  is kept is 5 to 10 MB rather than exactly 10. It runs whether or not trace logging is on: with it off the log barely
-  grows, and there is no switch to keep in sync.
-- **Solution:** `TraceLog`, which owns the channel, creates the log folder (VS Code makes it on the channel's first
-  write), watches it with a `RelativePattern` on `ExtensionContext.logUri` for `Aggregor App.*.log`, and on start and on
-  each create lists the folder and deletes each `Aggregor App.<n>.log` with `n` above `ROTATED_TRACE_LOGS.KEPT_COUNT`
-  (1) through `workspace.fs`. A failure to list or delete is logged at Debug and never stops logging or startup.
-  Deleting fires no create, so it never runs itself again.
-- **Alternatives considered:** turning trace logging off by default, which the user wants kept on; a timer that checks
-  the folder, which polls for nothing most of the time; counting bytes in the logger itself, which duplicates VS Code's
-  rotation without replacing it.
+  every 5 MB into `Aggregor App.1.log`, the newest, up to `Aggregor App.6.log`: seven files and 35 MB per window
+  (`_createSpdLogLogger` in VS Code's extension host: six files of 30 MB / 6). An extension can't configure the size or
+  the count. Aggregor used to delete every file above `Aggregor App.1.log`, which left 5 to 10 MB, about seven minutes
+  of a full trace.
+- **Decision:** keep every file VS Code keeps, 35 MB at most, and delete nothing. With the Sessions view's drawing left
+  unticked, that holds hours of commands and background jobs rather than minutes.
+- **Solution:** `TraceLog` no longer watches the log folder; the watcher, its errors and `ROTATED_TRACE_LOGS` are gone.
+- **Alternatives considered:** a trace file of Aggregor's own beside the channel's, rotating at 50 MB, the size the user
+  first asked for: a second log to write and rotate, for 15 MB more. Keeping the newest 5 to 10 MB, the decision before
+  this one, by deleting the higher-numbered files on start and on each rotation; a timer that checks the folder.
 
 ## The trace skill reads a trace and files its issue
 

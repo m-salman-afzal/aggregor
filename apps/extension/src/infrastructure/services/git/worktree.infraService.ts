@@ -71,9 +71,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         blockLines: readonly string[],
         linePrefix: string
       ) {
-        return Result.map(
-          Result.fromOption(Array.findFirst(blockLines, String.startsWith(linePrefix)), () => undefined),
-          (blockLine) => String.slice(linePrefix.length)(blockLine)
+        return Array.findFirst(blockLines, String.startsWith(linePrefix)).pipe(
+          Result.fromOption(() => undefined),
+          Result.map((blockLine) => String.slice(linePrefix.length)(blockLine))
         );
       });
 
@@ -95,8 +95,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         function* (projectPath: ProjectPathValueObject) {
           const porcelainOutput = yield* runGitCommand(projectPath, ["worktree", "list", "--porcelain"]);
           const porcelainBlocks = Array.filter(String.split("\n\n")(String.trim(porcelainOutput)), String.isNonEmpty);
-          const worktrees = yield* Effect.forEach(porcelainBlocks, (porcelainBlock) =>
-            readWorktreeBlock(porcelainBlock)
+          const worktrees = yield* Effect.forEach(
+            porcelainBlocks,
+            (porcelainBlock) => readWorktreeBlock(porcelainBlock),
+            {concurrency: "unbounded"}
           );
 
           return Array.drop(worktrees, 1);
@@ -165,12 +167,13 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           Effect.map(isBranchTaken(worktreePath, candidate), (isTaken) => !isTaken)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(freeBranchName, () =>
+        return yield* freeBranchName.pipe(
+          Result.fromOption(() =>
             IWorktreeInfraServiceErrors.BranchRenameFailedError.make({
               gitError: `${branchName} and its numbered names are taken`
             })
-          )
+          ),
+          Effect.fromResult
         );
       });
 
@@ -276,12 +279,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
 
           return packedReferenceNames.has(branchReferenceName)
             ? Effect.succeed(true)
-            : Effect.orElseSucceed(
-                Effect.map(
-                  fileSystem.stat(path.join(commonDirectoryPath, branchReferenceName)),
-                  (referenceInfo) => referenceInfo.type === "File"
-                ),
-                () => false
+            : fileSystem.stat(path.join(commonDirectoryPath, branchReferenceName)).pipe(
+                Effect.map((referenceInfo) => referenceInfo.type === "File"),
+                Effect.orElseSucceed(() => false)
               );
         });
       });
@@ -328,12 +328,13 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           Effect.map(isNameTaken(createWorktreeRequest.projectPath, candidate), (isTaken) => !isTaken)
         );
 
-        return yield* Effect.fromResult(
-          Result.fromOption(freeCandidate, () =>
+        return yield* freeCandidate.pipe(
+          Result.fromOption(() =>
             WorktreeInfraServiceErrors.GitCommandFailedError.make({
               gitError: `${createWorktreeRequest.branchName} and its numbered names are taken`
             })
-          )
+          ),
+          Effect.fromResult
         );
       });
 
@@ -344,6 +345,8 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           yield* runGitCommand(createWorktreeRequest.projectPath, [
             "worktree",
             "add",
+            // Else a start point on origin becomes the new branch's upstream, and a pull or push there reaches it.
+            "--no-track",
             "-b",
             freeWorktree.branchName,
             freeWorktree.worktreePath,
@@ -391,8 +394,10 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
 
       const copyIncludedFiles = Effect.fn("WorktreeInfraService.copyIncludedFiles")(
         function* (copyIncludedFilesRequest: CopyIncludedFilesRequest) {
-          yield* Effect.forEach(copyIncludedFilesRequest.includedFilePaths, (includedFilePath) =>
-            copyIncludedFile(copyIncludedFilesRequest, includedFilePath)
+          yield* Effect.forEach(
+            copyIncludedFilesRequest.includedFilePaths,
+            (includedFilePath) => copyIncludedFile(copyIncludedFilesRequest, includedFilePath),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((copyError) => Effect.logWarning("Could not copy the included files into the worktree", copyError))
@@ -478,7 +483,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           ]);
           const referenceLines = Array.filter(String.split("\n")(referenceOutput), String.isNonEmpty);
 
-          return yield* Effect.forEach(referenceLines, (referenceLine) => parseWorktreeBranch(referenceLine));
+          return yield* Effect.forEach(referenceLines, (referenceLine) => parseWorktreeBranch(referenceLine), {
+            concurrency: "unbounded"
+          });
         },
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
@@ -548,6 +555,30 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         },
         Effect.timeout(GIT_COMMAND.PRUNE_TIMEOUT),
         Effect.ignore({log: "Debug", message: "Could not prune origin's branches"})
+      );
+
+      const hasRemoteBranch = Effect.fn("WorktreeInfraService.hasRemoteBranch")(function* (
+        projectPath: ProjectPathValueObject,
+        branchName: string
+      ) {
+        const referenceCheck = yield* Effect.result(
+          runGitCommand(projectPath, [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            `${GIT_COMMAND.REMOTE_BRANCH_REF_PREFIX}${branchName}`
+          ])
+        );
+
+        return Result.isSuccess(referenceCheck);
+      });
+
+      const fetchBranch = Effect.fn("WorktreeInfraService.fetchBranch")(
+        function* (projectPath: ProjectPathValueObject, branchName: string) {
+          yield* runGitCommand(projectPath, ["fetch", "origin", branchName]);
+        },
+        Effect.timeout(GIT_COMMAND.FETCH_BRANCH_TIMEOUT),
+        Effect.mapError((fetchError) => IWorktreeInfraServiceErrors.BranchFetchFailedError.make({cause: fetchError}))
       );
 
       const fetchRemote = Effect.fn("WorktreeInfraService.fetchRemote")(
@@ -657,12 +688,15 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         copyIncludedFiles,
         createWorktree,
         deleteBranch,
+        fetchBranch,
         fetchRemote,
         findFreeBranchName,
         findWorktreesRootPath,
         hasChanges,
+        hasRemoteBranch,
         hasUpstream,
         isBranchMerged,
+        isBranchMergedIntoReference,
         isMadeByAggregor,
         listBranchNames,
         listIncludedFiles,

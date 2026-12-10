@@ -9,14 +9,15 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### VS Code
 
 - **What it is:** the editor the extension runs in, through its extension API.
-- **What we use:** `engines.vscode` `^1.145.0`, `extensionKind: ["workspace"]` (in a WSL or remote window the extension,
+- **What we use:** `engines.vscode` `^1.149.0`, `extensionKind: ["workspace"]` (in a WSL or remote window the extension,
   tmux and the agents run there), the Aggregor activity-bar container with the Sessions webview view, menus and
-  `aggregorApp.*` settings. APIs: `registerWebviewViewProvider`, `createTerminal` (`shellPath`, `isTransient`, an
-  editor-tab `location`, `env`, `iconPath`), `createQuickPick`, `showInputBox`, `withProgress`, `registerUriHandler`
-  with `env.asExternalUri`, `comments.createCommentController` with a commenting range provider, the manifest's
-  `comments/*` menus and its `configurationDefaults` for `comments.openView` and two comment colours, for review
-  comments, a log `createOutputChannel` for the trace, `workspace.updateWorkspaceFolders` (only for a window without a
-  saved workspace file), `openTextDocument`, `applyEdit` and `TextDocument.save`, and the `vscode.openFolder`,
+  `aggregorApp.*` settings. APIs: `registerWebviewViewProvider` with `retainContextWhenHidden`, `createTerminal`
+  (`shellPath`, `isTransient`, an editor-tab `location`, `env`, `iconPath`), `createQuickPick`, `showInputBox`,
+  `withProgress`, `registerUriHandler` with `env.asExternalUri` and `env.openExternal`,
+  `comments.createCommentController` with a commenting range provider, the manifest's `comments/*` menus and its
+  `configurationDefaults` for `comments.openView` and two comment colours, for review comments, a log
+  `createOutputChannel` for the trace, `workspace.updateWorkspaceFolders` (only for a window without a saved workspace
+  file), `openTextDocument`, `applyEdit` and `TextDocument.save`, and the `vscode.openFolder`,
   `workbench.action.reloadWindow`, `workbench.action.pinEditor`, `workbench.trust.manage` and
   `workbench.action.focusActiveEditorGroup` commands. `packages/vscode` holds `VsCodeApi`, the one runtime `vscode`
   import.
@@ -285,21 +286,20 @@ heading there. Update this file in the same commit as a change that adds, remove
   request in it.
 - **Alternatives:** none weighed.
 
-### Desktop notifiers
+### The system's notifications
 
-- **What it is:** each system's command for a desktop notification.
-- **What we use:** `infrastructure/services/os/desktopNotification.infraService.ts`, when no VS Code window is focused:
-  - Linux: `notify-send --app-name … --app-icon ‹logo› --wait` with a `desktop-entry` hint from `CHROME_DESKTOP` and the
-    agent's logo as `image-path`, under `NOTIFY_IGNORE_PORTAL=1`. GNOME files it under VS Code, so a click brings VS
-    Code forward.
-  - macOS: `osascript` with a `display notification` script that takes the texts as arguments.
-  - WSL: `powershell.exe -NoProfile -NonInteractive -EncodedCommand ‹script›`, a Windows toast whose click opens a
-    `vscode://salmanafzal.aggregor-app/openSession?sessionId=…` link.
-- **Why:** a session out of view that needs the user reaches them when VS Code isn't focused, and only GNOME may bring
-  VS Code forward.
-- **Alternatives:** "Sessions out of view notify, and the view's badge counts those waiting on you": `code ‹workspace›`,
-  which an untitled workspace has no path for; an Open button whose link opens through `xdg-open`, which leaves VS Code
-  in the background; Linux only.
+- **What it is:** the desktop's own notifications: the notification service of GNOME and other Linux desktops, macOS's
+  Notification Center and Windows' toasts.
+- **What we use:** the web `Notification` API in the Sessions webview (`raiseSessionAlert` in
+  `apps/webview/src/modules/sessions/sessions.service.ts`), when the VS Code window isn't focused: a title and a body,
+  `close()` for a session's older notification, and its `click` and `error` events. VS Code grants its webviews the
+  `notifications` permission and Electron sends the notification as VS Code's own, so the extension starts no process
+  for it.
+- **Why:** a session out of view that needs the user reaches them when VS Code isn't focused, the same way on Linux,
+  macOS and Windows, and a click comes back to the window that sent it.
+- **Alternatives:** "Sessions out of view notify, and the view's badge counts those waiting on you": each system's own
+  command (`notify-send`, `osascript`, a PowerShell toast), which Ubuntu's AppArmor profile broke on Linux; D-Bus from
+  the extension host, Linux only; the terminal's OSC 99, which VS Code shows only in the window.
 
 ## Inside the extension
 

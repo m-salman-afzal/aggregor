@@ -242,8 +242,10 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
             (shownThread) => shownThread.uri.toString() === changedDocumentUri
           );
 
-          yield* Effect.forEach(threadsInDocument, (shownThread) =>
-            moveShownThread(shownThread, documentChange.contentChanges)
+          yield* Effect.forEach(
+            threadsInDocument,
+            (shownThread) => moveShownThread(shownThread, documentChange.contentChanges),
+            {concurrency: "unbounded"}
           );
         }
       );
@@ -282,8 +284,10 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
       const drawPendingReviewComments = Effect.fn("ReviewCommentsView.drawPendingReviewComments")(
         function* () {
           const pendingReviewComments = yield* reviewCommentController.listReviewCommentsForReviewCommentsView;
-          yield* Effect.forEach(pendingReviewComments, (pendingReviewComment) =>
-            drawReviewComment(pendingReviewComment)
+          yield* Effect.forEach(
+            pendingReviewComments,
+            (pendingReviewComment) => drawReviewComment(pendingReviewComment),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((readError) => Effect.logWarning("Could not draw the pending review comments", readError))
@@ -403,8 +407,10 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
       const saveShownThreadMoves = Effect.fn("ReviewCommentsView.saveShownThreadMoves")(
         function* () {
           const shownReviewCommentsById = yield* Ref.get(shownReviewComments);
-          yield* Effect.forEach([...shownReviewCommentsById], ([reviewCommentId, shownReviewComment]) =>
-            saveShownThreadMove(reviewCommentId, shownReviewComment)
+          yield* Effect.forEach(
+            [...shownReviewCommentsById],
+            ([reviewCommentId, shownReviewComment]) => saveShownThreadMove(reviewCommentId, shownReviewComment),
+            {concurrency: "unbounded"}
           );
         },
         Effect.catch((saveError) => Effect.logWarning("Could not save the moved review comments", saveError))
@@ -423,10 +429,10 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
           Effect.withTracerEnabled(moveShownThreadsWithDocumentChange(documentChange), false)
         );
 
-        yield* Effect.forkScoped(
-          Stream.runForEach(Stream.debounce(movedDocumentChanges, REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY), () =>
-            Effect.withTracerEnabled(saveShownThreadMoves(), false)
-          )
+        yield* movedDocumentChanges.pipe(
+          Stream.debounce(REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY),
+          Stream.runForEach(() => Effect.withTracerEnabled(saveShownThreadMoves(), false)),
+          Effect.forkScoped
         );
       });
 
@@ -458,8 +464,9 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
       yield* startShownThreadMoves();
       const reviewCommentChanges = yield* reviewCommentController.watchReviewCommentChangesForReviewCommentsView;
 
-      yield* Effect.forkScoped(
-        Stream.runForEach(reviewCommentChanges, (reviewCommentChange) => drawReviewCommentChange(reviewCommentChange))
+      yield* reviewCommentChanges.pipe(
+        Stream.runForEach((reviewCommentChange) => drawReviewCommentChange(reviewCommentChange)),
+        Effect.forkScoped
       );
       yield* drawPendingReviewComments();
 

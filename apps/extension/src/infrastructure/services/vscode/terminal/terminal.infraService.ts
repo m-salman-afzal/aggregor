@@ -107,10 +107,9 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
       const findOpenSessionTerminalProcessId = Effect.fn("TerminalInfraService.findOpenSessionTerminalProcessId")(
         function* () {
           const openTerminals = yield* SubscriptionRef.get(sessionTerminals);
-          const openTerminal = yield* Effect.fromResult(
-            Result.fromOption(Array.head([...openTerminals.values()]), () =>
-              ITerminalInfraServiceErrors.NoSessionTabOpenError.make()
-            )
+          const openTerminal = yield* Array.head([...openTerminals.values()]).pipe(
+            Result.fromOption(() => ITerminalInfraServiceErrors.NoSessionTabOpenError.make()),
+            Effect.fromResult
           );
           const terminalProcessId = yield* terminalUtils.readTerminalProcessId(openTerminal);
 
@@ -210,8 +209,9 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
 
       const forgetClosedTerminals = Effect.fn("TerminalInfraService.forgetClosedTerminals")(function* () {
         const closedTerminals = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidCloseTerminal);
-        yield* Effect.forkScoped(
-          Stream.runForEach(closedTerminals, (closedTerminal) => forgetClosedTerminal(closedTerminal))
+        yield* closedTerminals.pipe(
+          Stream.runForEach((closedTerminal) => forgetClosedTerminal(closedTerminal)),
+          Effect.forkScoped
         );
       });
 
@@ -253,8 +253,11 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
       ) {
         yield* SubscriptionRef.updateEffect(sessionTerminals, (currentTerminals) =>
           Effect.map(
-            Effect.forEach([...currentTerminals], ([assignedSessionId, sessionTerminal]) =>
-              findShownSessionTerminal(shownSessionIdsByTabProcessId, assignedSessionId, sessionTerminal)
+            Effect.forEach(
+              [...currentTerminals],
+              ([assignedSessionId, sessionTerminal]) =>
+                findShownSessionTerminal(shownSessionIdsByTabProcessId, assignedSessionId, sessionTerminal),
+              {concurrency: "unbounded"}
             ),
             (shownSessionTerminals): ReadonlyMap<EntityIdValueObject, Terminal> => new Map(shownSessionTerminals)
           )
@@ -280,15 +283,18 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
 
       const trackViewedSessionId = Effect.fn("TerminalInfraService.trackViewedSessionId")(function* () {
         const focusChanges = yield* watchFocusChanges();
-        yield* Effect.forkScoped(Stream.runForEach(focusChanges, () => updateViewedSessionId()));
+        yield* focusChanges.pipe(
+          Stream.runForEach(() => updateViewedSessionId()),
+          Effect.forkScoped
+        );
       });
 
       const watchClosedSetupTerminals = Effect.fn("TerminalInfraService.watchClosedSetupTerminals")(function* () {
         const closedTerminals = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidCloseTerminal);
 
-        return Stream.as(
-          Stream.filter(closedTerminals, (closedTerminal) => closedTerminal.name === SETUP_TERMINAL.NAME),
-          undefined
+        return closedTerminals.pipe(
+          Stream.filter((closedTerminal) => closedTerminal.name === SETUP_TERMINAL.NAME),
+          Stream.as(undefined)
         );
       });
 

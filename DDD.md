@@ -303,7 +303,7 @@ apps/extension/src/
       agent.service.ts                     listAgents (the installed agents, the default first), setDefaultAgent,
                                            findAgentToStart; NoAgentInstalledError
       sessionAlert.service.ts              watchSessionAlerts: the states sessions out of view hold for 3 seconds,
-                                           as notifyOn picks them; notifyOnDesktop
+                                           as notifyOn picks them
       project.service.ts                   listProjects, getProjectListItem, findProjectListItem, addProject
                                            (asks for folders), addProjectFolder (an agent's path), addProjectPaths,
                                            findOrAddProject, removeProject, moveProjectUp, moveProjectDown,
@@ -356,7 +356,7 @@ apps/extension/src/
                                            rows, and its worktrees in the Sessions list), WorktreeListItemDto,
                                            SessionListChangeDto, SessionWaitingOnUserDto (a waiting session's name,
                                            status and list, for the badge), and a request DTO per session use case
-      sessionAlert.dto.ts                  SessionAlertDto, NotifyOnDesktopRequestDto
+      sessionAlert.dto.ts                  SessionAlertDto
       agent.dto.ts                         AgentListItemDto: a row of the agent picker; SetDefaultAgentRequestDto
       project.dto.ts                       ProjectListItemDto with its ProjectSettingsDto, and a request DTO per
                                            project use case
@@ -411,9 +411,6 @@ apps/extension/src/
                                            listInstalledCommands: which commands are on PATH
       process.infraService.interface.ts    listGroupProcesses: the processes under some roots;
                                            ProcessGroupRequest, RunningProcess
-      desktopNotification.infraService.interface.ts
-                                           notifyOnDesktop: the system's own notification, whose Open opens a link;
-                                           DesktopNotificationRequest
       progress.infraService.interface.ts   runWithSourceControlProgress, runWithSessionsViewProgress
       workspace.infraService.interface.ts  listWorkspaceFolderProjects, workspaceFolderChanges,
                                            showOnlyProjectFolder, removeProjectFolder, takeSessionToReopen,
@@ -480,9 +477,6 @@ apps/extension/src/
       process/                             ProcessInfraService (process.infraService.ts): psProcess.utils.ts lists
                                            every process with one ps call, linuxProcess.utils.ts picks a pane's
                                            cgroup, processTree.utils.ts a root's descendants
-      os/desktopNotification.infraService.ts
-                                           DesktopNotificationInfraService: notify-send, filed under VS Code, on Linux,
-                                           osascript on macOS, a PowerShell toast from WSL
       tmux/                                TmuxInfraService (tmux.infraService.ts): the layer, and what its helper
                                            files share in tmux.infraService.type.ts. tmuxServer.utils.ts is tmux
                                            itself, in tmux's own terms: runs a command on Aggregor's server, lists
@@ -571,18 +565,24 @@ apps/extension/src/
                                            sends apps/webview (the Sessions and Archive lists' rows and their
                                            changes, the Skills list when the webview asks, the installed agents, the view's badge, each list's count of
                                            sessions waiting on the user, the look, What's New on the first draw or
-                                           when asked, and whether a newer Aggregor is published);
+                                           when asked, whether a newer Aggregor is published, and a session alert
+                                           for the page to raise as a desktop notification);
                                            sessionsPage.utils.ts the page (its HTML and content security policy),
                                            the agent icons' and the What's New clips' webview URIs; sessions.view.type.ts the
                                            messages both ways, which apps/webview imports
-    views/sessionAlerts/                   SessionAlertsView: shows each alert in the focused window or hands it to
-                                           the system, and handles the session links desktop notifications open
+    views/sessionAlerts/                   SessionAlertsView: shows each alert in the focused window, or posts it to
+                                           the Sessions view's page (through SessionsDrawingUtils) to raise as a
+                                           desktop notification; the two commands the page answers with, for the
+                                           notification's click and for one the system refused; and the session
+                                           links that bring the window forward
     views/gitHubCliNotices/                GitHubCliNoticesView: the notice that gh is signed out, with its Sign In
                                            button
     views/requiredToolsNotices/            RequiredToolsNoticesView: the notice that tmux or gh is missing, with its
                                            Install button, or each tool's install page
     views/skillNotices/                    SkillNoticesView: the notice that the installed agent skill is older than
                                            the extension, with its Update button
+    views/worktreeNotices/                 WorktreeNoticesView: the warning that a new session's base branch could
+                                           not be fetched from origin, so it started from this machine's copy
     views/folderShellProfile/              FolderShellProfileView: the Aggregor terminal profile's provider, which
                                            VS Code calls for every terminal it opens itself in Aggregor's workspace
     views/reviewComments/                  ReviewCommentsView: the comment controller on files and on the Git
@@ -666,6 +666,11 @@ apps/extension/tests/
   key as the request DTO's own field, `{sessionId}` or `{projectPath}`, and the view runs it with `executeCommand` when
   `SESSIONS_WEBVIEW_COMMANDS` lists it, so it takes the menus' path: `registerCommand`, which decodes that argument into
   the request DTO, and its controller.
+- A desktop notification is the page's to raise, since only a page reaches the system's notifications:
+  `SessionAlertsView` posts the alert through `SessionsDrawingUtils`, and registers the two commands the page answers
+  with (`SESSION_ALERTS_VIEW_GESTURES`, which `SESSIONS_WEBVIEW_COMMANDS` lists). The click's runs the controller's Open
+  Session with the session's id, then opens the session's link so VS Code brings the window forward; the refusal's shows
+  the alert as the window's own notification.
 - The agent API is a view too: `AgentApiView` serves HTTP on `api.sock` for agent CLIs, with a route per registered
   command and the Sessions view's reads. `RegisterCommandMiddleware` keeps a table of every command it registered, with
   its request's JSON Schema, and runs one from the table under the same root span as VS Code does, handing its failure's

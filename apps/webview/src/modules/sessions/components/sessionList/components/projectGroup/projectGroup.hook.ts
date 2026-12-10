@@ -31,8 +31,7 @@ export const useProjectGroup = (props: UseProjectGroupProps) => {
     ),
     areSessionsLoading: props.projectRow.areSessionsLoading,
     commandArgument: {projectPath: props.projectRow.projectListItem.path},
-    hasLeftovers: props.projectRow.hasLeftovers === true,
-    inlineActions: listProjectInlineActions(props.listId, props.projectRow.hasLeftovers === true),
+    inlineActions: listProjectInlineActions(props.listId, props.projectRow.worktrees !== undefined),
     isOpen,
     sessionCount: props.projectRow.sessionPage.totalSessionCount,
     setOpen

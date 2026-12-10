@@ -44,6 +44,12 @@ export class WorktreeController extends Context.Service<WorktreeController>()(
         }
       );
 
+      const watchUnfetchedBaseBranchesForWorktreeNoticesView = Effect.fn(
+        "WorktreeController.watchUnfetchedBaseBranchesForWorktreeNoticesView"
+      )(function* () {
+        return worktreeService.unfetchedBaseBranchNames;
+      });
+
       yield* registerCommandMiddleware.registerCommand({
         commandId: WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS,
         controller: cleanUpChosenProjectLeftovers,
@@ -51,7 +57,12 @@ export class WorktreeController extends Context.Service<WorktreeController>()(
         requestSchema: CleanUpProjectLeftoversRequestDtoSchema
       });
 
-      return {cleanUpChosenProjectLeftovers, listProjectBranchesForSessionsView, listProjectLeftoversForSessionsView};
+      return {
+        cleanUpChosenProjectLeftovers,
+        listProjectBranchesForSessionsView,
+        listProjectLeftoversForSessionsView,
+        watchUnfetchedBaseBranchesForWorktreeNoticesView: watchUnfetchedBaseBranchesForWorktreeNoticesView()
+      };
     })
   }
 ) {

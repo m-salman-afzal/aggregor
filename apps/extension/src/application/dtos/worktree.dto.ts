@@ -18,6 +18,7 @@ export type LeftoverBranchDto = typeof LeftoverBranchDtoSchema.Type;
 export const ProjectLeftoversDtoSchema = Schema.Struct({
   baseBranchName: Schema.String,
   branches: Schema.Array(LeftoverBranchDtoSchema),
+  isPruningRemote: Schema.Boolean,
   projectPath: ProjectPathValueObjectSchema,
   worktrees: Schema.Array(LeftoverWorktreeDtoSchema)
 });

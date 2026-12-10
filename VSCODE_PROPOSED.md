@@ -169,10 +169,11 @@ stable, so they are listed here only so the search is not run again.
   ranges moved by hand on each edit and saved after a delay, since VS Code leaves `CommentThread.range` on the old
   lines; `workbench.action.focusActiveEditorGroup` after the draft thread is disposed. `commentReveal`'s
   `reveal(…, {focus})` focuses only inside a thread, and no comment proposal reports a range change.
-- **Alerts** (`decisions/alerts.md`): `notify-send`, `osascript` or a PowerShell toast for desktop notifications, a
-  click read as focus arriving within 1.5 seconds, and a VS Code notification that can't be closed once shown.
-  `nativeWindowHandle` returns the active window's handle and raises nothing; `notificationTelemetry`'s id is for
-  telemetry only.
+- **Alerts** (`decisions/alerts.md`): a desktop notification raised by the Sessions webview's `Notification`, on a
+  permission VS Code gives its webviews without documenting it; a clicked notification's window brought forward by
+  opening the session's `vscode://` link, since no API raises a window; and a VS Code notification that can't be closed
+  once shown. `nativeWindowHandle` returns the active window's handle and raises nothing; `notificationTelemetry`'s id
+  is for telemetry only.
 - **The Sessions view** (`decisions/sessionsView/`): menus and questions drawn in the webview, since VS Code drops
   codicons from menu items and its quick pick sits at the window's top; Open Settings runs
   `workbench.action.openSettings` with `@ext:<id>`; the activity bar's count shows only once the view has been seen.
@@ -182,4 +183,4 @@ stable, so they are listed here only so the search is not run again.
   outside `globalStorageUri`, since each profile has its own. `ipc` and `dataChannels` don't connect windows, and
   `profileContentHandlers` only exports and imports profiles.
 - **The trace log** (`decisions/tracing.md`): the `aggregorApp.traceLogging` setting, since an extension can't set its
-  output channel's level.
+  output channel's level, and 35 MB of log at most, since an extension can't set its rotation.
