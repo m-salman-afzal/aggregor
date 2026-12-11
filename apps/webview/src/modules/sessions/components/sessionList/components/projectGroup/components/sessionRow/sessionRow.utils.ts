@@ -31,7 +31,7 @@ export const listSessionActionGroups = (sessionListItem: SessionListItemDto, isI
       isInGitProject && ROW_ACTIONS.CHANGE_WORKING_TREE,
       isInGitProject && sessionListItem.worktreePath !== undefined && ROW_ACTIONS.UNLINK_WORKTREE
     ],
-    [sessionListItem.pendingReviewCommentCount > 0 && ROW_ACTIONS.DISCARD_REVIEW_COMMENTS],
+    [sessionListItem.pendingReviewComments.length > 0 && ROW_ACTIONS.DISCARD_REVIEW_COMMENTS],
     [
       markActionAvailability(ROW_ACTIONS.MOVE_SESSION_UP, sessionListItem.canMoveUp),
       markActionAvailability(ROW_ACTIONS.MOVE_SESSION_DOWN, sessionListItem.canMoveDown),

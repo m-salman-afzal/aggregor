@@ -1,5 +1,6 @@
 import {Context, Effect, Layer} from "effect";
 import {
+  authentication,
   commands,
   CommentMode,
   comments,
@@ -32,6 +33,7 @@ import type {ExtensionContext, WorkspaceConfiguration} from "vscode";
 export class VsCodeApi extends Context.Service<
   VsCodeApi,
   {
+    readonly authentication: typeof authentication;
     readonly commands: typeof commands;
     readonly CommentMode: typeof CommentMode;
     readonly comments: typeof comments;
@@ -64,6 +66,7 @@ export class VsCodeApi extends Context.Service<
   }
 >()("@pkg/vscode/vscode.api/VsCodeApi") {
   private static readonly vsCodeModuleMembers = {
+    authentication,
     commands,
     CommentMode,
     comments,

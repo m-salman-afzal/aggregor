@@ -1,12 +1,4 @@
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  CircleDashedIcon,
-  CircleIcon,
-  CircleXIcon,
-  LoaderCircleIcon,
-  RotateCcwIcon
-} from "lucide-react";
+import {CircleAlertIcon, CircleCheckIcon, CircleDashedIcon, CircleIcon, CircleXIcon, RotateCcwIcon} from "lucide-react";
 
 import type {LucideIcon} from "lucide-react";
 
@@ -19,5 +11,5 @@ export const SESSION_STATUS_ICONS = {
   exited: {className: "text-status-exited", StatusIcon: CircleDashedIcon},
   idle: {className: "text-status-idle", StatusIcon: CircleIcon},
   interrupted: {className: "text-status-interrupted", StatusIcon: RotateCcwIcon},
-  working: {className: "text-status-working motion-ok:animate-spin", StatusIcon: LoaderCircleIcon}
+  working: {className: "text-status-working motion-ok:running-circle", StatusIcon: CircleIcon}
 } satisfies Record<SessionListItemDto["status"], {className: string; StatusIcon: LucideIcon}>;

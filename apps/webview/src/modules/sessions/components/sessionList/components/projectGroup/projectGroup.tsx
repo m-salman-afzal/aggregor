@@ -25,7 +25,7 @@ export const ProjectGroup = (props: ProjectGroupProps) => {
         commandArgument={projectGroupView.commandArgument}
         inlineActions={projectGroupView.inlineActions}>
         <CollapsibleTrigger
-          className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1.5 pr-2 pl-2 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-lg py-1.5 pr-2 pl-2 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-ok:transition-transform motion-ok:duration-100 motion-ok:active:scale-99"
           title={props.projectRow.projectListItem.path}>
           <ChevronRightIcon
             aria-hidden

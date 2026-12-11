@@ -51,8 +51,8 @@ curl -s --unix-socket "$SOCK" -H 'content-type: application/json' -d '{"sessionI
 - `GET /projects/branches?projectPath=`, `/projects/leftovers?projectPath=`,
   `/projects/importable-sessions?projectPath=`.
 - `GET /sessions/pull-requests?sessionId=`: the repository's 100 newest pull requests in any state (branch, number,
-  state, title), or a `listProblem` when `gh` is signed out or fails. `/sessions/processes?sessionId=`: what runs in the
-  session's agent terminal and folder shell.
+  state, title), or a `listProblem` when Aggregor isn't signed in to GitHub or GitHub doesn't answer.
+  `/sessions/processes?sessionId=`: what runs in the session's agent terminal and folder shell.
 - `GET /review-comments`: the review comments not sent yet.
 - `GET /skills`: the agent skills on the machine, the global ones and each listed project's, each once with the agents
   that load it and its `SKILL.md` path.
@@ -96,10 +96,11 @@ Projects:
 - Clean up leftover worktrees and `aggregor/*` branches: read the leftovers, then `aggregorApp.cleanUpProjectLeftovers`
   `projectPath`, `branchNames`, `worktreePaths` with the ones to delete.
 
-Pull requests (needs `gh`): `aggregorApp.linkSessionPullRequest` `sessionId`, `pullRequestNumber` (from the session's
-pull-requests read); `aggregorApp.unlinkSessionPullRequest` `sessionId`; `aggregorApp.openSessionPullRequest`
-`sessionId` opens the linked pull request, else the checked-out branch's, and with `branchName` (one of the session's
-`branches`) that branch's; `aggregorApp.signInToGitHubCli` opens `gh auth login` in a terminal.
+Pull requests (from GitHub, signed in through VS Code): `aggregorApp.linkSessionPullRequest` `sessionId`,
+`pullRequestNumber` (from the session's pull-requests read); `aggregorApp.unlinkSessionPullRequest` `sessionId`;
+`aggregorApp.openSessionPullRequest` `sessionId` opens the linked pull request, else the checked-out branch's, and with
+`branchName` (one of the session's `branches`) that branch's; `aggregorApp.signInToGitHub` asks VS Code to sign in to
+GitHub.
 
 Review comments: `aggregorApp.addReviewComment` `filePath` (absolute), `startLine`, `endLine` (1-based), `body`, and for
 a comment on another version of the file `fileVersionDocumentUri` (the `git:` document's URI), `fileVersionName` (the
@@ -107,6 +108,7 @@ version as the agent is told it, such as `HEAD`) and `fileVersionLinesText` (the
 them); `aggregorApp.editReviewComment` `reviewCommentId`, `body`; `aggregorApp.removeReviewComment` `reviewCommentId`;
 `aggregorApp.sendSessionReviewComments` `sessionId` pastes the comments under its folder into its agent's prompt;
 `aggregorApp.discardSessionReviewComments` `sessionId` deletes them without sending them;
+`aggregorApp.revealReviewComment` `reviewCommentId` opens its file at its lines with its thread expanded;
 `aggregorApp.sendReviewComments` sends them to the session last in view.
 
 Commit: `aggregorApp.generateCommitMessage` `{"rootUri":{"fsPath":"<repository root>"}}` writes the staged diff's commit
@@ -119,7 +121,7 @@ Agents and settings:
   the previous value, to report or undo. `agents` adds a CLI, changes a built-in's name, command, arguments, `env` or
   icon, or hides one with `null`; it replaces the whole value, so start from the settings read.
 - `aggregorApp.openSettings` shows Aggregor's settings to the user; `aggregorApp.installRequiredTools` installs a
-  missing tmux or `gh` in a terminal.
+  missing tmux in a terminal.
 - What's new in Aggregor: `aggregorApp.showWhatsNew` opens the What's New dialog in the Sessions view;
   `aggregorApp.openAppUpdate` opens Aggregor's page in the Extensions view, where VS Code installs a newer version.
 

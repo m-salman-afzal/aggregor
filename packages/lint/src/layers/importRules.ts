@@ -80,9 +80,9 @@ const DTO_TYPE_IMPORTS = {
 
 const INFRASTRUCTURE_IMPORTS = {
   message:
-    "The infrastructure layer imports only effect, @effect, drizzle-orm, jsonc-parser, vscode types, node, @pkg, and " +
-    "domain, application or infrastructure code, through their aliases.",
-  regex: `^(?!effect(/|$)|@effect/|drizzle-orm(/|$)|jsonc-parser$|vscode$|node:|@pkg/|@/(${DOMAIN_ALIASES}|${APPLICATION_ALIASES}|${INFRASTRUCTURE_ALIASES})/)`
+    "The infrastructure layer imports only effect, @effect, drizzle-orm, jsonc-parser, @octokit/core, undici, vscode " +
+    "types, node, @pkg, and domain, application or infrastructure code, through their aliases.",
+  regex: `^(?!effect(/|$)|@effect/|drizzle-orm(/|$)|jsonc-parser$|@octokit/core$|undici$|vscode$|node:|@pkg/|@/(${DOMAIN_ALIASES}|${APPLICATION_ALIASES}|${INFRASTRUCTURE_ALIASES})/)`
 };
 
 // A later entry overrides an earlier one.

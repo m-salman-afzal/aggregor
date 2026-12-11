@@ -15,8 +15,9 @@ import {SortOrderDomainService} from "@/domainServices/sortOrder.domainService.t
 import {WorktreeDomainService} from "@/domainServices/worktree.domainService.ts";
 import {AgentHistoryInfraService} from "@/infraServices/agentHistory/agentHistory.infraService.ts";
 import {CommitCliInfraService} from "@/infraServices/commitCli/commitCli.infraService.ts";
+import {GitInfraService} from "@/infraServices/git/git.infraService.ts";
 import {WorktreeInfraService} from "@/infraServices/git/worktree.infraService.ts";
-import {GitHubCliInfraService} from "@/infraServices/gitHubCli/gitHubCli.infraService.ts";
+import {GitHubInfraService} from "@/infraServices/gitHub/gitHub.infraService.ts";
 import {AgentApiServerInfraService} from "@/infraServices/http/agentApiServer.infraService.ts";
 import {ShellCommandInfraService} from "@/infraServices/os/shellCommand.infraService.ts";
 import {SkillInfraService} from "@/infraServices/os/skill.infraService.ts";
@@ -24,8 +25,9 @@ import {WhatsNewInfraService} from "@/infraServices/os/whatsNew.infraService.ts"
 import {ProcessInfraService} from "@/infraServices/process/process.infraService.ts";
 import {TmuxInfraService} from "@/infraServices/tmux/tmux.infraService.ts";
 import {AppVersionInfraService} from "@/infraServices/vscode/appVersion.infraService.ts";
-import {GitInfraService} from "@/infraServices/vscode/git.infraService.ts";
+import {EditorInfraService} from "@/infraServices/vscode/editor.infraService.ts";
 import {ProgressInfraService} from "@/infraServices/vscode/progress.infraService.ts";
+import {SourceControlInfraService} from "@/infraServices/vscode/sourceControl.infraService.ts";
 import {TerminalInfraService} from "@/infraServices/vscode/terminal/terminal.infraService.ts";
 import {UserInputPromptInfraService} from "@/infraServices/vscode/userInputPrompt.infraService.ts";
 import {WorkspaceInfraService} from "@/infraServices/vscode/workspace.infraService.ts";
@@ -73,7 +75,8 @@ const InfrastructureLayer = Layer.mergeAll(
   AgentRepository.layer,
   AppVersionInfraService.layer,
   CommitCliInfraService.layer,
-  GitHubCliInfraService.layer,
+  EditorInfraService.layer,
+  GitHubInfraService.layer,
   GitInfraService.layer,
   ProcessInfraService.layer,
   ProgressInfraService.layer,
@@ -83,6 +86,7 @@ const InfrastructureLayer = Layer.mergeAll(
   SettingsConfig.layer,
   ShellCommandInfraService.layer,
   SkillInfraService.layer,
+  SourceControlInfraService.layer,
   TerminalInfraService.layer,
   TmuxInfraService.layer,
   UserInputPromptInfraService.layer,

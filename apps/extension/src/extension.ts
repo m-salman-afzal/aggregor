@@ -20,7 +20,7 @@ import {ApplicationLayer} from "@/di/app.layer.ts";
 import {TraceLogLayer} from "@/logger/traceLog.layer.ts";
 import {AgentApiView} from "@/views/agentApi/agentApi.view.ts";
 import {FolderShellProfileView} from "@/views/folderShellProfile/folderShellProfile.view.ts";
-import {GitHubCliNoticesView} from "@/views/gitHubCliNotices/gitHubCliNotices.view.ts";
+import {GitHubNoticesView} from "@/views/gitHubNotices/gitHubNotices.view.ts";
 import {RequiredToolsNoticesView} from "@/views/requiredToolsNotices/requiredToolsNotices.view.ts";
 import {ReviewCommentsView} from "@/views/reviewComments/reviewComments.view.ts";
 import {SessionAlertsView} from "@/views/sessionAlerts/sessionAlerts.view.ts";
@@ -51,7 +51,7 @@ const PresentationLayer = Layer.mergeAll(
   WorktreeController.layer,
   SessionsView.layer,
   SessionAlertsView.layer,
-  GitHubCliNoticesView.layer,
+  GitHubNoticesView.layer,
   RequiredToolsNoticesView.layer,
   SkillNoticesView.layer,
   WorktreeNoticesView.layer,

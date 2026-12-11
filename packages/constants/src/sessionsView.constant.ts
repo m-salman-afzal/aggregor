@@ -1,7 +1,7 @@
 import {AGENT_COMMANDS} from "@pkg/constants/src/agent.constant.ts";
 import {APP_COMMANDS} from "@pkg/constants/src/app.constant.ts";
 import {WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
-import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS} from "@pkg/constants/src/gitHub.constant.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
@@ -68,9 +68,9 @@ export const SESSION_LISTS = {
 export const SESSIONS_WEBVIEW_COMMANDS = [
   AGENT_COMMANDS.SET_DEFAULT,
   AGENT_SKILL_COMMANDS.INSTALL,
-  GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
-  GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
-  GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
   APP_COMMANDS.OPEN_SETTINGS,
   PROJECT_COMMANDS.ADD,
   PROJECT_COMMANDS.MOVE_DOWN,
@@ -78,6 +78,7 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   PROJECT_COMMANDS.REMOVE,
   PROJECT_COMMANDS.SAVE_SETTINGS,
   REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
+  REVIEW_COMMENT_COMMANDS.REVEAL,
   REVIEW_COMMENT_COMMANDS.SEND_TO_SESSION,
   SESSION_COMMANDS.ARCHIVE,
   SESSION_COMMANDS.ARCHIVE_ONGOING,
@@ -190,7 +191,6 @@ export const VIEW_BADGE_LABELS = {
 } as const;
 
 export const SESSION_ROW_LABELS = {
-  BRANCHES_HEADING: "This session's branches",
   CHECKED_OUT: "Checked out here",
   DIFF_STATS_TOOLTIP: (changedFileCount: number, insertionCount: number, deletionCount: number) =>
     `Since the base branch: files changed ${changedFileCount}, lines added ${insertionCount}, lines deleted ${deletionCount}`,
@@ -200,9 +200,12 @@ export const SESSION_ROW_LABELS = {
   PULL_REQUEST_NOT_CHECKED: "Couldn't check pull request",
   PULL_REQUEST_TOOLTIP: (pullRequestTitle: string, stateLabel: string) =>
     `${pullRequestTitle} · ${stateLabel} · click to open`,
-  REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent",
+  REVIEW_COMMENT_LINE: (relativeFilePath: string, startLine: number) => `${relativeFilePath}:${startLine}`,
+  REVIEW_COMMENT_LINES: (relativeFilePath: string, startLine: number, endLine: number) =>
+    `${relativeFilePath}:${startLine}-${endLine}`,
+  REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent · right-click to see where it is",
   REVIEW_COMMENTS_TOOLTIP: (pendingReviewCommentCount: number) =>
-    `${pendingReviewCommentCount} comments · click to send them to this session's agent`,
+    `${pendingReviewCommentCount} comments · click to send them to this session's agent · right-click to see where they are`,
   TOOLTIP_HEADING: (sessionName: string, statusLabel: string) => `${sessionName} · ${statusLabel}`,
   TOOLTIP_SESSION_ID: (agentConversationId: string) => `Session ID: ${agentConversationId}`
 } as const;

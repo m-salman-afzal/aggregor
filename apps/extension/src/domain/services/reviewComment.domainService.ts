@@ -29,10 +29,18 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
         folderPath: ProjectPathValueObject
       ) {
         const folderPathPrefix = `${folderPath}${FOLDER_PATH_SEPARATOR}`;
-
-        return Array.filter(reviewComments, (reviewComment) =>
+        const folderReviewComments = Array.filter(reviewComments, (reviewComment) =>
           String.startsWith(folderPathPrefix)(reviewComment.filePath)
         );
+
+        return Array.sort(folderReviewComments, ReviewCommentPromptOrder);
+      });
+
+      const findRelativeFilePath = Effect.fn("ReviewCommentDomainService.findRelativeFilePath")(function* (
+        reviewComment: ReviewCommentEntity,
+        folderPath: ProjectPathValueObject
+      ) {
+        return String.slice(`${folderPath}${FOLDER_PATH_SEPARATOR}`.length)(reviewComment.filePath);
       });
 
       const formatFileVersionCiteSuffix = Effect.fn("ReviewCommentDomainService.formatFileVersionCiteSuffix")(
@@ -58,7 +66,7 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
         reviewComment: ReviewCommentEntity,
         folderPath: ProjectPathValueObject
       ) {
-        const relativeFilePath = String.slice(`${folderPath}${FOLDER_PATH_SEPARATOR}`.length)(reviewComment.filePath);
+        const relativeFilePath = yield* findRelativeFilePath(reviewComment, folderPath);
         const fileVersionCiteSuffix = yield* formatFileVersionCiteSuffix(reviewComment);
         const citeLine = `${REVIEW_PROMPT_CITE_PREFIX}${relativeFilePath}${REVIEW_PROMPT_LINE_RANGE_SEPARATOR}${reviewComment.lineRange}${fileVersionCiteSuffix}`;
         const quotedFileVersionLines = yield* formatQuotedFileVersionLines(reviewComment);
@@ -80,7 +88,7 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
         return `${REVIEW_PROMPT_HEADER}${Array.join(reviewPromptBlocks, REVIEW_PROMPT_BLOCK_SEPARATOR)}${REVIEW_PROMPT_FOOTER}`;
       });
 
-      return {findReviewCommentsInFolder, formatReviewPrompt};
+      return {findRelativeFilePath, findReviewCommentsInFolder, formatReviewPrompt};
     })
   }
 ) {

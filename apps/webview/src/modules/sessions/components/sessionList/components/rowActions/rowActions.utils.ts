@@ -1,4 +1,9 @@
-import {TURN_RUNNING_STATUSES} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
+import {
+  ALWAYS_SHOWN_ACTION_BAR,
+  HOVER_ACTION_BAR,
+  TITLE_LINE_HOVER_ACTION_BAR,
+  TURN_RUNNING_STATUSES
+} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {CURRENT_COMMIT_OPTION_ID} from "@/modules/sessions/components/userInputDialog/components/newSessionInput/newSessionInput.constant.ts";
 import {
   askForBranchesWhenNeeded,
@@ -23,7 +28,7 @@ import {
 import {makeVsCodeLookQuestion} from "@/modules/sessions/sessions.utils.ts";
 import {SESSION_IMPORT_LABELS} from "@pkg/constants/src/agentHistory.constant.ts";
 import {LEFTOVER_LABELS, WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
-import {GITHUB_CLI_COMMANDS, GITHUB_CLI_LABELS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS, GITHUB_LABELS} from "@pkg/constants/src/gitHub.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_SETTINGS_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {SESSION_COMMANDS, SESSION_LABELS, SESSION_NOTICES} from "@pkg/constants/src/session.constant.ts";
 import {VSCODE_LOOK_COMMANDS} from "@pkg/constants/src/settings.constant.ts";
@@ -36,6 +41,12 @@ import type {
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.type.ts";
 import type {MenuGroupLayout, RowAction} from "@/modules/sessions/sessions.type.ts";
 import type {CommandRequest, ProjectRowData, RowCommandArgument} from "@/views/sessions/sessions.view.type.ts";
+
+export const selectActionBarClassName = (isHeader: boolean, isActionBarOnTitleLine: boolean) => {
+  if (isHeader) return ALWAYS_SHOWN_ACTION_BAR;
+
+  return isActionBarOnTitleLine ? TITLE_LINE_HOVER_ACTION_BAR : HOVER_ACTION_BAR;
+};
 
 // A group draws as a row of buttons only when all its items are made for that row.
 const findMenuGroupLayout = (actionGroup: readonly RowAction[]): MenuGroupLayout => {
@@ -255,14 +266,14 @@ const askForPullRequestToLink = (rowActionContext: RowActionContext, commandArgu
     _tag: USER_INPUT_TAGS.PULL_REQUEST,
     linkedSession,
     onLink: (pullRequestNumber) => {
-      runCommandOnHost(GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST, {
+      runCommandOnHost(GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST, {
         pullRequestNumber,
         sessionId: linkedSession.sessionId
       });
     },
     pullRequests: undefined,
-    submitLabel: GITHUB_CLI_LABELS.LINK,
-    title: GITHUB_CLI_LABELS.LINK_PULL_REQUEST(linkedSession.displayName)
+    submitLabel: GITHUB_LABELS.LINK,
+    title: GITHUB_LABELS.LINK_PULL_REQUEST(linkedSession.displayName)
   });
   askHostForPullRequests(linkedSession.sessionId);
 };
@@ -287,7 +298,7 @@ const pickPullRequestToOpen = (rowActionContext: RowActionContext, commandArgume
   };
   const [onlyPullRequestBranch] = pullRequestBranches;
   if (onlyPullRequestBranch === undefined) {
-    runCommandOnHost(GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST, commandArgument);
+    runCommandOnHost(GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST, commandArgument);
 
     return;
   }
@@ -302,8 +313,8 @@ const pickPullRequestToOpen = (rowActionContext: RowActionContext, commandArgume
     linkedSession: openedSession,
     onLink: openChosenPullRequest,
     pullRequests: {pullRequests: pullRequestBranches, sessionId: openedSession.sessionId},
-    submitLabel: GITHUB_CLI_LABELS.OPEN,
-    title: GITHUB_CLI_LABELS.OPEN_PULL_REQUEST(openedSession.displayName)
+    submitLabel: GITHUB_LABELS.OPEN,
+    title: GITHUB_LABELS.OPEN_PULL_REQUEST(openedSession.displayName)
   });
 };
 
@@ -425,10 +436,10 @@ const copySessionId = (rowActionContext: RowActionContext, commandArgument: RowC
 };
 
 const userInputActions: Partial<Record<RowAction["commandId"], UserInputAction>> = {
-  [GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
+  [GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
     askForPullRequestToLink(rowActionContext, commandArgument);
   },
-  [GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
+  [GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST]: (rowActionContext, _rowAction, commandArgument) => {
     pickPullRequestToOpen(rowActionContext, commandArgument);
   },
   [PROJECT_COMMANDS.SAVE_SETTINGS]: (rowActionContext, _rowAction, commandArgument) => {

@@ -8,6 +8,7 @@ import type {ReviewCommentService} from "@/services/reviewComment.service.ts";
 type ReviewCommentCommandError =
   | Effect.Error<ReturnType<ReviewCommentService["Service"]["addReviewComment"]>>
   | Effect.Error<ReturnType<ReviewCommentService["Service"]["editReviewComment"]>>
+  | Effect.Error<ReturnType<ReviewCommentService["Service"]["revealReviewComment"]>>
   | Effect.Error<ReturnType<ReviewCommentService["Service"]["sendSessionReviewComments"]>>
   | Effect.Error<ReviewCommentService["Service"]["sendReviewComments"]>;
 
@@ -21,6 +22,7 @@ export class ReviewCommentErrorMessage extends Context.Service<ReviewCommentErro
         return Match.valueTags(reviewCommentCommandError, {
           DatabaseReadError: () => ({message: DATABASE_ERRORS.READ_FAILED}),
           DatabaseWriteError: () => ({message: DATABASE_ERRORS.WRITE_FAILED}),
+          DocumentNotShownError: () => ({message: REVIEW_COMMENT_ERRORS.DOCUMENT_NOT_SHOWN}),
           NoReviewCommentsError: () => ({message: REVIEW_COMMENT_ERRORS.NO_REVIEW_COMMENTS}),
           NoSessionForReviewCommentsError: () => ({message: REVIEW_COMMENT_ERRORS.NO_SESSION_FOR_REVIEW_COMMENTS}),
           SessionAgentNotRunningError: (error) => ({

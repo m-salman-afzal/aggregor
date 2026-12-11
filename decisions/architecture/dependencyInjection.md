@@ -64,11 +64,11 @@ Which layer is given what, the units that yield it, the levels they merge into, 
 - **Problem:** with units in place, each file still needed a call on whether it became a class.
 - **Decision:** every file that holds functions exports one `Context.Service` class, and every function is a const
   inside its `make`, with no exception that could be avoided. That covers application services, controllers, error
-  messages, domain services, `.utils.ts` files (`@pkg/vscode`'s `VscodeUtils` among them), the GitHub CLI transformer,
-  views and `BackgroundJobs`, whose `make` returns `{}` since nothing calls it, port implementations, the base classes,
-  the command middleware and the layer files that hold functions. It is one rule with no judgement in it, and a helper
-  that is a unit stops passing its needs up to its callers. A long `make` is accepted, and a class is divided where its
-  parts clearly belong apart, as a judgement, not a rule. What is left is not a unit because it cannot be one:
+  messages, domain services, `.utils.ts` files (`@pkg/vscode`'s `VscodeUtils` among them), the GitHub transformer, views
+  and `BackgroundJobs`, whose `make` returns `{}` since nothing calls it, port implementations, the base classes, the
+  command middleware and the layer files that hold functions. It is one rule with no judgement in it, and a helper that
+  is a unit stops passing its needs up to its callers. A long `make` is accepted, and a class is divided where its parts
+  clearly belong apart, as a judgement, not a rule. What is left is not a unit because it cannot be one:
   - `activate` and `deactivate` in `extension.ts`, which VS Code calls directly.
 
   - `TaggedErrors` (`packages/errors/src/taggedErrors.utils.ts`), which builds a file's errors class when the file

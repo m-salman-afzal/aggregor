@@ -3,7 +3,6 @@ import {Array, Context, Effect, Layer, Result, Stream} from "effect";
 import {RequiredToolsController} from "@/controllers/requiredTools.controller.ts";
 import {
   REQUIRED_TOOL_NEEDS,
-  REQUIRED_TOOLS,
   REQUIRED_TOOLS_COMMANDS,
   REQUIRED_TOOLS_LABELS,
   REQUIRED_TOOLS_NOTICES,
@@ -23,8 +22,6 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
       const describeToolNeed = Effect.fn("RequiredToolsNoticesView.describeToolNeed")(function* (
         missingTool: MissingToolDto
       ) {
-        if (missingTool.toolName === REQUIRED_TOOLS.GITHUB_CLI) return REQUIRED_TOOL_NEEDS.gh;
-
         return missingTool.foundVersion === undefined
           ? REQUIRED_TOOL_NEEDS.tmux
           : REQUIRED_TOOL_NEEDS.tmuxTooOld(missingTool.foundVersion);

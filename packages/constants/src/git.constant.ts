@@ -1,7 +1,6 @@
 export const GIT_EXTENSION = {
   API_VERSION: 1,
-  ID: "vscode.git",
-  PUBLISH_REMOTE_NAME: "origin"
+  ID: "vscode.git"
 } as const;
 
 export const GIT_COMMAND = {
@@ -32,6 +31,8 @@ export const GIT_COMMAND = {
   PORCELAIN_WORKTREE_PREFIX: "worktree ",
   // An unreachable origin, or an ssh key waiting for its passphrase, would keep the cleanup dialog checking.
   PRUNE_TIMEOUT: "10 seconds",
+  // A branch with no upstream is published here first, else to the repository's only remote.
+  PUBLISH_REMOTE_NAME: "origin",
   REMOTE_BRANCH_REF_PREFIX: "refs/remotes/origin/",
   SHORT_HASH_LENGTH: 7
 } as const;

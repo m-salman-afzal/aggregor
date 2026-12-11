@@ -39,7 +39,7 @@ Who decides what, and where decisions, components and problems are written down.
 
 ## Background jobs are listed in one table
 
-- **Problem:** what Aggregor keeps running on its own (database polls, `gh` lookups, watchers, the processes that
+- **Problem:** what Aggregor keeps running on its own (database polls, GitHub lookups, watchers, the processes that
   outlive VS Code) was spread across services and layers, with no one place saying what checks what, how often, and what
   leaves the machine.
 - **Decision:** `decisions/backgroundJobs.md` lists every job no command started, as one table: when it runs, what it

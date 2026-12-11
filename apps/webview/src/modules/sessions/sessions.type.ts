@@ -21,6 +21,7 @@ export interface RowAction {
     | (typeof SESSIONS_WEBVIEW_COMMANDS)[number]
     | (typeof WEBVIEW_ACTIONS)[keyof typeof WEBVIEW_ACTIONS];
   readonly icon: LucideIcon;
+  readonly iconPressMotion?: string;
   readonly isDestructive?: boolean;
   readonly isDisabled?: boolean;
   readonly isPulsing?: boolean;
