@@ -294,6 +294,28 @@ The Sessions view drawn in a webview of our own.
   the text clipped to a moving gradient, which needs the label's colour spelled out in it, where a mask keeps whichever
   colour the label has; the `motion` library, for what two keyframes do.
 
+## Every touchpoint answers the pointer, in CSS
+
+- **Problem:** buttons, menu items, tabs and rows gave no sign that they had been pressed, a chip's number or a
+  session's status changed in place without a mark, and a row under the pointer only changed its shade.
+- **Decision:** each thing the user presses moves while it is held, and each value that changes marks the change:
+  - a button sinks to 92% while pressed, a tab to 95%, a menu item to 97%, and a session's or project's row to 99%;
+  - a row button's icon acts out its action while held: Archive drops, Unarchive and Update lift, Open Terminal nudges
+    right, New Session's and Open Settings' icons turn, Clean Up sweeps;
+  - a row under the pointer lifts on a soft shadow, so its edges never move under the pointer;
+  - a session's status icon, its pull request chip and its comment count pop into place when their value changes, never
+    on a row's first draw, so a list that loads stays still;
+  - menus, popovers and dialogs keep growing from their trigger and chevrons keep turning, as under "Things move". All
+    of it sits behind `motion-ok`, so with Reduce Motion nothing moves and the shades still change.
+- **Solution:** CSS only. `active:scale-*` on `@pkg/ui`'s button, tab and menu item and on the row's open button; each
+  row action names its icon's motion (`iconPressMotion`, from `ICON_PRESS_MOTIONS` in `sessions.constant.ts`), drawn
+  with `group-active/button`; the row's `hover:shadow-row-lift` from `theme.css`; and a `value-pop` keyframe in
+  `theme.css` that `useValueChangePop` (in the session row's `hooks/`) applies by keying the element on a count of the
+  value's changes, so React draws it again and the animation replays.
+- **Alternatives considered:** the `motion` library, a dependency for what transitions and one keyframe do; a row that
+  rises by a pixel on hover, which moves its edges under the pointer and the row below; popping a value on every draw,
+  which pops every row while a list loads; one press motion for every icon, which says less than each action's own.
+
 ## The text size is a setting, and everything scales with it
 
 - **Problem:** the view's text was small, and users differ in what they read comfortably.

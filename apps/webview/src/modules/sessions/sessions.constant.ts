@@ -102,6 +102,15 @@ export const MENU_GROUP_LAYOUTS = {
   LIST: "list"
 } as const;
 
+// A row button's icon acts out its action while pressed, and springs back on release.
+export const ICON_PRESS_MOTIONS = {
+  DROP: "motion-ok:group-active/button:translate-y-0.5",
+  LIFT: "motion-ok:group-active/button:-translate-y-0.5",
+  NUDGE: "motion-ok:group-active/button:translate-x-0.5",
+  SWEEP: "motion-ok:group-active/button:-rotate-20",
+  TURN: "motion-ok:group-active/button:rotate-90"
+} as const;
+
 export const ROW_ACTIONS = {
   ADD_PROJECT: {commandId: PROJECT_COMMANDS.ADD, icon: FolderPlusIcon, label: PROJECT_LABELS.ADD_FOLDERS},
   APPLY_VSCODE_LOOK: {
@@ -109,7 +118,12 @@ export const ROW_ACTIONS = {
     icon: PaletteIcon,
     label: VSCODE_LOOK_LABELS.APPLY_MENU
   },
-  ARCHIVE: {commandId: SESSION_COMMANDS.ARCHIVE, icon: ArchiveIcon, label: "Archive"},
+  ARCHIVE: {
+    commandId: SESSION_COMMANDS.ARCHIVE,
+    icon: ArchiveIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.DROP,
+    label: "Archive"
+  },
   ARCHIVE_ONGOING: {commandId: SESSION_COMMANDS.ARCHIVE_ONGOING, icon: ArchiveIcon, label: "Archive All Sessions"},
   ARCHIVE_PROJECT_SESSIONS: {
     commandId: SESSION_COMMANDS.ARCHIVE_PROJECT_SESSIONS,
@@ -129,6 +143,7 @@ export const ROW_ACTIONS = {
   CLEAN_UP_LEFTOVERS: {
     commandId: WORKTREE_COMMANDS.CLEAN_UP_LEFTOVERS,
     icon: BroomIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.SWEEP,
     label: LEFTOVER_LABELS.CLEAN_UP
   },
   COPY_SESSION_ID: {
@@ -179,7 +194,12 @@ export const ROW_ACTIONS = {
     label: "Move Up",
     menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
-  NEW_SESSION: {commandId: SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT, icon: PlusIcon, label: "New Session"},
+  NEW_SESSION: {
+    commandId: SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT,
+    icon: PlusIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.TURN,
+    label: "New Session"
+  },
   NEW_SESSION_ASKING_FOR_PROJECT: {
     commandId: SESSION_COMMANDS.NEW_IN_CHOSEN_PROJECT,
     icon: PlusIcon,
@@ -188,12 +208,14 @@ export const ROW_ACTIONS = {
   OPEN_APP_UPDATE: {
     commandId: WHATS_NEW_COMMANDS.OPEN_APP_UPDATE,
     icon: ArrowBigUpDashIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.LIFT,
     isPulsing: true,
     label: WHATS_NEW_LABELS.UPDATE_AVAILABLE
   },
   OPEN_PROJECT_TERMINAL: {
     commandId: TERMINAL_COMMANDS.OPEN_PROJECT_TERMINAL,
     icon: SquareTerminalIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.NUDGE,
     label: "Open Terminal"
   },
   OPEN_PULL_REQUEST: {
@@ -204,9 +226,15 @@ export const ROW_ACTIONS = {
   OPEN_SESSION_FOLDER_TERMINAL: {
     commandId: TERMINAL_COMMANDS.OPEN_SESSION_FOLDER_TERMINAL,
     icon: SquareTerminalIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.NUDGE,
     label: "Open Terminal"
   },
-  OPEN_SETTINGS: {commandId: APP_COMMANDS.OPEN_SETTINGS, icon: SettingsIcon, label: APP_LABELS.OPEN_SETTINGS},
+  OPEN_SETTINGS: {
+    commandId: APP_COMMANDS.OPEN_SETTINGS,
+    icon: SettingsIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.TURN,
+    label: APP_LABELS.OPEN_SETTINGS
+  },
   PROJECT_SETTINGS: {
     commandId: PROJECT_COMMANDS.SAVE_SETTINGS,
     icon: SlidersHorizontalIcon,
@@ -261,7 +289,12 @@ export const ROW_ACTIONS = {
     label: "Stop Agents",
     menuLayout: MENU_GROUP_LAYOUTS.ICON_BUTTONS
   },
-  UNARCHIVE: {commandId: SESSION_COMMANDS.UNARCHIVE, icon: ArchiveRestoreIcon, label: "Unarchive"},
+  UNARCHIVE: {
+    commandId: SESSION_COMMANDS.UNARCHIVE,
+    icon: ArchiveRestoreIcon,
+    iconPressMotion: ICON_PRESS_MOTIONS.LIFT,
+    label: "Unarchive"
+  },
   UNLINK_PULL_REQUEST: {
     commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
     icon: UnlinkIcon,

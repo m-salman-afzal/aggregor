@@ -67,6 +67,7 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+  --shadow-row-lift: 0 3px 10px -4px rgb(0 0 0 / 0.5);
 }
 
 /* The fade-in waits, so a quick load never flashes a loader; the pulse starts after it, since both move the opacity. */
@@ -128,6 +129,18 @@
   @keyframes running-circle {
     to {
       stroke-dashoffset: -62.83;
+    }
+  }
+}
+
+/* A number or status that changes pops into place; the first draw stays still. */
+@theme {
+  --animate-value-pop: value-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @keyframes value-pop {
+    from {
+      opacity: 0.4;
+      scale: 0.6;
     }
   }
 }
