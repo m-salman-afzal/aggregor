@@ -65,19 +65,21 @@ The Sessions view drawn in a webview of our own.
   what the agent says it is doing (its progress and message), smaller and muted, taking only the room the title leaves
   and cut to fit, so it reads as secondary to the title; the second line the agent's icon, 18px so agents tell apart at
   a glance (its name in the icon's tooltip), then the pending comments' count, the checked-out branch's pull request,
-  its diff counts and last the branch's name, which alone is cut to fit, so the hover buttons over the row's end hide
-  only the branch's end and the count of the session's other branches after it. The branch's whole name is in its
-  tooltip, or in the session's list of branches (see "A session's branches open in a list from its row's second line").
-  No status word, since the icon says it; the tooltip has the status and message whole with the project's path. The
-  session in front stands out: its title in the strongest text and its row shaded, while every other row's title and
-  agent icon are faded until the row is hovered. A status's icon keeps its colour either way, since it is the signal. A
-  project's name, which folds its sessions away, ends with a muted count of its sessions in that list.
+  the branch's name, which alone is cut to fit, the count of the session's other branches, and last its diff counts. The
+  hover buttons sit over the first line's end only, so the second line stays whole while the row is hovered, and the
+  diff counts can close it. The branch's whole name is in its tooltip, or in the session's list of branches (see "A
+  session's branches open in a list from its row's second line"). No status word, since the icon says it; the tooltip
+  has the status and message whole with the project's path. The session in front stands out: its title in the strongest
+  text and its row shaded, while every other row's title and agent icon are faded until the row is hovered. A status's
+  icon keeps its colour either way, since it is the signal. A project's name, which folds its sessions away, ends with a
+  muted count of its sessions in that list.
 - **Alternatives considered:** the progress and message on the second line after the branch and diff counts, which
   crowded that line; dropping them from the row, which hides what a working agent is doing; a third line for the branch;
   the agent's name and the status in words on the second line, which repeat the icons; a 12px agent icon, too small to
   see; every row at full strength, which gave the session in front nothing to stand out from; the branch before the pull
-  request and diff counts, where a long branch pushed them under the hover buttons; hover buttons over the first line
-  only, which sit off the row's centre.
+  request, where a long branch pushed it under the hover buttons; the diff counts before the branch's name, which kept
+  them clear of hover buttons over both lines; hover buttons over both lines, centred on the row, which hid the end of
+  the branch's name and the count of the session's other branches.
 
 ## The design system is a package, `@pkg/ui`
 
@@ -371,29 +373,31 @@ The Sessions view drawn in a webview of our own.
 
 - **Problem:** a session can go through several branches, each with its pull request, and its row has room for one. A
   chip per pull request grows with their number: five cut the branch's name to a letter at the side bar's width.
-- **Decision:** the row's second line stays as it was, for the branch checked out: its pull request, its changed lines
-  and its name, then `+3` when the session has three other branches. That group is one target: resting the pointer on it
-  for 300 ms, or a click, opens a list under it with a line per branch of the session, oldest first: the pull request's
-  icon, number and title, or "No pull request", then the branch's name and its changed lines, and a green dot on the
-  branch checked out. A line with a pull request opens it and closes the list. A click anywhere else on the row still
-  opens the session. A session with one branch and no pull request has no list, and its row is as before. A root
-  session's row shows no branch name, so with other branches it shows a branch icon before the count.
+- **Decision:** the row's second line stays as it was, for the branch checked out: its pull request, its name, then `+3`
+  when the session has three other branches, and last its changed lines. That group is one target: a click opens a list
+  under it, with no heading, since it opens from the branch it lists, and a line per branch of the session, oldest
+  first: the pull request's icon, number and title, or "No pull request", then the branch's name and its changed lines,
+  and a green dot on the branch checked out. A line with a pull request opens it and closes the list. A click anywhere
+  else on the row still opens the session. A session with one branch and no pull request has no list, and its row is as
+  before. A root session's row shows no branch name, so with other branches it shows a branch icon before the count.
 - **Solution:** `sessionBranches/`, under the row's open button: `SessionBranches` draws the group
   (`SessionBranchSummary`) and, when there is a list, wraps it in `@pkg/ui`'s `Popover`, shadcn's on Base UI's, added
-  with this. The trigger is a span (`nativeButton={false}`), since it sits in the row's button, with `openOnHover` and
-  `delay={300}`. Base UI makes it a tab stop, where Enter opens the list and puts the focus on its first pull request,
-  and Escape closes it. While it has a list, the group's parts take no pointer events and the span's empty `title` hides
-  the row's tooltip, so no native tooltip covers the list. The list is drawn in a portal, and React still passes its
-  clicks up to the row's button, so `useSessionOpenButton` leaves a click inside `[data-session-branches]` alone. The
-  list is as wide as its longest line, up to the side bar's width. The pending comments' count moved before the group,
-  so the group is unbroken and the count stays clear of the hover buttons.
+  with this. The trigger is a span (`nativeButton={false}`), since it sits in the row's button. Base UI makes it a tab
+  stop, where Enter opens the list and puts the focus on its first pull request, and Escape closes it. While it has a
+  list, the group's parts take no pointer events and the span's empty `title` hides the row's tooltip, so no native
+  tooltip covers the list. The list is drawn in a portal, and React still passes its clicks up to the row's button, so
+  `useSessionOpenButton` leaves a click inside `[data-session-branches]` alone. The list is as wide as its longest line,
+  up to the side bar's width. The pending comments' count moved before the group, so the group is unbroken and the count
+  stays clear of the hover buttons.
 - **Alternatives considered:** overlapped chips, one per pull request (above); the pull request's symbol alone with a
   count, which hid the number, lines and branch the row already showed; a card over the session's tab drawn by tmux,
   turned down for its look; a button in the terminal tab's title strip, where VS Code (1.148) lets no webview into a
   menu or popover, only fixed text; a quick pick, which cannot colour its icons, and a status bar item's hover card, far
-  from the row; the session's dropdown under its row, which shows only while its agent runs; the list on a click alone,
-  or on hover alone; the word "here" on the checked-out branch's line, in place of the dot; the pending comments' count
-  left between the lines and the branch, which split the group in two.
+  from the row; the session's dropdown under its row, which shows only while its agent runs; the list on resting the
+  pointer on it for 300 ms too, which opened it as the pointer crossed the row; the list on hover alone; a "This
+  session's branches" heading over the list, which repeated what its trigger says; the word "here" on the checked-out
+  branch's line, in place of the dot; the pending comments' count left between the lines and the branch, which split the
+  group in two.
 
 ## Open Pull Request asks which one when a session's branches have several
 

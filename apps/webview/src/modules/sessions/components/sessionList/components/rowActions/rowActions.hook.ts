@@ -1,12 +1,11 @@
 import {
-  ALWAYS_SHOWN_ACTION_BAR,
   HEADER_SURFACE,
-  HOVER_ACTION_BAR,
   ROW_SURFACE
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {
   makeMenuGroups,
-  runRowAction
+  runRowAction,
+  selectActionBarClassName
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.utils.ts";
 import {useSessionsStore} from "@/modules/sessions/stores/sessions/sessions.store.ts";
 
@@ -17,6 +16,7 @@ interface UseRowActionsProps {
   readonly actionGroups: readonly (readonly RowAction[])[];
   readonly areActionsAlwaysShown?: boolean | undefined;
   readonly commandArgument?: RowCommandArgument | undefined;
+  readonly isActionBarOnTitleLine?: boolean | undefined;
 }
 
 export const useRowActions = (props: UseRowActionsProps) => {
@@ -39,7 +39,7 @@ export const useRowActions = (props: UseRowActionsProps) => {
   };
 
   return {
-    actionBarClassName: isHeader ? ALWAYS_SHOWN_ACTION_BAR : HOVER_ACTION_BAR,
+    actionBarClassName: selectActionBarClassName(isHeader, props.isActionBarOnTitleLine === true),
     menuGroups: makeMenuGroups(props.actionGroups),
     rowClassName: isHeader ? HEADER_SURFACE : ROW_SURFACE,
     runAction

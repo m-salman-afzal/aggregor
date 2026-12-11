@@ -4,10 +4,14 @@ import type {SessionListItemDto} from "@/dtos/session.dto.ts";
 
 export const ALWAYS_SHOWN_ACTION_BAR = "flex shrink-0 items-center gap-1 pr-2";
 
-export const HOVER_ACTION_BAR =
-  "absolute inset-y-0 right-0 flex items-center gap-1 rounded-r-lg bg-inherit pr-1.5 pl-2 opacity-0 " +
+const HOVER_ACTION_BAR_LOOK =
+  "absolute right-0 flex items-center gap-1 bg-inherit pr-1.5 pl-2 opacity-0 " +
   "transition-opacity duration-150 group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 " +
   "has-data-popup-open:opacity-100 [@media(hover:none)]:opacity-100";
+
+export const HOVER_ACTION_BAR = `inset-y-0 rounded-r-lg ${HOVER_ACTION_BAR_LOOK}`;
+
+export const TITLE_LINE_HOVER_ACTION_BAR = `top-0 h-8 rounded-tr-lg ${HOVER_ACTION_BAR_LOOK}`;
 
 export const ROW_SURFACE =
   "group/row relative flex min-w-0 items-center rounded-lg bg-level transition-colors duration-150 " +

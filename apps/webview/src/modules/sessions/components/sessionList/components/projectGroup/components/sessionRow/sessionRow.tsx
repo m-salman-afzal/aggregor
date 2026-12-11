@@ -20,7 +20,8 @@ export const SessionRow = (props: SessionRowProps) => {
         actionGroups={sessionRowView.actionGroups}
         className={sessionRowView.rowClassName}
         commandArgument={sessionRowView.commandArgument}
-        inlineActions={sessionRowView.inlineActions}>
+        inlineActions={sessionRowView.inlineActions}
+        isActionBarOnTitleLine>
         {sessionRowView.hasDropdown && <SessionDropdownToggle />}
         <SessionOpenButton sessionRow={props.sessionRow} />
       </RowActions>

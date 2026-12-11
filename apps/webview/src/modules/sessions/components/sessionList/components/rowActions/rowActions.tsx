@@ -18,6 +18,7 @@ interface RowActionsProps {
   readonly className?: string | undefined;
   readonly commandArgument?: RowCommandArgument | undefined;
   readonly inlineActions?: readonly RowAction[] | undefined;
+  readonly isActionBarOnTitleLine?: boolean | undefined;
 }
 
 export const RowActions = (props: RowActionsProps) => {

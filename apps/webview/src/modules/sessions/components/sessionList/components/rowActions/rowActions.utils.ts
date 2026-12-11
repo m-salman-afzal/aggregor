@@ -1,4 +1,9 @@
-import {TURN_RUNNING_STATUSES} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
+import {
+  ALWAYS_SHOWN_ACTION_BAR,
+  HOVER_ACTION_BAR,
+  TITLE_LINE_HOVER_ACTION_BAR,
+  TURN_RUNNING_STATUSES
+} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.constant.ts";
 import {CURRENT_COMMIT_OPTION_ID} from "@/modules/sessions/components/userInputDialog/components/newSessionInput/newSessionInput.constant.ts";
 import {
   askForBranchesWhenNeeded,
@@ -36,6 +41,12 @@ import type {
 } from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.type.ts";
 import type {MenuGroupLayout, RowAction} from "@/modules/sessions/sessions.type.ts";
 import type {CommandRequest, ProjectRowData, RowCommandArgument} from "@/views/sessions/sessions.view.type.ts";
+
+export const selectActionBarClassName = (isHeader: boolean, isActionBarOnTitleLine: boolean) => {
+  if (isHeader) return ALWAYS_SHOWN_ACTION_BAR;
+
+  return isActionBarOnTitleLine ? TITLE_LINE_HOVER_ACTION_BAR : HOVER_ACTION_BAR;
+};
 
 // A group draws as a row of buttons only when all its items are made for that row.
 const findMenuGroupLayout = (actionGroup: readonly RowAction[]): MenuGroupLayout => {
