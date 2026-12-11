@@ -6,6 +6,7 @@ import {
   EditReviewCommentRequestDtoSchema,
   MoveReviewCommentRequestDtoSchema,
   RemoveReviewCommentRequestDtoSchema,
+  RevealReviewCommentRequestDtoSchema,
   SendSessionReviewCommentsRequestDtoSchema
 } from "@/dtos/reviewComment.dto.ts";
 import {ReviewCommentErrorMessage} from "@/errorMessages/reviewComment.errorMessage.ts";
@@ -19,6 +20,7 @@ import type {
   EditReviewCommentRequestDto,
   MoveReviewCommentRequestDto,
   RemoveReviewCommentRequestDto,
+  RevealReviewCommentRequestDto,
   SendSessionReviewCommentsRequestDto
 } from "@/dtos/reviewComment.dto.ts";
 
@@ -52,6 +54,12 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
         request: MoveReviewCommentRequestDto
       ) {
         yield* reviewCommentService.moveReviewComment(request);
+      });
+
+      const revealChosenReviewComment = Effect.fn("ReviewCommentController.revealChosenReviewComment")(function* (
+        request: RevealReviewCommentRequestDto
+      ) {
+        yield* reviewCommentService.revealReviewComment(request);
       });
 
       const sendPendingReviewComments = Effect.fn("ReviewCommentController.sendPendingReviewComments")(function* () {
@@ -107,6 +115,12 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
         requestSchema: MoveReviewCommentRequestDtoSchema
       });
       yield* registerCommandMiddleware.registerCommand({
+        commandId: REVIEW_COMMENT_COMMANDS.REVEAL,
+        controller: revealChosenReviewComment,
+        getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
+        requestSchema: RevealReviewCommentRequestDtoSchema
+      });
+      yield* registerCommandMiddleware.registerCommand({
         commandId: REVIEW_COMMENT_COMMANDS.SEND,
         controller: sendPendingReviewComments,
         getCommandErrorMessage: reviewCommentErrorMessage.getReviewCommentCommandErrorMessage,
@@ -132,6 +146,7 @@ export class ReviewCommentController extends Context.Service<ReviewCommentContro
         listReviewCommentsForReviewCommentsView: listReviewCommentsForReviewCommentsView(),
         moveShownReviewComment,
         removeChosenReviewComment,
+        revealChosenReviewComment,
         sendChosenSessionReviewComments,
         sendPendingReviewComments,
         watchReviewCommentChangesForReviewCommentsView: watchReviewCommentChangesForReviewCommentsView()

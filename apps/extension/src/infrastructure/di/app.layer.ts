@@ -24,6 +24,7 @@ import {WhatsNewInfraService} from "@/infraServices/os/whatsNew.infraService.ts"
 import {ProcessInfraService} from "@/infraServices/process/process.infraService.ts";
 import {TmuxInfraService} from "@/infraServices/tmux/tmux.infraService.ts";
 import {AppVersionInfraService} from "@/infraServices/vscode/appVersion.infraService.ts";
+import {EditorInfraService} from "@/infraServices/vscode/editor.infraService.ts";
 import {GitInfraService} from "@/infraServices/vscode/git.infraService.ts";
 import {ProgressInfraService} from "@/infraServices/vscode/progress.infraService.ts";
 import {TerminalInfraService} from "@/infraServices/vscode/terminal/terminal.infraService.ts";
@@ -73,6 +74,7 @@ const InfrastructureLayer = Layer.mergeAll(
   AgentRepository.layer,
   AppVersionInfraService.layer,
   CommitCliInfraService.layer,
+  EditorInfraService.layer,
   GitHubCliInfraService.layer,
   GitInfraService.layer,
   ProcessInfraService.layer,

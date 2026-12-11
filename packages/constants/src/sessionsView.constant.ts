@@ -78,6 +78,7 @@ export const SESSIONS_WEBVIEW_COMMANDS = [
   PROJECT_COMMANDS.REMOVE,
   PROJECT_COMMANDS.SAVE_SETTINGS,
   REVIEW_COMMENT_COMMANDS.DISCARD_SESSION_COMMENTS,
+  REVIEW_COMMENT_COMMANDS.REVEAL,
   REVIEW_COMMENT_COMMANDS.SEND_TO_SESSION,
   SESSION_COMMANDS.ARCHIVE,
   SESSION_COMMANDS.ARCHIVE_ONGOING,
@@ -199,9 +200,12 @@ export const SESSION_ROW_LABELS = {
   PULL_REQUEST_NOT_CHECKED: "Couldn't check pull request",
   PULL_REQUEST_TOOLTIP: (pullRequestTitle: string, stateLabel: string) =>
     `${pullRequestTitle} · ${stateLabel} · click to open`,
-  REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent",
+  REVIEW_COMMENT_LINE: (relativeFilePath: string, startLine: number) => `${relativeFilePath}:${startLine}`,
+  REVIEW_COMMENT_LINES: (relativeFilePath: string, startLine: number, endLine: number) =>
+    `${relativeFilePath}:${startLine}-${endLine}`,
+  REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent · right-click to see where it is",
   REVIEW_COMMENTS_TOOLTIP: (pendingReviewCommentCount: number) =>
-    `${pendingReviewCommentCount} comments · click to send them to this session's agent`,
+    `${pendingReviewCommentCount} comments · click to send them to this session's agent · right-click to see where they are`,
   TOOLTIP_HEADING: (sessionName: string, statusLabel: string) => `${sessionName} · ${statusLabel}`,
   TOOLTIP_SESSION_ID: (agentConversationId: string) => `Session ID: ${agentConversationId}`
 } as const;

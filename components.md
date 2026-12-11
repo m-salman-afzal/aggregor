@@ -17,10 +17,10 @@ heading there. Update this file in the same commit as a change that adds, remove
   `comments.createCommentController` with a commenting range provider, the manifest's `comments/*` menus and its
   `configurationDefaults` for `comments.openView` and two comment colours, for review comments, a log
   `createOutputChannel` for the trace, `workspace.updateWorkspaceFolders` (only for a window without a saved workspace
-  file), `openTextDocument`, `applyEdit` and `TextDocument.save`, and the `vscode.openFolder`,
-  `workbench.action.reloadWindow`, `workbench.action.pinEditor`, `workbench.trust.manage` and
-  `workbench.action.focusActiveEditorGroup` commands. `packages/vscode` holds `VsCodeApi`, the one runtime `vscode`
-  import.
+  file), `openTextDocument`, `showTextDocument` with a `selection`, `applyEdit` and `TextDocument.save`, and the
+  `vscode.openFolder`, `workbench.action.reloadWindow`, `workbench.action.pinEditor`, `workbench.trust.manage`,
+  `workbench.action.focusActiveEditorGroup` and `workbench.action.focusCommentOnCurrentLine` (which expands the review
+  comment under the cursor) commands. `packages/vscode` holds `VsCodeApi`, the one runtime `vscode` import.
 - **Why:** terminals, trees, Source Control and diffs already exist in VS Code, through stable APIs only.
 - **Alternatives:** "Agents run in their own terminal UIs": an ACP client with a webview chat UI; VS Code's chat
   sessions API, a proposed API. "Every session's agent runs in tmux": tabs drawn as `Pseudoterminal`s over one tmux

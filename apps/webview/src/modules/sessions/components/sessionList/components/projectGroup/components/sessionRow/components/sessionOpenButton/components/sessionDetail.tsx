@@ -21,8 +21,8 @@ export const SessionDetail = (props: SessionDetailProps) => (
     ) : (
       <img alt={props.agentLabel} className={AGENT_ICON} src={props.agentIconUri} title={props.agentLabel} />
     )}
-    {props.sessionListItem.pendingReviewCommentCount > 0 && (
-      <SessionReviewComments pendingReviewCommentCount={props.sessionListItem.pendingReviewCommentCount} />
+    {props.sessionListItem.pendingReviewComments.length > 0 && (
+      <SessionReviewComments pendingReviewComments={props.sessionListItem.pendingReviewComments} />
     )}
     <SessionBranches sessionListItem={props.sessionListItem} />
   </span>

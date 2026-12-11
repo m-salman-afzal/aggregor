@@ -4,8 +4,13 @@ export const REVIEW_COMMENT_COMMANDS = {
   EDIT: "aggregorApp.editReviewComment",
   MOVE: "aggregorApp.moveReviewComment",
   REMOVE: "aggregorApp.removeReviewComment",
+  REVEAL: "aggregorApp.revealReviewComment",
   SEND: "aggregorApp.sendReviewComments",
   SEND_TO_SESSION: "aggregorApp.sendSessionReviewComments"
+} as const;
+
+export const SESSION_REVIEW_COMMENT_PREVIEW = {
+  BODY_LINE_BREAK: /\r?\n/u
 } as const;
 
 export const REVIEW_COMMENTS_VIEW_GESTURES = {
@@ -32,6 +37,7 @@ export const REVIEW_COMMENTS_VIEW = {
 } as const;
 
 export const REVIEW_COMMENT_ERRORS = {
+  DOCUMENT_NOT_SHOWN: "The commented file could not be opened. It may have been moved or deleted.",
   NO_REVIEW_COMMENTS: "There are no comments to send. Add one with the + beside a line.",
   NO_SESSION_FOR_REVIEW_COMMENTS: "No session you have opened works in the folder of the commented files.",
   SESSION_AGENT_NOT_RUNNING: (sessionDisplayName: string) =>

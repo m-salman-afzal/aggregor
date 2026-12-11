@@ -37,6 +37,16 @@ export const SessionBranchDtoSchema = Schema.Struct({
 
 export type SessionBranchDto = typeof SessionBranchDtoSchema.Type;
 
+export const SessionReviewCommentDtoSchema = Schema.Struct({
+  endLine: Schema.Int,
+  relativeFilePath: Schema.String,
+  reviewCommentId: EntityIdValueObjectSchema,
+  startLine: Schema.Int,
+  textPreview: Schema.String
+});
+
+export type SessionReviewCommentDto = typeof SessionReviewCommentDtoSchema.Type;
+
 export const SessionTaskDtoSchema = Schema.Struct({
   displayName: Schema.String,
   kind: AgentTaskKindValueObjectSchema,
@@ -62,7 +72,7 @@ export const SessionListItemDtoSchema = Schema.Struct({
   isArchived: Schema.Boolean,
   isPullRequestLinked: Schema.Boolean,
   name: Schema.String,
-  pendingReviewCommentCount: Schema.Int,
+  pendingReviewComments: Schema.Array(SessionReviewCommentDtoSchema),
   projectName: Schema.String,
   projectPath: ProjectPathValueObjectSchema,
   pullRequest: Schema.optional(SessionPullRequestDtoSchema),

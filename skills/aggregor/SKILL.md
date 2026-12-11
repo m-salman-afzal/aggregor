@@ -107,6 +107,7 @@ version as the agent is told it, such as `HEAD`) and `fileVersionLinesText` (the
 them); `aggregorApp.editReviewComment` `reviewCommentId`, `body`; `aggregorApp.removeReviewComment` `reviewCommentId`;
 `aggregorApp.sendSessionReviewComments` `sessionId` pastes the comments under its folder into its agent's prompt;
 `aggregorApp.discardSessionReviewComments` `sessionId` deletes them without sending them;
+`aggregorApp.revealReviewComment` `reviewCommentId` opens its file at its lines with its thread expanded;
 `aggregorApp.sendReviewComments` sends them to the session last in view.
 
 Commit: `aggregorApp.generateCommitMessage` `{"rootUri":{"fsPath":"<repository root>"}}` writes the staged diff's commit

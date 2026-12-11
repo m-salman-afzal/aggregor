@@ -4,6 +4,7 @@ import {ReviewCommentDomainService} from "@/domainServices/reviewComment.domainS
 import {ReviewCommentChangeDtoSchema, ReviewCommentDtoSchema} from "@/dtos/reviewComment.dto.ts";
 import {IReviewCommentRepository} from "@/entities/reviewComment/reviewComment.repository.interface.ts";
 import {ISessionRepository} from "@/entities/session/session.repository.interface.ts";
+import {IEditorInfraService} from "@/interfaces/editor.infraService.interface.ts";
 import {ITmuxInfraService} from "@/interfaces/tmux.infraService.interface.ts";
 import {BaseService} from "@/services/base.service.ts";
 import {SessionService} from "@/services/session.service.ts";
@@ -17,6 +18,7 @@ import type {
   EditReviewCommentRequestDto,
   MoveReviewCommentRequestDto,
   RemoveReviewCommentRequestDto,
+  RevealReviewCommentRequestDto,
   SendSessionReviewCommentsRequestDto
 } from "@/dtos/reviewComment.dto.ts";
 import type {EntityChange} from "@/entities/base/base.repository.interface.ts";
@@ -37,6 +39,7 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
       const reviewCommentRepository = yield* IReviewCommentRepository;
       const sessionRepository = yield* ISessionRepository;
       const tmuxInfraService = yield* ITmuxInfraService;
+      const editorInfraService = yield* IEditorInfraService;
       const reviewCommentDomainService = yield* ReviewCommentDomainService;
       const sessionService = yield* SessionService;
       const baseService = yield* BaseService;
@@ -117,6 +120,19 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
           yield* reviewCommentBaseService.updateEntity(request.reviewCommentId, {
             endLine: request.endLine,
             startLine: request.startLine
+          });
+        },
+        Effect.catchTag("EntityNotFoundError", () => Effect.void)
+      );
+
+      const revealReviewComment = Effect.fn("ReviewCommentService.revealReviewComment")(
+        function* (request: RevealReviewCommentRequestDto) {
+          const revealedReviewComment = yield* reviewCommentBaseService.findEntityById(request.reviewCommentId);
+
+          yield* editorInfraService.showCommentThread({
+            endLine: revealedReviewComment.endLine,
+            filePath: revealedReviewComment.filePath,
+            fileVersionDocumentUri: revealedReviewComment.fileVersionDocumentUri
           });
         },
         Effect.catchTag("EntityNotFoundError", () => Effect.void)
@@ -270,6 +286,7 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
         listReviewComments: listReviewComments(),
         moveReviewComment,
         removeReviewComment,
+        revealReviewComment,
         sendReviewComments: sendReviewComments(),
         sendSessionReviewComments,
         watchReviewCommentChanges: watchReviewCommentChanges()

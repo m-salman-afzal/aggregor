@@ -26,6 +26,7 @@ import {
   SessionListItemDtoSchema,
   SessionPageDtoSchema,
   SessionPullRequestDtoSchema,
+  SessionReviewCommentDtoSchema,
   SessionTaskDtoSchema,
   SessionWaitingOnUserDtoSchema,
   WorkingTreeChoiceDtoSchema,
@@ -52,6 +53,7 @@ import {SESSION_LIFECYCLES} from "@/valueObjects/sessionLifecycle.valueObject.ts
 import {SESSION_RUN_STATES} from "@/valueObjects/sessionRunState.valueObject.ts";
 import {SESSION_STATUSES} from "@/valueObjects/sessionStatus.valueObject.ts";
 import {GIT_COMMAND} from "@pkg/constants/src/git.constant.ts";
+import {SESSION_REVIEW_COMMENT_PREVIEW} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_PAGES, SESSION_RUN_STATE, WORKING_TREE_CHOICE_TAGS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_OPEN_PLACES} from "@pkg/constants/src/terminal.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
@@ -904,17 +906,38 @@ export class SessionService extends Context.Service<SessionService>()(
         };
       });
 
+      const makeSessionReviewCommentDto = Effect.fn("SessionService.makeSessionReviewCommentDto")(function* (
+        reviewComment: ReviewCommentEntity,
+        workingFolderPath: ProjectPathValueObject
+      ) {
+        const [firstBodyLine] = String.split(SESSION_REVIEW_COMMENT_PREVIEW.BODY_LINE_BREAK)(reviewComment.body);
+
+        return SessionReviewCommentDtoSchema.make({
+          endLine: reviewComment.endLine,
+          relativeFilePath: yield* reviewCommentDomainService.findRelativeFilePath(reviewComment, workingFolderPath),
+          reviewCommentId: reviewComment.id,
+          startLine: reviewComment.startLine,
+          textPreview: firstBodyLine
+        });
+      });
+
       const findSessionReviewCommentFields = Effect.fn("SessionService.findSessionReviewCommentFields")(function* (
         session: SessionEntity
       ) {
-        if (session.lifecycle === SESSION_LIFECYCLES.ARCHIVED) return {pendingReviewCommentCount: 0};
+        if (session.lifecycle === SESSION_LIFECYCLES.ARCHIVED) return {pendingReviewComments: []};
         const pendingReviewComments = yield* reviewCommentBaseService.findEntities({});
         const sessionReviewComments = yield* reviewCommentDomainService.findReviewCommentsInFolder(
           pendingReviewComments,
           session.workingFolderPath
         );
 
-        return {pendingReviewCommentCount: sessionReviewComments.length};
+        return {
+          pendingReviewComments: yield* Effect.forEach(
+            sessionReviewComments,
+            (sessionReviewComment) => makeSessionReviewCommentDto(sessionReviewComment, session.workingFolderPath),
+            {concurrency: "unbounded"}
+          )
+        };
       });
 
       const isStoredSessionWaitingOnUser = Effect.fn("SessionService.isStoredSessionWaitingOnUser")(function* (
@@ -1305,7 +1328,6 @@ export class SessionService extends Context.Service<SessionService>()(
             Stream.fromIterableEffect(makeSessionListChangesForPullRequest(folderPath))
           ),
           reviewCommentRepository.entityChanges.pipe(
-            Stream.filter((reviewCommentChange) => reviewCommentChange.kind !== ENTITY_CHANGE_KINDS.UPDATED),
             Stream.flatMap((reviewCommentChange) =>
               Stream.fromIterableEffect(makeSessionListChangesForReviewComment(reviewCommentChange.entity))
             )

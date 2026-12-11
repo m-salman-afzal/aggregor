@@ -206,12 +206,12 @@ Commenting on code lines, and sending the comments to a session's agent.
   count, since any of them can take the comments; an archived session shows none. The count pulses in the accent's
   colour while it shows, the ring and waves of the update button, so comments waiting to go catch the eye; with less
   motion its ring holds still.
-- **Solution:** `SessionListItemDto.pendingReviewCommentCount`, which `SessionService` works out with
-  `ReviewCommentDomainService.findReviewCommentsInFolder`, the rule Send uses. A comment added or removed redraws the
-  rows of the sessions in its folder, through one more source of `watchSessionListChanges`. The webview's chip runs
-  `aggregorApp.sendSessionReviewComments` with the row's session id, a command of `ReviewCommentController` that
-  `SESSIONS_WEBVIEW_COMMANDS` lists, and `ReviewCommentService.sendSessionReviewComments` sends. A session whose agent
-  isn't running answers with `SessionAgentNotRunningError`, as the other sends do. `ATTENTION_PULSE` in
+- **Solution:** the length of `SessionListItemDto.pendingReviewComments`, which `SessionService` works out with
+  `ReviewCommentDomainService.findReviewCommentsInFolder`, the rule Send uses. A comment added, edited, moved or removed
+  redraws the rows of the sessions in its folder, through one more source of `watchSessionListChanges`. The webview's
+  chip runs `aggregorApp.sendSessionReviewComments` with the row's session id, a command of `ReviewCommentController`
+  that `SESSIONS_WEBVIEW_COMMANDS` lists, and `ReviewCommentService.sendSessionReviewComments` sends. A session whose
+  agent isn't running answers with `SessionAgentNotRunningError`, as the other sends do. `ATTENTION_PULSE` in
   `sessions.constant.ts` draws the pulse for both the count and the update button.
 - **Alternatives considered:**
   - The count in muted text like the rest of the second line: it read as information, not as something to send.
@@ -221,6 +221,34 @@ Commenting on code lines, and sending the comments to a session's agent.
     there for.
   - Starting a stopped agent and pasting once it is up: the paste has to wait for the agent's prompt box, a piece of
     work of its own.
+
+## A session's row lists its pending comments and opens each
+
+- **Problem:** the row's count said how many comments were waiting, but not where they were, so finding one again meant
+  searching the files of the folder for its mark in the gutter.
+- **Decision:** a right-click on the count opens a menu of the comments it counts, in the order they are sent: each item
+  is its file, relative to the session's folder, and its lines (`src/app.ts:12-14`), with the first line of its text
+  under it. Picking one opens its file with the cursor on the comment's last line and its thread expanded under it. A
+  click on the count still sends them. The right-click stops at the count, so the row's own menu doesn't open with it.
+  Sent comments are deleted, so the menu lists only those still waiting.
+- **Solution:** `SessionListItemDto.pendingReviewComments` holds a `SessionReviewCommentDto` per comment (its id, path
+  relative to the folder from `ReviewCommentDomainService.findRelativeFilePath`, start and end lines and the first line
+  of its text), in place of the count it replaced; `findReviewCommentsInFolder` sorts them by file and line. The
+  webview's chip is a Base UI context menu's trigger, whose item runs `aggregorApp.revealReviewComment` with the
+  comment's id, a command of `ReviewCommentController` that `SESSIONS_WEBVIEW_COMMANDS` lists.
+  `ReviewCommentService.revealReviewComment` reads the comment's row and hands its place to
+  `IEditorInfraService.showCommentThread`, which opens the file, or the version of it the comment is on, with the cursor
+  on the comment's last line, then runs VS Code's `workbench.action.focusCommentOnCurrentLine`, which expands the thread
+  there, since the comments API can't expand a thread itself. VS Code anchors a thread, and that command, to its last
+  line: on the first line of a longer comment it finds none. A comment gone by the time it is picked does nothing; a
+  file that can't be opened says so. The menu is a portal, and React still passes its clicks up to the row's button, so
+  `useSessionOpenButton` leaves a click inside `[data-review-comment-locations]` alone.
+- **Alternatives considered:**
+  - The comments' places in the count's tooltip: it can't be clicked.
+  - The list on a click and Send in the menu: a step more for the one thing the number is there for.
+  - The Comments panel, opened on the folder's comments: it lists every comment of the window, not the session's.
+  - `ReviewCommentsView` expanding the thread itself, as it holds the threads: a view taking orders from a service, for
+    what VS Code's own command already does.
 
 ## A session's row discards its pending comments
 

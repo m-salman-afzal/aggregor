@@ -1,4 +1,5 @@
 import {
+  REVIEW_COMMENT_LOCATIONS_ATTRIBUTE,
   REVIEW_COMMENTS_SEND_ATTRIBUTE,
   SESSION_BRANCHES_ATTRIBUTE
 } from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/sessionOpenButton.constant.ts";
@@ -29,8 +30,11 @@ export const useSessionOpenButton = (props: UseSessionOpenButtonProps) => {
     selectFromState: (sessionsState) => sessionsState.markViewedSession
   });
   const openSession = (rowClick: MouseEvent<HTMLButtonElement>) => {
-    // Clicks in the branch list's portal still bubble here through React's tree.
-    if (rowClick.target instanceof Element && rowClick.target.closest(`[${SESSION_BRANCHES_ATTRIBUTE}]`) !== null)
+    // Clicks in the branch list's and the comments' menus, both portals, still bubble here through React's tree.
+    if (
+      rowClick.target instanceof Element &&
+      rowClick.target.closest(`[${SESSION_BRANCHES_ATTRIBUTE}], [${REVIEW_COMMENT_LOCATIONS_ATTRIBUTE}]`) !== null
+    )
       return;
     if (rowClick.target instanceof Element && rowClick.target.closest(`[${REVIEW_COMMENTS_SEND_ATTRIBUTE}]`) !== null) {
       runCommandOnHost(REVIEW_COMMENT_COMMANDS.SEND_TO_SESSION, {sessionId: sessionListItem.sessionId});
