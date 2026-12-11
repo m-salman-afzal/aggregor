@@ -110,6 +110,41 @@
   }
 }
 
+/* Loading moves what is already drawn, so nothing is added beside it and nothing shifts. */
+@theme {
+  --animate-loading-shimmer: loading-shimmer 1.6s linear infinite;
+  --animate-running-circle: running-circle 1.2s linear infinite;
+
+  @keyframes loading-shimmer {
+    from {
+      mask-position: 150% 0;
+    }
+    to {
+      mask-position: -50% 0;
+    }
+  }
+
+  /* lucide's circle has a radius of 10, so its outline is 62.83 long. */
+  @keyframes running-circle {
+    to {
+      stroke-dashoffset: -62.83;
+    }
+  }
+}
+
+@utility loading-shimmer {
+  mask-image: linear-gradient(90deg, #000 35%, rgb(0 0 0 / 0.3) 50%, #000 65%);
+  mask-size: 200% 100%;
+  animation: var(--animate-loading-shimmer);
+}
+
+@utility running-circle {
+  & circle {
+    stroke-dasharray: 44 18.83;
+    animation: var(--animate-running-circle);
+  }
+}
+
 :root {
   --background: var(--vscode-sideBar-background);
   --foreground: var(--vscode-sideBar-foreground, var(--vscode-foreground));

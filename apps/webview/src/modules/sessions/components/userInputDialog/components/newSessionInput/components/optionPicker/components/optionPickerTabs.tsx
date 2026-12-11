@@ -1,5 +1,4 @@
-import {LoaderCircleIcon} from "lucide-react";
-
+import {LOADING_SHIMMER} from "@/modules/sessions/sessions.constant.ts";
 import {SESSION_LABELS} from "@pkg/constants/src/session.constant.ts";
 import {Tabs, TabsList, TabsTrigger} from "@pkg/ui/src/components/base/tabs.tsx";
 
@@ -21,13 +20,11 @@ export const OptionPickerTabs = (props: OptionPickerTabsProps) => (
     <TabsList className="w-full">
       {props.optionTabs.map((optionTab) => (
         <TabsTrigger key={optionTab.label} value={optionTab.label}>
-          {optionTab.label}
+          <span className={optionTab.isLoading ? LOADING_SHIMMER : undefined}>{optionTab.label}</span>
           {optionTab.isLoading && (
-            <LoaderCircleIcon
-              aria-label={SESSION_LABELS.FETCHING_REMOTE_BRANCHES}
-              className="size-3.5 motion-ok:animate-spin"
-              role="status"
-            />
+            <span className="sr-only" role="status">
+              {SESSION_LABELS.FETCHING_REMOTE_BRANCHES}
+            </span>
           )}
         </TabsTrigger>
       ))}

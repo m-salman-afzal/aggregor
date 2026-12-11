@@ -61,18 +61,18 @@ The Sessions view drawn in a webview of our own.
 
 ## A session row has two lines, and a project counts its sessions
 
-- **Decision:** the first line is the title after its status's icon (colour per status, a spinner while working), then
-  what the agent says it is doing (its progress and message), smaller and muted, taking only the room the title leaves
-  and cut to fit, so it reads as secondary to the title; the second line the agent's icon, 18px so agents tell apart at
-  a glance (its name in the icon's tooltip), then the pending comments' count, the checked-out branch's pull request,
-  the branch's name, which alone is cut to fit, the count of the session's other branches, and last its diff counts. The
-  hover buttons sit over the first line's end only, so the second line stays whole while the row is hovered, and the
-  diff counts can close it. The branch's whole name is in its tooltip, or in the session's list of branches (see "A
-  session's branches open in a list from its row's second line"). No status word, since the icon says it; the tooltip
-  has the status and message whole with the project's path. The session in front stands out: its title in the strongest
-  text and its row shaded, while every other row's title and agent icon are faded until the row is hovered. A status's
-  icon keeps its colour either way, since it is the signal. A project's name, which folds its sessions away, ends with a
-  muted count of its sessions in that list.
+- **Decision:** the first line is the title after its status's icon (colour per status, a circle whose gap runs round it
+  while working), then what the agent says it is doing (its progress and message), smaller and muted, taking only the
+  room the title leaves and cut to fit, so it reads as secondary to the title; the second line the agent's icon, 18px so
+  agents tell apart at a glance (its name in the icon's tooltip), then the pending comments' count, the checked-out
+  branch's pull request, the branch's name, which alone is cut to fit, the count of the session's other branches, and
+  last its diff counts. The hover buttons sit over the first line's end only, so the second line stays whole while the
+  row is hovered, and the diff counts can close it. The branch's whole name is in its tooltip, or in the session's list
+  of branches (see "A session's branches open in a list from its row's second line"). No status word, since the icon
+  says it; the tooltip has the status and message whole with the project's path. The session in front stands out: its
+  title in the strongest text and its row shaded, while every other row's title and agent icon are faded until the row
+  is hovered. A status's icon keeps its colour either way, since it is the signal. A project's name, which folds its
+  sessions away, ends with a muted count of its sessions in that list.
 - **Alternatives considered:** the progress and message on the second line after the branch and diff counts, which
   crowded that line; dropping them from the row, which hides what a working agent is doing; a third line for the branch;
   the agent's name and the status in words on the second line, which repeat the icons; a 12px agent icon, too small to
@@ -262,9 +262,9 @@ The Sessions view drawn in a webview of our own.
 - **Problem:** rows, menus, dialogs and folding lists changed in one frame, which read as abrupt.
 - **Decision:** colours and opacity ease over 150 ms everywhere: a row's shade, its buttons fading in, a menu's or a
   dialog's fade, the blur behind a dialog. Movement, a list folding by height, a menu or dialog growing from 95%, a
-  chevron turning, the working spinner, runs only when neither the system nor VS Code's Reduce Motion asks for less;
-  then things still fade, and the spinner stands still in its colour. A row's buttons are always shown where there is no
-  pointer to hover with.
+  chevron turning, the working circle's running gap, a loading label's shimmer, runs only when neither the system nor VS
+  Code's Reduce Motion asks for less; then things still fade, the working circle stands whole in its colour and a
+  loading label holds still. A row's buttons are always shown where there is no pointer to hover with.
 - **Solution:** a `motion-ok` variant in `theme.css` (`prefers-reduced-motion: no-preference`, and no
   `vscode-reduce-motion` on the body) gates the movement. Popups and folding panels use Base UI's `data-starting-style`
   and `data-ending-style` with CSS transitions, and a folding panel's height is Base UI's `--collapsible-panel-height`;
@@ -273,6 +273,26 @@ The Sessions view drawn in a webview of our own.
 - **Alternatives considered:** `tw-animate-css`, shadcn's default, a dependency for a few keyframes that would still
   need the reduced-motion gate; turning every animation off at once with a near-zero duration, which can make some more
   jarring and drops the fades too.
+
+## Loading moves what is already drawn, never a spinner beside it
+
+- **Problem:** a spinner added beside a label while something loaded, and taken away after, moved what stood next to it:
+  the New Session dialog's Remote tab grew and shrank around its spinner, and the working status was a spinner icon of
+  its own among the other statuses' circles.
+- **Decision:** a thing that is loading animates what it already shows. A working session's status icon is the idle
+  circle in working's colour, drawn with a gap that runs round it. A label that waits on something shimmers: a dimmer
+  band passes across its own text, as on the Remote tab while origin's branches are fetched, Clean Up's "Checking origin
+  for merged branches…" and the skills list's "Loading…". Nothing is added or taken away, so nothing moves. The skeleton
+  rows of a project still being read stay: they are the rows to come, not a spinner.
+- **Solution:** two utilities in `@pkg/ui`'s `theme.css`: `running-circle`, a dash on lucide's circle (its outline is
+  62.83 long) whose offset runs once round in 1.2 s, and `loading-shimmer`, a mask whose dim band slides across the
+  element in 1.6 s, so it keeps the element's own colour. Both sit behind `motion-ok`, the shimmer as `LOADING_SHIMMER`
+  in `sessions.constant.ts`. The Remote tab's "Fetching origin's branches" is a visually hidden status for screen
+  readers, in place of the spinner's label.
+- **Alternatives considered:** lucide's spinner, turning beside the label (the earlier way), which shifted what stood
+  next to it; room kept for the spinner while nothing loads, a gap with no reason most of the time; a shimmer drawn with
+  the text clipped to a moving gradient, which needs the label's colour spelled out in it, where a mask keeps whichever
+  colour the label has; the `motion` library, for what two keyframes do.
 
 ## The text size is a setting, and everything scales with it
 

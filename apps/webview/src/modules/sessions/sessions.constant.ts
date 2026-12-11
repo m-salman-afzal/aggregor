@@ -87,6 +87,8 @@ export const WEBVIEW_ACTIONS = {
 } as const;
 
 // It draws the eye to what waits on the user: its ring fades in and out and sends waves out; with less motion, it holds still.
+export const LOADING_SHIMMER = "motion-ok:loading-shimmer";
+
 export const ATTENTION_PULSE =
   "relative text-brand ring-2 ring-brand/60 motion-ok:ring-0 " +
   "before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:ring-2 before:ring-brand " +
