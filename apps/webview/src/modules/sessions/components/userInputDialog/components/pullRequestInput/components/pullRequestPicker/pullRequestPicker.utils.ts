@@ -1,4 +1,4 @@
-import {GITHUB_CLI_LABELS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_LABELS} from "@pkg/constants/src/gitHub.constant.ts";
 import {SESSION_LABELS} from "@pkg/constants/src/session.constant.ts";
 import {PULL_REQUEST_STATE_LABELS} from "@pkg/constants/src/sessionsView.constant.ts";
 
@@ -13,7 +13,7 @@ export const makePullRequestOptions = (
   pullRequests.map((pullRequest) => ({
     ...(pullRequest.number === linkedSession.pullRequest?.number ? {badge: SESSION_LABELS.CURRENT} : {}),
     description: `${pullRequest.branchName} · ${PULL_REQUEST_STATE_LABELS[pullRequest.state]}`,
-    label: GITHUB_CLI_LABELS.PULL_REQUEST_OPTION(pullRequest.number, pullRequest.title),
+    label: GITHUB_LABELS.PULL_REQUEST_OPTION(pullRequest.number, pullRequest.title),
     optionId: `${pullRequest.number}`
   }));
 

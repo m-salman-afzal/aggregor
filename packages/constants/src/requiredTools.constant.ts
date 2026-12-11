@@ -3,25 +3,19 @@ export const REQUIRED_TOOLS_COMMANDS = {
 } as const;
 
 export const REQUIRED_TOOLS = {
-  GITHUB_CLI: "gh",
   TMUX: "tmux"
 } as const;
 
 export const TOOL_INSTALL_COMMANDS = [
-  {installCommandLine: "brew install", packageManager: "brew", packageNames: {gh: "gh", tmux: "tmux"}},
-  {installCommandLine: "sudo apt-get install -y", packageManager: "apt-get", packageNames: {gh: "gh", tmux: "tmux"}},
-  {installCommandLine: "sudo dnf install -y", packageManager: "dnf", packageNames: {gh: "gh", tmux: "tmux"}},
-  {
-    installCommandLine: "sudo pacman -S --noconfirm",
-    packageManager: "pacman",
-    packageNames: {gh: "github-cli", tmux: "tmux"}
-  },
-  {installCommandLine: "sudo zypper install -y", packageManager: "zypper", packageNames: {gh: "gh", tmux: "tmux"}},
-  {installCommandLine: "sudo apk add", packageManager: "apk", packageNames: {gh: "github-cli", tmux: "tmux"}}
+  {installCommandLine: "brew install", packageManager: "brew", packageNames: {tmux: "tmux"}},
+  {installCommandLine: "sudo apt-get install -y", packageManager: "apt-get", packageNames: {tmux: "tmux"}},
+  {installCommandLine: "sudo dnf install -y", packageManager: "dnf", packageNames: {tmux: "tmux"}},
+  {installCommandLine: "sudo pacman -S --noconfirm", packageManager: "pacman", packageNames: {tmux: "tmux"}},
+  {installCommandLine: "sudo zypper install -y", packageManager: "zypper", packageNames: {tmux: "tmux"}},
+  {installCommandLine: "sudo apk add", packageManager: "apk", packageNames: {tmux: "tmux"}}
 ] as const;
 
 export const TOOL_INSTALL_PAGES = {
-  gh: "https://github.com/cli/cli#installation",
   tmux: "https://github.com/tmux/tmux/wiki/Installing"
 } as const;
 
@@ -37,7 +31,6 @@ export const REQUIRED_TOOLS_LABELS = {
 } as const;
 
 export const REQUIRED_TOOL_NEEDS = {
-  gh: "the GitHub CLI (gh) to show each session's pull request",
   tmux: "tmux 3.2 or newer to run sessions",
   tmuxTooOld: (foundVersion: string) => `tmux 3.2 or newer to run sessions, and this machine has ${foundVersion}`
 } as const;
@@ -50,5 +43,5 @@ export const REQUIRED_TOOLS_NOTICES = {
 } as const;
 
 export const REQUIRED_TOOLS_ERRORS = {
-  NO_PACKAGE_MANAGER: "No package manager Aggregor knows is installed, so tmux and gh have to be installed by hand."
+  NO_PACKAGE_MANAGER: "No package manager Aggregor knows is installed, so tmux has to be installed by hand."
 } as const;

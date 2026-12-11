@@ -16,16 +16,16 @@ export class CommitMessageErrorMessage extends Context.Service<CommitMessageErro
         return Match.valueTags(commitMessageCommandError, {
           CommitCliError: (error) => ({message: COMMIT_MESSAGE_ERRORS.COMMIT_CLI_FAILED(error.exitCode, error.stderr)}),
           CommitCliSpawnFailedError: (error) => ({message: COMMIT_MESSAGE_ERRORS.CLAUDE_CLI_FAILED(error.reason)}),
-          CommitFailedError: () => ({message: COMMIT_MESSAGE_ERRORS.COMMIT_FAILED}),
+          CommitFailedError: (error) => ({message: COMMIT_MESSAGE_ERRORS.COMMIT_FAILED(error.gitError)}),
           DetachedHeadPushError: () => ({message: COMMIT_MESSAGE_ERRORS.PUSH_DETACHED_HEAD}),
           EmptyCommitMessageError: () => ({message: COMMIT_MESSAGE_ERRORS.EMPTY_COMMIT_MESSAGE}),
-          GitDiffError: () => ({message: COMMIT_MESSAGE_ERRORS.GIT_DIFF_FAILED}),
+          GitDiffError: (error) => ({message: COMMIT_MESSAGE_ERRORS.GIT_DIFF_FAILED(error.gitError)}),
           GitExtensionDisabledError: () => ({message: COMMIT_MESSAGE_ERRORS.GIT_EXTENSION_DISABLED}),
           GitExtensionUnavailableError: () => ({message: COMMIT_MESSAGE_ERRORS.GIT_EXTENSION_UNAVAILABLE}),
           GitRepositoryUnavailableError: () => ({message: COMMIT_MESSAGE_ERRORS.GIT_REPOSITORY_UNAVAILABLE}),
           InvalidSettingsError: (error) => ({message: COMMIT_MESSAGE_ERRORS.INVALID_SETTINGS(error.reason)}),
           NothingStagedError: () => ({message: COMMIT_MESSAGE_ERRORS.NOTHING_STAGED}),
-          PushFailedError: () => ({message: COMMIT_MESSAGE_ERRORS.PUSH_FAILED}),
+          PushFailedError: (error) => ({message: COMMIT_MESSAGE_ERRORS.PUSH_FAILED(error.gitError)}),
           PushRemoteAmbiguousError: (error) => ({
             message: COMMIT_MESSAGE_ERRORS.PUSH_REMOTE_AMBIGUOUS(Array.join(error.remoteNames, ", "))
           }),

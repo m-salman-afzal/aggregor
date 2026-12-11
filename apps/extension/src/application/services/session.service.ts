@@ -26,6 +26,7 @@ import {
   SessionListItemDtoSchema,
   SessionPageDtoSchema,
   SessionPullRequestDtoSchema,
+  SessionPullRequestStackDtoSchema,
   SessionReviewCommentDtoSchema,
   SessionTaskDtoSchema,
   SessionWaitingOnUserDtoSchema,
@@ -36,7 +37,7 @@ import {IAgentRepository} from "@/entities/agent/agent.repository.interface.ts";
 import {IProjectRepository} from "@/entities/project/project.repository.interface.ts";
 import {IReviewCommentRepository} from "@/entities/reviewComment/reviewComment.repository.interface.ts";
 import {ISessionRepository} from "@/entities/session/session.repository.interface.ts";
-import {IGitHubCliInfraService} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import {IGitHubInfraService} from "@/interfaces/gitHub.infraService.interface.ts";
 import {IProgressInfraService} from "@/interfaces/progress.infraService.interface.ts";
 import {ISettingsConfig} from "@/interfaces/settings.config.interface.ts";
 import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
@@ -53,6 +54,7 @@ import {SESSION_LIFECYCLES} from "@/valueObjects/sessionLifecycle.valueObject.ts
 import {SESSION_RUN_STATES} from "@/valueObjects/sessionRunState.valueObject.ts";
 import {SESSION_STATUSES} from "@/valueObjects/sessionStatus.valueObject.ts";
 import {GIT_COMMAND} from "@pkg/constants/src/git.constant.ts";
+import {PULL_REQUEST_REFERENCE_TAGS} from "@pkg/constants/src/gitHub.constant.ts";
 import {SESSION_REVIEW_COMMENT_PREVIEW} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_PAGES, SESSION_RUN_STATE, WORKING_TREE_CHOICE_TAGS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_OPEN_PLACES} from "@pkg/constants/src/terminal.constant.ts";
@@ -87,7 +89,7 @@ import type {EntityPage} from "@/entities/base/base.repository.interface.ts";
 import type {ProjectEntity} from "@/entities/project/project.entity.ts";
 import type {ReviewCommentEntity} from "@/entities/reviewComment/reviewComment.entity.ts";
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
-import type {PullRequestLookup} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import type {PullRequestLookup} from "@/interfaces/gitHub.infraService.interface.ts";
 import type {SessionTabRequest} from "@/interfaces/terminal.infraService.interface.ts";
 import type {
   GitWorktree,
@@ -151,7 +153,7 @@ export class SessionService extends Context.Service<SessionService>()(
       const projectRepository = yield* IProjectRepository;
       const reviewCommentRepository = yield* IReviewCommentRepository;
       const sessionRepository = yield* ISessionRepository;
-      const gitHubCliInfraService = yield* IGitHubCliInfraService;
+      const gitHubInfraService = yield* IGitHubInfraService;
       const progressInfraService = yield* IProgressInfraService;
       const settingsConfig = yield* ISettingsConfig;
       const terminalInfraService = yield* ITerminalInfraService;
@@ -725,14 +727,20 @@ export class SessionService extends Context.Service<SessionService>()(
         if (session.pullRequestNumber !== undefined) {
           const linkedPullRequestLookup: PullRequestLookup = {
             folderPath: session.workingFolderPath,
-            pullRequestReference: `${session.pullRequestNumber}`
+            pullRequestReference: {
+              _tag: PULL_REQUEST_REFERENCE_TAGS.PULL_REQUEST_NUMBER,
+              pullRequestNumber: session.pullRequestNumber
+            }
           };
 
           return linkedPullRequestLookup;
         }
         const branchPullRequestLookup: PullRequestLookup = {
           folderPath: session.workingFolderPath,
-          pullRequestReference: yield* worktreeInfraService.readBranchName(session.workingFolderPath)
+          pullRequestReference: {
+            _tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME,
+            branchName: yield* worktreeInfraService.readBranchName(session.workingFolderPath)
+          }
         };
 
         return branchPullRequestLookup;
@@ -741,7 +749,7 @@ export class SessionService extends Context.Service<SessionService>()(
       const findPullRequestField = Effect.fn("SessionService.findPullRequestField")(function* (
         pullRequestLookup: PullRequestLookup
       ) {
-        const pullRequestResult = yield* Effect.result(gitHubCliInfraService.findPullRequest(pullRequestLookup));
+        const pullRequestResult = yield* Effect.result(gitHubInfraService.findPullRequest(pullRequestLookup));
 
         return Result.match(pullRequestResult, {
           onFailure: (pullRequestError) =>
@@ -754,6 +762,8 @@ export class SessionService extends Context.Service<SessionService>()(
           onSuccess: (pullRequest) => ({
             pullRequest: SessionPullRequestDtoSchema.make({
               number: pullRequest.number,
+              stack:
+                pullRequest.stack === undefined ? undefined : SessionPullRequestStackDtoSchema.make(pullRequest.stack),
               state: pullRequest.state,
               title: pullRequest.title
             })
@@ -816,7 +826,10 @@ export class SessionService extends Context.Service<SessionService>()(
         branchName: string
       ) {
         return SessionBranchDtoSchema.make({
-          ...(yield* findPullRequestField({folderPath: session.workingFolderPath, pullRequestReference: branchName})),
+          ...(yield* findPullRequestField({
+            folderPath: session.workingFolderPath,
+            pullRequestReference: {_tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME, branchName}
+          })),
           ...(yield* findBranchDiffStatsField(session, branchName)),
           branchName,
           isCheckedOut: false
@@ -873,7 +886,7 @@ export class SessionService extends Context.Service<SessionService>()(
           ...sessionPullRequestLookups,
           ...Array.map(otherBranchNames, (branchName): PullRequestLookup => ({
             folderPath: session.workingFolderPath,
-            pullRequestReference: branchName
+            pullRequestReference: {_tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME, branchName}
           }))
         ];
       });
@@ -1324,7 +1337,7 @@ export class SessionService extends Context.Service<SessionService>()(
           Stream.map(tmuxInfraService.startedOrStoppedSessionIds, (sessionId) =>
             SessionListChangeDtoSchema.cases.SessionChanged.make({sessionId})
           ),
-          Stream.flatMap(gitHubCliInfraService.pullRequestChangedFolderPaths, (folderPath) =>
+          Stream.flatMap(gitHubInfraService.pullRequestChangedFolderPaths, (folderPath) =>
             Stream.fromIterableEffect(makeSessionListChangesForPullRequest(folderPath))
           ),
           reviewCommentRepository.entityChanges.pipe(

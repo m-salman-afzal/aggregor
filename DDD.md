@@ -57,13 +57,13 @@ and Martin (_The Clean Architecture_) define them, and where each sits here.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Layer             | Holds                                                                                     | May import                                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `domain/`         | Entities, value objects, domain services, repository interfaces and their errors          | `effect`, `@pkg/errors`' `TaggedErrors`, domain                                                                               |
-| `application/`    | Services (the use cases), DTOs, the interfaces of the infra services and config they use  | `effect`, `@pkg/constants`, `@pkg/errors`' `TaggedErrors`, domain, application                                                |
-| `infrastructure/` | Models, repositories, infra services, config, the layer graph, the trace log              | `effect`, `@effect/*`, `drizzle-orm`, `jsonc-parser`, `vscode` types, `node:*`, `@pkg/*`, domain, application, infrastructure |
-| `presentation/`   | Controllers, which register their commands, the command middleware, error messages, views | `effect`, `vscode` types, `@pkg/*`, and from the layers below only services and DTOs, each part as listed below               |
-| `extension.ts`    | `activate`: builds the runtime from the layer graph                                       | everything                                                                                                                    |
+| Layer             | Holds                                                                                     | May import                                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`         | Entities, value objects, domain services, repository interfaces and their errors          | `effect`, `@pkg/errors`' `TaggedErrors`, domain                                                                                                          |
+| `application/`    | Services (the use cases), DTOs, the interfaces of the infra services and config they use  | `effect`, `@pkg/constants`, `@pkg/errors`' `TaggedErrors`, domain, application                                                                           |
+| `infrastructure/` | Models, repositories, infra services, config, the layer graph, the trace log              | `effect`, `@effect/*`, `drizzle-orm`, `jsonc-parser`, `@octokit/core`, `undici`, `vscode` types, `node:*`, `@pkg/*`, domain, application, infrastructure |
+| `presentation/`   | Controllers, which register their commands, the command middleware, error messages, views | `effect`, `vscode` types, `@pkg/*`, and from the layers below only services and DTOs, each part as listed below                                          |
+| `extension.ts`    | `activate`: builds the runtime from the layer graph                                       | everything                                                                                                                                               |
 
 - Dependencies point inward. Application declares the interfaces it needs, infrastructure implements them, and
   application never imports infrastructure.
@@ -126,7 +126,7 @@ file suffix. A function's name starts with a verb that says what it does (`makeS
 | Repository              | infrastructure                    | `repositories/<x>.repository.ts`                        | `SessionRepository`, `BaseRepository`              |
 | Model                   | infrastructure                    | `database/models/<x>.model.ts`                          | `SessionTableModel`, `BASE_COLUMNS`                |
 | Infra service           | infrastructure                    | `services/<backend>/<x>.infraService.ts`                | `TerminalInfraService`                             |
-| Transformer             | infrastructure                    | `services/<backend>/<x>.transformer.ts`                 | `GitHubCliTransformer`                             |
+| Transformer             | infrastructure                    | `services/<backend>/<x>.transformer.ts`                 | `GitHubTransformer`                                |
 | Config                  | infrastructure                    | `config/<x>.config.ts`                                  | `SettingsConfig`                                   |
 | Layer                   | infrastructure                    | `di/<x>.layer.ts`, `logger/<x>.layer.ts`                | `ApplicationLayer`, `DatabaseLayer`, `Database`    |
 | Controller              | presentation                      | `controllers/<x>.controller.ts`                         | `SessionController`                                |
@@ -188,7 +188,7 @@ file suffix. A function's name starts with a verb that says what it does (`makeS
 packages/
   constants/src/                           one file per feature, each with its command ids, labels, notices, error
                                            texts and the feature's other constants: app, commitMessage, database,
-                                           git, agent, agentApi, process, project, reviewComment, session,
+                                           git, gitHub, agent, agentApi, process, project, reviewComment, session,
                                            sessionAlert, sessionsView, settings, skill (and the agent skill's skills
                                            CLI command lines), terminal, tmux, vscode (VS Code's own command
                                            ids and settings), whatsNew (the notes' files and format, and the
@@ -313,11 +313,11 @@ apps/extension/src/
                                            of the session's), prepareSessionFolderShellRequest (the session's
                                            shell and its label), syncFolderShellTerminalWithTmux,
                                            startFolderShellEndOnTerminalClose
-      pullRequest.service.ts               openSessionPullRequest, signInToGitHubCli, watchGitHubCliSignedOut,
+      pullRequest.service.ts               openSessionPullRequest, signInToGitHub, watchGitHubSignedOut,
                                            startPullRequestRefreshOnTurnEnd
       sessionImport.service.ts             listImportableSessions (each agent's conversations in a project's folder
                                            and in its worktrees that aren't sessions yet), importSessions
-      requiredTools.service.ts             watchMissingTools: tmux and gh checked at start and after the setup
+      requiredTools.service.ts             watchMissingTools: tmux checked at start and after the setup
                                            terminal closes; installRequiredTools; NoPackageManagerError
       worktree.service.ts                  listProjectLeftovers, cleanUpProjectLeftovers (a project's worktrees and
                                            aggregor/* branches left over), hasProjectLeftovers (its row's dot),
@@ -415,8 +415,9 @@ apps/extension/src/
       workspace.infraService.interface.ts  listWorkspaceFolderProjects, workspaceFolderChanges,
                                            showOnlyProjectFolder, removeProjectFolder, takeSessionToReopen,
                                            isExistingFolder; WorkspaceFolderProject, NoSessionToReopenError
-      git.infraService.interface.ts        getStagedDiff, setCommitMessageInput, commit,
-                                           openInSourceControl
+      git.infraService.interface.ts        getStagedDiff, commit, push
+      sourceControl.infraService.interface.ts
+                                           setCommitMessageInput, openInSourceControl
       worktree.infraService.interface.ts   createWorktree, listWorktrees, listIncludedFiles, copyIncludedFiles,
                                            readBranchName,
                                            hasUpstream, findFreeBranchName, renameBranch, hasChanges,
@@ -433,11 +434,13 @@ apps/extension/src/
       agentHistory.infraService.interface.ts
                                            listAgentConversations; AgentConversation, AgentHistoryNotReadError,
                                            AgentHistoryReadFailedError
-      gitHubCli.infraService.interface.ts  findPullRequest, refreshPullRequest, pullRequestChangedFolderPaths,
-                                           gitHubCliSignedOutProblems, openPullRequestInBrowser,
-                                           openPullRequestInVsCode; PullRequestBranch, BranchPullRequest,
-                                           GitHubCliSignedOutError, PullRequestNotFoundError,
-                                           PullRequestLookupFailedError
+      gitHub.infraService.interface.ts     findPullRequest, refreshPullRequest, pullRequestChangedFolderPaths,
+                                           gitHubSignedOutProblems, listPullRequests, openPullRequest,
+                                           signInToGitHub; PullRequestLookup, PullRequestOpenPlace,
+                                           PullRequestReference (a branch's name or a linked number),
+                                           BranchPullRequest, PullRequestStack, ListedPullRequest,
+                                           GitHubSignedOutError, PullRequestNotFoundError,
+                                           PullRequestLookupFailedError, PullRequestListFailedError
       settings.config.interface.ts         readSettings, readSessionSettings, readAlertSettings, readAggregorSettings,
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
@@ -464,6 +467,8 @@ apps/extension/src/
       agent.repository.ts                AgentRepository: the aggregorApp.agents setting, decoded with its
                                            defaults, read again when it changes
     services/
+      git/git.infraService.ts              GitInfraService: the staged diff, commit and push on the git command
+                                           line
       git/worktree.infraService.ts         WorktreeInfraService: worktrees and their branches on the git command
                                            line: add, list, remove, rename, merge checks and deletion, and the
                                            untracked files a new worktree gets
@@ -495,7 +500,9 @@ apps/extension/src/
                                            terminal shows
       vscode/                              UserInputPromptInfraService, WorkspaceInfraService (also syncs the
                                            shown project's .vscode/settings.json with Aggregor's workspace file),
-                                           GitInfraService, ProgressInfraService, AppVersionInfraService (the
+                                           SourceControlInfraService (Source Control's commit message input, and
+                                           opening a folder's repository there, through VS Code's Git extension),
+                                           ProgressInfraService, AppVersionInfraService (the
                                            installed version, the Marketplace's published ones over HttpClient,
                                            and Aggregor's page in the Extensions view)
       vscode/terminal/                     TerminalInfraService: session tabs, each a tmux client attached to its
@@ -511,10 +518,12 @@ apps/extension/src/
       http/agentApiServer.infraService.ts  AgentApiServerInfraService: Effect's HttpServer on api.sock in the
                                            Aggregor folder (NodeHttpServer, mode 0600), unless another window's server
                                            answers there; then, or when it can't listen, a server that serves nothing
-      gitHubCli/                           GitHubCliInfraService: each worktree branch's pull request from gh, cached and
-                                           looked up in the background, again when the setup terminal closes; gh
-                                           runs with the folder's git http.proxy;
-                                           GitHubCliTransformer (gitHubCli.transformer.ts) reads gh's JSON
+      gitHub/                              GitHubInfraService: each branch's pull request from GitHub's REST API
+                                           (@octokit/core), signed in with VS Code's GitHub session, cached and
+                                           looked up in the background, again when that sign-in changes; each request
+                                           goes through the folder's git proxy (undici); GitHubTransformer
+                                           (gitHub.transformer.ts) reads GitHub's JSON, Octokit's errors and the
+                                           folder's remotes; gitHub.infraService.type.ts the repositories both share
     config/settings.config.ts              SettingsConfig
     di/
       app.layer.ts                         DomainLayer (the domain services), InfrastructureLayer (every port's
@@ -575,10 +584,10 @@ apps/extension/src/
                                            desktop notification; the two commands the page answers with, for the
                                            notification's click and for one the system refused; and the session
                                            links that bring the window forward
-    views/gitHubCliNotices/                GitHubCliNoticesView: the notice that gh is signed out, with its Sign In
-                                           button
-    views/requiredToolsNotices/            RequiredToolsNoticesView: the notice that tmux or gh is missing, with its
-                                           Install button, or each tool's install page
+    views/gitHubNotices/                   GitHubNoticesView: the notice that Aggregor isn't signed in to GitHub, with
+                                           its Sign In button
+    views/requiredToolsNotices/            RequiredToolsNoticesView: the notice that tmux is missing or too old, with
+                                           its Install button, or its install page
     views/skillNotices/                    SkillNoticesView: the notice that the installed agent skill is older than
                                            the extension, with its Update button
     views/worktreeNotices/                 WorktreeNoticesView: the warning that a new session's base branch could
@@ -841,7 +850,7 @@ apps/extension/tests/
 - `AgentRepository` reads VS Code's settings, not a table: it decodes `aggregorApp.agents` when the window starts and
   again each time the setting changes, so an invalid entry is warned about once per change, and keeps the result for its
   reads.
-- A transformer turns an outside format into what its port returns: `GitHubCliTransformer` reads gh's JSON.
+- A transformer turns an outside format into what its port returns: `GitHubTransformer` reads GitHub's JSON.
   `aggregor-pty` writes the domain's own values, so its rows need none. A transformer sits beside the infra service that
   reads the format, since only infrastructure knows it.
 

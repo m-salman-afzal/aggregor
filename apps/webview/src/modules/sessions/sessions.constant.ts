@@ -30,7 +30,7 @@ import {
 import {SESSION_IMPORT_LABELS} from "@pkg/constants/src/agentHistory.constant.ts";
 import {APP_COMMANDS, APP_LABELS} from "@pkg/constants/src/app.constant.ts";
 import {LEFTOVER_LABELS, WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
-import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS} from "@pkg/constants/src/gitHub.constant.ts";
 import {PROJECT_COMMANDS, PROJECT_LABELS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
@@ -131,7 +131,7 @@ export const ROW_ACTIONS = {
     label: "Archive Sessions"
   },
   CHANGE_PULL_REQUEST: {
-    commandId: GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
+    commandId: GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST,
     icon: LinkIcon,
     label: "Change Pull Request…"
   },
@@ -166,7 +166,7 @@ export const ROW_ACTIONS = {
     label: AGENT_SKILL_LABELS.INSTALL_MENU
   },
   LINK_PULL_REQUEST: {
-    commandId: GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
+    commandId: GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST,
     icon: LinkIcon,
     label: "Link Pull Request…"
   },
@@ -219,7 +219,7 @@ export const ROW_ACTIONS = {
     label: "Open Terminal"
   },
   OPEN_PULL_REQUEST: {
-    commandId: GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+    commandId: GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST,
     icon: GitPullRequestIcon,
     label: "Open Pull Request"
   },
@@ -296,7 +296,7 @@ export const ROW_ACTIONS = {
     label: "Unarchive"
   },
   UNLINK_PULL_REQUEST: {
-    commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
+    commandId: GITHUB_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
     icon: UnlinkIcon,
     label: "Unlink Pull Request"
   },

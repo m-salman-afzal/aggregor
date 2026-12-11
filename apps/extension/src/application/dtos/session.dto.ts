@@ -19,8 +19,17 @@ export const SessionDiffStatsDtoSchema = Schema.Struct({
 
 export type SessionDiffStatsDto = typeof SessionDiffStatsDtoSchema.Type;
 
+export const SessionPullRequestStackDtoSchema = Schema.Struct({
+  number: Schema.Int,
+  position: Schema.Int,
+  size: Schema.Int
+});
+
+export type SessionPullRequestStackDto = typeof SessionPullRequestStackDtoSchema.Type;
+
 export const SessionPullRequestDtoSchema = Schema.Struct({
   number: Schema.Int,
+  stack: Schema.optional(SessionPullRequestStackDtoSchema),
   state: PullRequestStateValueObjectSchema,
   title: Schema.String
 });

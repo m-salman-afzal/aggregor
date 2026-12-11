@@ -32,7 +32,14 @@ export default defineConfig((configEnvironment) => {
       lib: {entry: "src/extension.ts", fileName: () => "extension.js", formats: ["es"]},
       minify: production,
       outDir: "dist",
-      rolldownOptions: {external: ["vscode", externalNode, ...builtinModules]},
+      rolldownOptions: {
+        external: ["vscode", externalNode, ...builtinModules],
+        // undici is CommonJS and requires Node's built-ins, which an ES module bundle has no require for.
+        output: {
+          banner:
+            'import {createRequire as createBundleRequire} from "node:module"; const require = createBundleRequire(import.meta.url);'
+        }
+      },
       sourcemap: !production,
       target: "node24"
     },

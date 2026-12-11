@@ -4,7 +4,7 @@ import {AgentIdValueObjectSchema} from "@/valueObjects/agentId.valueObject.ts";
 import {AgentStatusValueObjectSchema} from "@/valueObjects/agentStatus.valueObject.ts";
 import {EnvironmentVariablesValueObjectSchema} from "@/valueObjects/environmentVariables.valueObject.ts";
 import {AGENT_ICON, AGENT_SETTINGS} from "@pkg/constants/src/agent.constant.ts";
-import {PULL_REQUEST_OPEN_PLACES} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {PULL_REQUEST_OPEN_PLACES} from "@pkg/constants/src/gitHub.constant.ts";
 import {SESSION_SETTINGS} from "@pkg/constants/src/session.constant.ts";
 import {SESSIONS_VIEW_SETTINGS} from "@pkg/constants/src/sessionsView.constant.ts";
 import {SETTING_KEYS} from "@pkg/constants/src/settings.constant.ts";

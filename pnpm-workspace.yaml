@@ -18,6 +18,7 @@ catalog:
   "@effect/platform-node": 4.2.1
   "@effect/sql-sqlite-node": 4.2.1
   "@effect/tsgo": 0.76.0
+  "@octokit/core": 7.0.8
   "@oxlint/plugins": 1.97.0
   "@rolldown/plugin-babel": 0.3.2
   "@tailwindcss/vite": 4.3.5
@@ -52,5 +53,6 @@ catalog:
   react-dom: 19.3.1
   tailwindcss: 4.3.5
   typescript: "npm:@typescript/typescript6@6.0.2"
+  undici: 8.14.1
   vite: 8.4.2
   vitest: 5.1.2

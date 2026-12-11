@@ -1,7 +1,7 @@
 import {AGENT_COMMANDS} from "@pkg/constants/src/agent.constant.ts";
 import {APP_COMMANDS} from "@pkg/constants/src/app.constant.ts";
 import {WORKTREE_COMMANDS} from "@pkg/constants/src/git.constant.ts";
-import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS} from "@pkg/constants/src/gitHub.constant.ts";
 import {PROJECT_COMMANDS} from "@pkg/constants/src/project.constant.ts";
 import {REVIEW_COMMENT_COMMANDS} from "@pkg/constants/src/reviewComment.constant.ts";
 import {SESSION_COMMANDS} from "@pkg/constants/src/session.constant.ts";
@@ -68,9 +68,9 @@ export const SESSION_LISTS = {
 export const SESSIONS_WEBVIEW_COMMANDS = [
   AGENT_COMMANDS.SET_DEFAULT,
   AGENT_SKILL_COMMANDS.INSTALL,
-  GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
-  GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
-  GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+  GITHUB_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
   APP_COMMANDS.OPEN_SETTINGS,
   PROJECT_COMMANDS.ADD,
   PROJECT_COMMANDS.MOVE_DOWN,

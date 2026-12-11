@@ -17,7 +17,7 @@ is doing, which worktree it works in and its pull request.
   changed. A broom on the project cleans up leftover worktrees and branches.
 - **Pull requests.** A session's row shows its branch's pull request, coloured open, draft, merged or closed, and lists
   every branch the session has worked on, each with its pull request and changed lines; click one to open it, or link a
-  pull request to a session by hand. Needs the GitHub CLI (`gh`).
+  pull request to a session by hand. Sign in to GitHub in VS Code's Accounts menu, or with the notice's Sign In.
 - **Tasks and processes.** A dropdown under each session's row lists its agent's tasks, such as Claude Code's sub-agents
   and background shells, and the processes its terminal and its folder's shell started.
 - **Review comments.** Comment on lines in an editor or on either side of a diff; the session's row counts the pending
@@ -64,7 +64,7 @@ is doing, which worktree it works in and its pull request.
 ## Requirements
 
 - Linux or macOS. On Windows, open VS Code in WSL.
-- tmux 3.2 or newer, and `gh` for pull requests. When either is missing, Aggregor offers to install it.
+- tmux 3.2 or newer. When it is missing, Aggregor offers to install it.
 - At least one agent CLI on your `PATH`.
 
 ## Get started

@@ -11,13 +11,15 @@ interface SessionBranchLineProps {
 
 export const SessionBranchLine = (props: SessionBranchLineProps) =>
   props.sessionBranch.pullRequest === undefined ? (
-    <div className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5" title={props.sessionBranch.pullRequestLookupProblem}>
+    <div
+      className="flex min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5"
+      title={props.sessionBranch.pullRequestLookupProblem}>
       <SessionBranchPullRequestRow sessionBranch={props.sessionBranch} />
       <SessionBranchNameRow sessionBranch={props.sessionBranch} />
     </div>
   ) : (
     <button
-      className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+      className="flex min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
       onClick={() => {
         props.onOpenPullRequest(props.sessionBranch);
       }}

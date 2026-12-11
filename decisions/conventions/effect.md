@@ -100,7 +100,7 @@ How the extension uses Effect.
 - **Problem:** `Effect.forEach` and `Effect.all` run one at a time unless told otherwise, so a loop's speed depended on
   whether its writer remembered the option; `missingConcurrencyOption` found 77 loops that never said.
 - **Decision:** every loop states its concurrency, and states `"unbounded"`; the rule is an error. A loop that must run
-  one at a time, or a few at a time, says so with its own constant (`GITHUB_CLI.LOOKUP_CONCURRENCY`).
+  one at a time, or a few at a time, says so with its own constant (`GITHUB_API.LOOKUP_CONCURRENCY`).
 - **Solution:** the language service's quick fix added the option to the 77 loops, each then set to `"unbounded"`.
   Results keep their order; only the work runs at once.
 - **Alternatives considered:** `{concurrency: 1}` everywhere, the quick fix's own default, which kept every loop as it

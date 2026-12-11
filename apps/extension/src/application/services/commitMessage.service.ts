@@ -4,6 +4,7 @@ import {ICommitCliInfraService} from "@/interfaces/commitCli.infraService.interf
 import {IGitInfraService} from "@/interfaces/git.infraService.interface.ts";
 import {IProgressInfraService} from "@/interfaces/progress.infraService.interface.ts";
 import {ISettingsConfig} from "@/interfaces/settings.config.interface.ts";
+import {ISourceControlInfraService} from "@/interfaces/sourceControl.infraService.interface.ts";
 import {COMMIT_MESSAGE_CONTEXT_KEYS, COMMIT_MESSAGE_LABELS} from "@pkg/constants/src/commitMessage.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
@@ -23,6 +24,7 @@ export class CommitMessageService extends Context.Service<CommitMessageService>(
       const gitInfraService = yield* IGitInfraService;
       const progressInfraService = yield* IProgressInfraService;
       const settingsConfig = yield* ISettingsConfig;
+      const sourceControlInfraService = yield* ISourceControlInfraService;
 
       const commitAsSettingsSay = Effect.fn("CommitMessageService.commitAsSettingsSay")(function* (
         settings: Settings,
@@ -33,6 +35,8 @@ export class CommitMessageService extends Context.Service<CommitMessageService>(
         if (!settings.autoCommit) return;
 
         yield* gitInfraService.commit(projectPath, commitMessage);
+        // git on the command line leaves Source Control's input as it was; VS Code's own commit empties it.
+        yield* sourceControlInfraService.setCommitMessageInput(projectPath, "");
         if (settings.autoPush) yield* gitInfraService.push(projectPath);
       });
 
@@ -47,7 +51,7 @@ export class CommitMessageService extends Context.Service<CommitMessageService>(
           stagedDiff
         });
 
-        yield* gitInfraService.setCommitMessageInput(projectPath, commitMessage);
+        yield* sourceControlInfraService.setCommitMessageInput(projectPath, commitMessage);
         yield* commitAsSettingsSay(settings, projectPath, commitMessage);
       });
 

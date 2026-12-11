@@ -1,4 +1,4 @@
-import {SessionBranchLine} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/components/sessionBranchLine/sessionBranchLine.tsx";
+import {SessionBranchList} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/components/sessionBranchList.tsx";
 import {SessionBranchSummary} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/components/sessionBranchSummary.tsx";
 import {useSessionBranches} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/sessionBranches.hook.ts";
 import {SESSION_BRANCHES_ATTRIBUTE} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/sessionOpenButton.constant.ts";
@@ -27,13 +27,10 @@ export const SessionBranches = (props: SessionBranchesProps) => {
         <SessionBranchSummary sessionListItem={props.sessionListItem} />
       </PopoverTrigger>
       <PopoverContent {...{[SESSION_BRANCHES_ATTRIBUTE]: true}} align="start" className="w-auto min-w-56 gap-0.5">
-        {props.sessionListItem.branches.map((sessionBranch) => (
-          <SessionBranchLine
-            key={sessionBranch.branchName}
-            onOpenPullRequest={sessionBranchesView.openBranchPullRequest}
-            sessionBranch={sessionBranch}
-          />
-        ))}
+        <SessionBranchList
+          branchListEntries={sessionBranchesView.branchListEntries}
+          onOpenPullRequest={sessionBranchesView.openBranchPullRequest}
+        />
       </PopoverContent>
     </Popover>
   );

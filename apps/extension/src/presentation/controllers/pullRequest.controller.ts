@@ -9,7 +9,7 @@ import {
 import {PullRequestErrorMessage} from "@/errorMessages/pullRequest.errorMessage.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
 import {PullRequestService} from "@/services/pullRequest.service.ts";
-import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS} from "@pkg/constants/src/gitHub.constant.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
 import type {
@@ -53,36 +53,36 @@ export class PullRequestController extends Context.Service<PullRequestController
         return yield* pullRequestService.listSessionPullRequests(request);
       });
 
-      const signInToGitHubCliFromNotice = Effect.fn("PullRequestController.signInToGitHubCliFromNotice")(function* () {
-        yield* pullRequestService.signInToGitHubCli;
+      const signInToGitHubFromNotice = Effect.fn("PullRequestController.signInToGitHubFromNotice")(function* () {
+        yield* pullRequestService.signInToGitHub;
       });
 
-      const watchGitHubCliSignedOutForGitHubCliNoticesView = Effect.fn(
-        "PullRequestController.watchGitHubCliSignedOutForGitHubCliNoticesView"
+      const watchGitHubSignedOutForGitHubNoticesView = Effect.fn(
+        "PullRequestController.watchGitHubSignedOutForGitHubNoticesView"
       )(function* () {
-        return yield* pullRequestService.watchGitHubCliSignedOut;
+        return yield* pullRequestService.watchGitHubSignedOut;
       });
 
       yield* registerCommandMiddleware.registerCommand({
-        commandId: GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+        commandId: GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST,
         controller: openChosenSessionPullRequest,
         getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
         requestSchema: OpenSessionPullRequestRequestDtoSchema
       });
       yield* registerCommandMiddleware.registerCommand({
-        commandId: GITHUB_CLI_COMMANDS.LINK_SESSION_PULL_REQUEST,
+        commandId: GITHUB_COMMANDS.LINK_SESSION_PULL_REQUEST,
         controller: linkChosenSessionPullRequest,
         getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
         requestSchema: LinkSessionPullRequestRequestDtoSchema
       });
       yield* registerCommandMiddleware.registerCommand({
-        commandId: GITHUB_CLI_COMMANDS.SIGN_IN,
-        controller: signInToGitHubCliFromNotice,
+        commandId: GITHUB_COMMANDS.SIGN_IN,
+        controller: signInToGitHubFromNotice,
         getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
         requestSchema: Schema.Void
       });
       yield* registerCommandMiddleware.registerCommand({
-        commandId: GITHUB_CLI_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
+        commandId: GITHUB_COMMANDS.UNLINK_SESSION_PULL_REQUEST,
         controller: unlinkChosenSessionPullRequest,
         getCommandErrorMessage: pullRequestErrorMessage.getPullRequestCommandErrorMessage,
         requestSchema: UnlinkSessionPullRequestRequestDtoSchema
@@ -92,9 +92,9 @@ export class PullRequestController extends Context.Service<PullRequestController
         linkChosenSessionPullRequest,
         listSessionPullRequestsForSessionsView,
         openChosenSessionPullRequest,
-        signInToGitHubCliFromNotice: signInToGitHubCliFromNotice(),
+        signInToGitHubFromNotice: signInToGitHubFromNotice(),
         unlinkChosenSessionPullRequest,
-        watchGitHubCliSignedOutForGitHubCliNoticesView: watchGitHubCliSignedOutForGitHubCliNoticesView()
+        watchGitHubSignedOutForGitHubNoticesView: watchGitHubSignedOutForGitHubNoticesView()
       };
     })
   }
