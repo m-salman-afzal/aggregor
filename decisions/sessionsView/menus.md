@@ -79,35 +79,38 @@ The Sessions view's buttons and menus, on its lists and its rows, and the questi
   Rename, Remove and New Session in a project could be reached from no row; the menu that came back was a long column of
   items, the everyday ones mixed in with the git ones.
 - **Decision:** a session's and a project's row shows its buttons and a … button over its end while it is hovered or
-  focused, or while its menu is open; right-clicking it opens the same menu. A session's button is Archive, or Unarchive
-  in the Archive; a project in the Sessions list has + for New Session. A list's header shows its buttons always. A
-  session's menu opens on one row of Rename and Session ID (which copies it) side by side, each with its label, short so
-  the menu stays narrow; then, each set apart by a separator, its pull request items, its branch and worktree items
-  (Rename Branch…, Change Working Tree…, Unlink Worktree) and Discard Comments; and ends on one row of icon buttons:
-  Move Up, Move Down, Stop Agent and Remove. A project's menu in the Sessions list holds Project Settings… and Import
-  Sessions…, then Archive Sessions, and ends on the same row: Move Up, Move Down, Stop Agents and Remove Project. An
-  icon button names itself in the tooltip VS Code's webview draws for its `title`. A button in that row that doesn't
-  apply (no way to move, no agent running, sessions still loading, a project from the workspace's folders) shows
-  disabled rather than gone, so each keeps its place and Remove is always in the corner; a disabled one shows no
-  tooltip. Remove and Remove Project stay red. A menu keeps no room for a scrollbar until it scrolls, so its separators
-  reach both edges and its sides match. Each runs its command on the row's session id or project path. The buttons sit
-  over the row's end on the hover colour, so showing them changes no row's size, and a right-click is what the tree
-  offered.
+  focused, or while its menu is open; a session's sit over its first line's end, so its second line stays in view.
+  Right-clicking a row opens the same menu. A session's button is Archive, or Unarchive in the Archive; a project in the
+  Sessions list has + for New Session. A list's header shows its buttons always. A session's menu opens on one row of
+  Rename and Session ID (which copies it) side by side, each with its label, short so the menu stays narrow; then, each
+  set apart by a separator, its pull request items, its branch and worktree items (Rename Branch…, Change Working Tree…,
+  Unlink Worktree) and Discard Comments; and ends on one row of icon buttons: Move Up, Move Down, Stop Agent and Remove.
+  A project's menu in the Sessions list holds Project Settings… and Import Sessions…, then Archive Sessions, and ends on
+  the same row: Move Up, Move Down, Stop Agents and Remove Project. An icon button names itself in the tooltip VS Code's
+  webview draws for its `title`. A button in that row that doesn't apply (no way to move, no agent running, sessions
+  still loading, a project from the workspace's folders) shows disabled rather than gone, so each keeps its place and
+  Remove is always in the corner; a disabled one shows no tooltip. Remove and Remove Project stay red. A menu keeps no
+  room for a scrollbar until it scrolls, so its separators reach both edges and its sides match. Each runs its command
+  on the row's session id or project path. The buttons sit over the row's end on the hover colour, so showing them
+  changes no row's size, and a right-click is what the tree offered.
 - **Solution:** shadcn's dropdown and context menus on Base UI, in `@pkg/ui`; Base UI builds its context menu from its
   menu's parts, so `actionMenuItems.tsx` draws the items for both, each through `actionMenuItem.tsx`. The webview picks
   the items from the row's DTO (`sessionRow.utils.ts`, `projectGroup.utils.ts`); every item is a `ROW_ACTIONS` constant
   with its command, label and lucide icon, and the items made for a row of buttons name it (`menuLayout`): a group whose
   items all name the same one draws as that row (`MENU_GROUP_LAYOUTS`), any other as a list. `markActionAvailability`
-  marks a button that doesn't apply as `isDisabled`. `rowActions.constant.ts` holds the two ways the buttons sit and
-  each layout's classes. Keyboard access beyond Tab and the menus' own keys comes with drag and drop.
+  marks a button that doesn't apply as `isDisabled`. `rowActions.constant.ts` holds the three ways the buttons sit
+  (always shown, over the row's end, over a session's first line's end, which `RowActions` takes as
+  `isActionBarOnTitleLine`) and each layout's classes. Keyboard access beyond Tab and the menus' own keys comes with
+  drag and drop.
 - **Alternatives considered:** the menu as the tree's groups, a column of up to ten items with Move as one row of two
   arrows, the decision before this one; a labelled row for the icon buttons too, which doesn't fit four labels; hiding a
   button that doesn't apply, as the menu did, which moves the rest under the pointer; shadcn's Tooltip on Base UI,
   styled and immediate, a component more for what `title` already shows; the icon row on the session's menu only;
   Discard Comments in the icon row, a destructive action without its label; Move Up and Move Down as two menu items,
   which took two rows for one idea; the buttons in line after the row's text, which grew the row while hovered; buttons
-  always shown, which crowd every row; Archive inside the … menu, a click more for the commonest action; the menus'
-  items sent by the host, which would move the view's drawing into the extension.
+  always shown, which crowd every row; a session's buttons over both its lines, which hid its second line's end; Archive
+  inside the … menu, a click more for the commonest action; the menus' items sent by the host, which would move the
+  view's drawing into the extension.
 
 ## Copy Session ID copies the agent's own id for the conversation, in the webview
 

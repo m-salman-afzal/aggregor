@@ -1,5 +1,5 @@
 import {APPEARANCE} from "@/modules/sessions/sessions.constant.ts";
-import {GITHUB_CLI_COMMANDS} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {GITHUB_COMMANDS} from "@pkg/constants/src/gitHub.constant.ts";
 import {SESSION_ALERTS_VIEW_GESTURES} from "@pkg/constants/src/sessionAlert.constant.ts";
 import {SESSION_LISTS, SESSIONS_WEBVIEW_MESSAGE_TAGS} from "@pkg/constants/src/sessionsView.constant.ts";
 
@@ -94,7 +94,7 @@ export const raiseSessionAlert = (sessionAlertNotification: SessionAlertNotifica
 
 export const openSessionBranchPullRequest = (sessionId: string, sessionBranch: SessionBranchDto) => {
   runCommandOnHost(
-    GITHUB_CLI_COMMANDS.OPEN_SESSION_PULL_REQUEST,
+    GITHUB_COMMANDS.OPEN_SESSION_PULL_REQUEST,
     sessionBranch.isCheckedOut ? {sessionId} : {branchName: sessionBranch.branchName, sessionId}
   );
 };

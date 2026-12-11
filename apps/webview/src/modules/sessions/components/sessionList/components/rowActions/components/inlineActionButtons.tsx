@@ -26,6 +26,6 @@ export const InlineActionButtons = (props: InlineActionButtonsProps) =>
       size="icon-xs"
       title={rowAction.label}
       variant="soft">
-      <rowAction.icon aria-hidden className={ACTION_ICON} />
+      <rowAction.icon aria-hidden className={cn(ACTION_ICON, rowAction.iconPressMotion)} />
     </Button>
   ));

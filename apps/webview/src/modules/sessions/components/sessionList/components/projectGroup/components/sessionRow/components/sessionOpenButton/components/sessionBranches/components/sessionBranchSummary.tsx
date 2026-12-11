@@ -15,9 +15,6 @@ export const SessionBranchSummary = (props: SessionBranchSummaryProps) => (
     {props.sessionListItem.pullRequest !== undefined && (
       <SessionPullRequest pullRequest={props.sessionListItem.pullRequest} />
     )}
-    {props.sessionListItem.diffStats !== undefined && props.sessionListItem.diffStats.changedFileCount > 0 && (
-      <SessionDiffStats diffStats={props.sessionListItem.diffStats} />
-    )}
     {props.sessionListItem.branchName !== undefined && (
       <span className="flex min-w-0 items-center gap-1" title={props.sessionListItem.branchName}>
         <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />
@@ -29,6 +26,9 @@ export const SessionBranchSummary = (props: SessionBranchSummaryProps) => (
         {props.sessionListItem.branchName === undefined && <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />}
         {SESSION_ROW_LABELS.OTHER_BRANCH_COUNT(props.sessionListItem.branches.length - 1)}
       </span>
+    )}
+    {props.sessionListItem.diffStats !== undefined && props.sessionListItem.diffStats.changedFileCount > 0 && (
+      <SessionDiffStats diffStats={props.sessionListItem.diffStats} />
     )}
   </span>
 );

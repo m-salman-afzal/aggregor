@@ -1,7 +1,7 @@
 import {SessionDropdown} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionDropdown/sessionDropdown.tsx";
 import {SessionDropdownToggle} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionDropdownToggle.tsx";
 import {SessionOpenButton} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/sessionOpenButton.tsx";
-import {useSessionRow} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/sessionRow.hook.ts";
+import {useSessionRow} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/hooks/sessionRow.hook.ts";
 import {RowActions} from "@/modules/sessions/components/sessionList/components/rowActions/rowActions.tsx";
 import {Collapsible} from "@pkg/ui/src/components/base/collapsible.tsx";
 
@@ -20,7 +20,8 @@ export const SessionRow = (props: SessionRowProps) => {
         actionGroups={sessionRowView.actionGroups}
         className={sessionRowView.rowClassName}
         commandArgument={sessionRowView.commandArgument}
-        inlineActions={sessionRowView.inlineActions}>
+        inlineActions={sessionRowView.inlineActions}
+        isActionBarOnTitleLine>
         {sessionRowView.hasDropdown && <SessionDropdownToggle />}
         <SessionOpenButton sessionRow={props.sessionRow} />
       </RowActions>

@@ -19,8 +19,17 @@ export const SessionDiffStatsDtoSchema = Schema.Struct({
 
 export type SessionDiffStatsDto = typeof SessionDiffStatsDtoSchema.Type;
 
+export const SessionPullRequestStackDtoSchema = Schema.Struct({
+  number: Schema.Int,
+  position: Schema.Int,
+  size: Schema.Int
+});
+
+export type SessionPullRequestStackDto = typeof SessionPullRequestStackDtoSchema.Type;
+
 export const SessionPullRequestDtoSchema = Schema.Struct({
   number: Schema.Int,
+  stack: Schema.optional(SessionPullRequestStackDtoSchema),
   state: PullRequestStateValueObjectSchema,
   title: Schema.String
 });
@@ -36,6 +45,16 @@ export const SessionBranchDtoSchema = Schema.Struct({
 });
 
 export type SessionBranchDto = typeof SessionBranchDtoSchema.Type;
+
+export const SessionReviewCommentDtoSchema = Schema.Struct({
+  endLine: Schema.Int,
+  relativeFilePath: Schema.String,
+  reviewCommentId: EntityIdValueObjectSchema,
+  startLine: Schema.Int,
+  textPreview: Schema.String
+});
+
+export type SessionReviewCommentDto = typeof SessionReviewCommentDtoSchema.Type;
 
 export const SessionTaskDtoSchema = Schema.Struct({
   displayName: Schema.String,
@@ -62,7 +81,7 @@ export const SessionListItemDtoSchema = Schema.Struct({
   isArchived: Schema.Boolean,
   isPullRequestLinked: Schema.Boolean,
   name: Schema.String,
-  pendingReviewCommentCount: Schema.Int,
+  pendingReviewComments: Schema.Array(SessionReviewCommentDtoSchema),
   projectName: Schema.String,
   projectPath: ProjectPathValueObjectSchema,
   pullRequest: Schema.optional(SessionPullRequestDtoSchema),

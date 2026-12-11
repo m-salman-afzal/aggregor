@@ -1,5 +1,6 @@
 import {useState} from "react";
 
+import {groupSessionBranchesByStack} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/sessionBranches.utils.ts";
 import {openSessionBranchPullRequest} from "@/modules/sessions/sessions.service.ts";
 
 import type {SessionBranchDto, SessionListItemDto} from "@/dtos/session.dto.ts";
@@ -16,6 +17,7 @@ export const useSessionBranches = (props: UseSessionBranchesProps) => {
   };
 
   return {
+    branchListEntries: groupSessionBranchesByStack(props.sessionListItem.branches),
     hasBranchList:
       props.sessionListItem.branches.length > 1 ||
       props.sessionListItem.branches.some(

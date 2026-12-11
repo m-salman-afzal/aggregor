@@ -33,18 +33,39 @@ The Source Control button that writes a commit message.
   git refuses (rejected, offline, not signed in) leaves the commit in place and says the push failed: nothing is pulled
   and nothing is forced.
 - **Solution:** `CommitMessageService.commitAsSettingsSay` calls `IGitInfraService.commit` and then its new `push`, and
-  annotates its span with the two settings. The adapter pushes through the Git extension's API (`repository.push`), as
-  it commits, so VS Code's credential helper answers and a failure is a `PushFailedError` on `GitInfraService.push`'s
-  span, with its own message. The Git extension's API commits with `postCommitCommand: null`, so VS Code's own
-  `git.postCommitCommand` never runs after a commit of ours, and this push is the only one. Publishing a worktree's
-  branch gives it an upstream, and the title sync renames only a branch never pushed (see
-  [worktrees.md](sessions/worktrees.md)), so a commit made before the agent's first title keeps the branch's first name.
+  annotates its span with the two settings. The adapter pushes with the git on `PATH`, as it commits (see "The commit
+  button commits and pushes with the git on PATH"), and a failure is a `PushFailedError` on `GitInfraService.push`'s
+  span, whose message quotes git's. VS Code's own `git.postCommitCommand` runs only after a commit made in Source
+  Control, never after one of ours, so this push is the only one. Publishing a worktree's branch gives it an upstream,
+  and the title sync renames only a branch never pushed (see [worktrees.md](sessions/worktrees.md)), so a commit made
+  before the agent's first title keeps the branch's first name.
 - **Alternatives considered:** one setting with three values (message only, commit, commit and push), which rules out
   auto push without auto commit but is not the second switch asked for; leaving the push to VS Code's
-  `git.postCommitCommand`, which the Git extension's API never runs; `git push` from a shell, which has no way to answer
-  a credential prompt (`GIT_COMMAND.ENVIRONMENT` makes the git command line fail instead); failing on a branch with no
-  upstream, which every new worktree's first commit would hit; an error for a repository with no remote, shown on every
-  commit of a local-only repository.
+  `git.postCommitCommand`, which runs only after a commit made in Source Control; pushing through the Git extension's
+  `repository.push`, built first, whose credential helper answered a password prompt but which reached only repositories
+  open in Source Control; failing on a branch with no upstream, which every new worktree's first commit would hit; an
+  error for a repository with no remote, shown on every commit of a local-only repository.
+
+## The commit button commits and pushes with the git on PATH
+
+- **Problem:** the staged diff, the commit and the push went through VS Code's Git extension API, which runs them on the
+  extension's own state: it reaches only a repository opened in Source Control, and a failure said only to check the Git
+  output.
+- **Decision:** the staged diff, the commit and the push run the `git` on the user's `PATH`. Almost every user already
+  has git, and the command line does what their terminal does, with the same hooks, config and credentials. Only putting
+  the message in Source Control's input and opening a folder there stay on the Git extension, which alone reaches them.
+- **Solution:** `GitInfraService` (`infrastructure/services/git/git.infraService.ts`, behind `IGitInfraService`) runs
+  `git -C <folder>` through `ChildProcessSpawner`: `git diff --cached`, whose empty output is `NothingStagedError`;
+  `git commit --file -` with the message on stdin; and `git push`, or for a branch with no upstream
+  `git push --set-upstream <remote> <branch>`. Every run has `GIT_TERMINAL_PROMPT=0`, so a remote that needs a password
+  the user's credential helper does not hold fails at once instead of waiting on a prompt nobody sees. A git that exits
+  non-zero fails with its trimmed stderr, which the error message quotes, and each run's span carries its exit code and
+  stderr. `SourceControlInfraService` (`infrastructure/services/vscode/sourceControl.infraService.ts`, behind
+  `ISourceControlInfraService`) keeps `setCommitMessageInput` and `openInSourceControl`. A commit on the command line
+  leaves Source Control's input as it was, so the button empties it after its commit, as the extension's commit did.
+- **Alternatives considered:** the Git extension's `diff(true)`, `commit` and `push`, built first: they need the
+  repository open in Source Control and the extension active and enabled, and add the extension's own commit options;
+  simple-git or isomorphic-git, a dependency for three commands.
 
 ## Wait for the git extension before reading its API
 

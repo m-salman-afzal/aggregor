@@ -17,10 +17,10 @@ heading there. Update this file in the same commit as a change that adds, remove
   `comments.createCommentController` with a commenting range provider, the manifest's `comments/*` menus and its
   `configurationDefaults` for `comments.openView` and two comment colours, for review comments, a log
   `createOutputChannel` for the trace, `workspace.updateWorkspaceFolders` (only for a window without a saved workspace
-  file), `openTextDocument`, `applyEdit` and `TextDocument.save`, and the `vscode.openFolder`,
-  `workbench.action.reloadWindow`, `workbench.action.pinEditor`, `workbench.trust.manage` and
-  `workbench.action.focusActiveEditorGroup` commands. `packages/vscode` holds `VsCodeApi`, the one runtime `vscode`
-  import.
+  file), `openTextDocument`, `showTextDocument` with a `selection`, `applyEdit` and `TextDocument.save`, and the
+  `vscode.openFolder`, `workbench.action.reloadWindow`, `workbench.action.pinEditor`, `workbench.trust.manage`,
+  `workbench.action.focusActiveEditorGroup` and `workbench.action.focusCommentOnCurrentLine` (which expands the review
+  comment under the cursor) commands. `packages/vscode` holds `VsCodeApi`, the one runtime `vscode` import.
 - **Why:** terminals, trees, Source Control and diffs already exist in VS Code, through stable APIs only.
 - **Alternatives:** "Agents run in their own terminal UIs": an ACP client with a webview chat UI; VS Code's chat
   sessions API, a proposed API. "Every session's agent runs in tmux": tabs drawn as `Pseudoterminal`s over one tmux
@@ -31,7 +31,7 @@ heading there. Update this file in the same commit as a change that adds, remove
 
 - **What it is:** a terminal multiplexer whose sessions keep running with no client attached.
 - **What we use:** tmux 3.2 or newer from `PATH`; without it a notice at start, and a failed start, offer Install, which
-  runs the system package manager in a terminal (see "Missing tmux and gh install with one command"). The calls live in
+  runs the system package manager in a terminal (see "Missing tmux installs with one command"). The calls live in
   `infrastructure/services/tmux/` (`tmuxServer.utils.ts` runs them, `sessionAgent.utils.ts` and `folderShell.utils.ts`
   say what each is for), with names in `packages/constants/src/tmux.constant.ts`:
   - `tmux -V` before each start.
@@ -213,43 +213,52 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### VS Code's Git extension
 
 - **What it is:** VS Code's built-in Git extension, `vscode.git`, and its API.
-- **What we use:** `activate()`, then `getAPI(1)`: `getRepository`, `state.indexChanges`, `diff(true)` for the staged
-  diff, `inputBox.value`, `commit`, `state.HEAD` and `state.remotes` to find where a push goes, `push` and `status()`
-  (`infrastructure/services/vscode/git.infraService.ts`). Its types are `packages/typings/src/git.d.ts`, fetched by
-  `pnpm --filter=@pkg/typings sync:git-types`. Agents get its credential helper through tmux's `update-environment`.
-- **Why:** "Review agent edits with git": Source Control and its diffs already exist.
-- **Alternatives:** Not weighed in `decisions/`.
-  - Other options: the `git` CLI, simple-git, or isomorphic-git.
+- **What we use:** `activate()`, then `getAPI(1)`: `getRepository` and `inputBox.value` to put a written commit message
+  in Source Control's input, and `openRepository` and `status()` to show a session's folder there
+  (`infrastructure/services/vscode/sourceControl.infraService.ts`). Its types are `packages/typings/src/git.d.ts`,
+  fetched by `pnpm --filter=@pkg/typings sync:git-types`. Agents get its credential helper through tmux's
+  `update-environment`.
+- **Why:** "Review agent edits with git": Source Control and its diffs already exist, and only the Git extension reaches
+  its input box.
+- **Alternatives:** "The commit button commits and pushes with the git on PATH" in `decisions/commitMessage.md`: the
+  extension's `diff(true)`, `commit` and `push`.
+  - Other options: simple-git, or isomorphic-git.
 
 ### The git command line
 
 - **What it is:** git itself, the `git` the user has on `PATH`.
-- **What we use:** `git worktree add`, `list --porcelain`, `remove` and `prune`, `git rev-parse --verify` for a free
-  branch name, `git ls-files --others --ignored` for the files a new worktree gets, `git status --porcelain` for a
-  worktree's changes, and for cleanup `git for-each-ref` (each `aggregor/*` branch's upstream and worktree),
-  `git remote prune origin`, `git symbolic-ref refs/remotes/origin/HEAD` for the base branch,
-  `git merge-base --is-ancestor` and `git branch -D`, and for a worktree session's row `git merge-base`,
-  `git diff --numstat` and `git ls-files --others --exclude-standard`
-  (`infrastructure/services/git/worktree.infraService.ts`); `git config --get http.proxy` for the proxy gh runs with
-  (`infrastructure/services/gitHubCli/gitHubCli.infraService.ts`).
+- **What we use:** for the commit message button `git diff --cached`, `git commit --file -`, and `git push`, or for a
+  branch with no upstream (`git rev-parse @{upstream}`) `git remote`, `git symbolic-ref HEAD` and
+  `git push --set-upstream` (`infrastructure/services/git/git.infraService.ts`); `git worktree add`, `list --porcelain`,
+  `remove` and `prune`, `git rev-parse --verify` for a free branch name, `git ls-files --others --ignored` for the files
+  a new worktree gets, `git status --porcelain` for a worktree's changes, and for cleanup `git for-each-ref` (each
+  `aggregor/*` branch's upstream and worktree), `git remote prune origin`, `git symbolic-ref refs/remotes/origin/HEAD`
+  for the base branch, `git merge-base --is-ancestor` and `git branch -D`, and for a worktree session's row
+  `git merge-base`, `git diff --numstat` and `git ls-files --others --exclude-standard`
+  (`infrastructure/services/git/worktree.infraService.ts`); `git config --get-regexp '^remote\.(upstream|origin)\.url$'`
+  for a folder's GitHub repository and `git config --get-urlmatch http.proxy ‹repository URL›` for the proxy GitHub's
+  API goes through (`infrastructure/services/gitHub/gitHub.infraService.ts`).
 - **Why:** the Git extension's API reaches only repositories open in Source Control, and opening each project's would
-  list them all there; the command line works on any project's folder.
+  list them all there; the command line works on any project's folder. A commit and push on it run the user's own hooks,
+  config and credentials, as their terminal does.
 - **Alternatives:** the Git extension's `createWorktree` and `state.worktrees` (see `decisions/sessions/worktrees.md`).
 
-### GitHub CLI
+### GitHub's REST API and VS Code's GitHub sign-in
 
-- **What it is:** GitHub's own command line, `gh`, the one the user has on `PATH`; Aggregor never ships one.
-- **What we use:** `gh pr view ‹branch› --json number,url,state,isDraft,title`, run in a worktree session's folder, for
-  the pull request on its row; its exit code 4 for signed out and its `no pull requests found` for a branch without one;
-  `HTTPS_PROXY`, which it gets from the folder's git `http.proxy`. When it is missing, the notice that checks tmux too
-  runs the system package manager's install command (`brew`, `apt-get`, `dnf`, `pacman`, `zypper` or `apk`) in a
-  terminal; signed out, a notice runs `gh auth login` there
-  (`infrastructure/services/gitHubCli/gitHubCli.infraService.ts`, with gh's JSON read by `gitHubCli.transformer.ts`).
-- **Why:** gh already holds the user's GitHub sign-in, hosts and remotes, so Aggregor asks for no token or scope of its
-  own, as Orca, Crystal, Superset and Vibe Kanban do.
-- **Alternatives:** "A worktree session's row shows its branch's pull request, found with gh" and "A missing or
-  signed-out gh asks once…" in `decisions/sessions/pullRequests.md`: VS Code's GitHub sign-in with our own API calls,
-  and a gh Aggregor downloads itself.
+- **What it is:** GitHub's REST API on `https://api.github.com`, and the GitHub authentication provider built into VS
+  Code, the account in its Accounts menu.
+- **What we use:** `GET /repos/{owner}/{repo}/pulls` (by `head` for a branch's pull request, and the 100 newest for Link
+  Pull Request's dialog) and `GET /repos/{owner}/{repo}/pulls/{pull_number}` for a linked one, at API version
+  `2026-03-10`, reading `number`, `title`, `html_url`, `state`, `draft`, `merged_at`, `created_at`, `head.ref` and
+  `stack`; `authentication.getSession("github", ["repo"])`, silent before each request and with `createIfNone` for Sign
+  In, and `authentication.onDidChangeSessions` to look every pull request up again after a sign-in or sign-out
+  (`infrastructure/services/gitHub/gitHub.infraService.ts`, with the JSON read by `gitHub.transformer.ts`). github.com
+  only.
+- **Why:** "Pull requests come from GitHub's REST API, signed in through VS Code" in
+  `decisions/sessions/pullRequests.md`: nothing to install or sign in to beyond VS Code, an API version Aggregor ships
+  with, and GitHub's stacks, which only the REST API exposes.
+- **Alternatives:** the GitHub CLI, `gh pr view` and `gh pr list` with gh's own sign-in (the earlier decision); a gh
+  Aggregor downloads itself.
 
 ### skills CLI
 
@@ -369,6 +378,31 @@ heading there. Update this file in the same commit as a change that adds, remove
 - **Alternatives:** "The shown project's own settings sync with Aggregor's workspace file": VS Code's settings API, one
   key at a time, which refuses the keys of extensions that aren't installed.
 
+### @octokit/core
+
+- **What it is:** GitHub's minimal JavaScript client for its REST and GraphQL APIs.
+- **What we use:** 7.0.8: `new Octokit({auth, baseUrl, request: {fetch}})` per request and its `request` with a route,
+  its parameters, the `X-GitHub-Api-Version` header and an abort signal for the 15-second timeout; its `RequestError`'s
+  `status`, `message` and `response` tell signed out, not found and a network failure apart
+  (`infrastructure/services/gitHub/gitHub.infraService.ts`, `gitHub.transformer.ts`).
+- **Why:** "Pull requests come from GitHub's REST API, signed in through VS Code": it builds the URLs and reads GitHub's
+  errors for the three calls Aggregor makes, and takes any `fetch`, so the folder's proxy plugs in.
+- **Alternatives:** `@octokit/rest`, a method for every endpoint for three calls; plain `fetch` with our own URL and
+  error handling; the GitHub CLI.
+
+### undici
+
+- **What it is:** Node.js's HTTP client, the one its built-in `fetch` runs on, as its own package.
+- **What we use:** 8.14.1: `ProxyAgent` for an `http://` or `https://` git proxy, `Socks5ProxyAgent` for a `socks5://`,
+  `socks5h://` or `socks://` one, and its own `fetch` with that dispatcher, one per proxy URL
+  (`infrastructure/services/gitHub/gitHub.infraService.ts`). Without a git proxy the extension host's global `fetch` is
+  used.
+- **Why:** "GitHub's API goes through the folder's git proxy" in `decisions/sessions/pullRequests.md`: it reaches GitHub
+  the way git does in that folder, SOCKS5 included, which Node's own `fetch` takes no proxy for. Its SOCKS5 agent is
+  experimental and prints a warning once.
+- **Alternatives:** `fetch-socks`, a package for SOCKS on undici that undici 8 now covers; `HTTPS_PROXY` for gh (the
+  earlier decision).
+
 ## Inside the webview
 
 `apps/webview`, which draws the Sessions view inside VS Code's page, and `packages/ui` (`@pkg/ui`), its design system:
@@ -480,10 +514,11 @@ the theme and the base components.
 - **What it is:** a build tool; its library mode bundles with Rolldown.
 - **What we use:** 8.3.6, `apps/extension/vite.config.ts`: `src/extension.ts` into one ES module, `dist/extension.js`,
   for `node24`, with `vscode` and Node's built-in modules external; minified in production, source maps in development.
-  `watch:vite` rebuilds for F5, and `vscode:prepublish` runs `vite build --mode production`, then the webview's build.
-  `apps/webview/vite.config.ts` builds `src/main.tsx` into `apps/extension/dist/webview` (`webview.js`, `webview.css`)
-  with `@vitejs/plugin-react` 6.3.0 and Tailwind's plugin, and serves it on port 5179 for F5, to `vscode-webview:`
-  pages.
+  Its output banner defines `require` from `node:module`'s `createRequire`, since undici is CommonJS and requires Node's
+  built-ins, which an ES module has no `require` for. `watch:vite` rebuilds for F5, and `vscode:prepublish` runs
+  `vite build --mode production`, then the webview's build. `apps/webview/vite.config.ts` builds `src/main.tsx` into
+  `apps/extension/dist/webview` (`webview.js`, `webview.css`) with `@vitejs/plugin-react` 6.3.0 and Tailwind's plugin,
+  and serves it on port 5179 for F5, to `vscode-webview:` pages.
 - **Why:** not recorded; "Vite bundles, vsce packages" records that the extension ships as one bundle, which vsce
   packages with `--no-dependencies`.
 - **Alternatives:** Not weighed in `decisions/`.

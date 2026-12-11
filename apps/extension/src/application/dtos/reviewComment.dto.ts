@@ -53,6 +53,10 @@ export const MoveReviewCommentRequestDtoSchema = Schema.Struct({
 
 export type MoveReviewCommentRequestDto = typeof MoveReviewCommentRequestDtoSchema.Type;
 
+export const RevealReviewCommentRequestDtoSchema = Schema.Struct({reviewCommentId: EntityIdValueObjectSchema});
+
+export type RevealReviewCommentRequestDto = typeof RevealReviewCommentRequestDtoSchema.Type;
+
 export const SendSessionReviewCommentsRequestDtoSchema = Schema.Struct({sessionId: EntityIdValueObjectSchema});
 
 export type SendSessionReviewCommentsRequestDto = typeof SendSessionReviewCommentsRequestDtoSchema.Type;

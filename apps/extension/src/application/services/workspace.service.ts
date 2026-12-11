@@ -1,6 +1,6 @@
 import {Array, Context, Effect, Layer, Result, Stream, SubscriptionRef} from "effect";
 
-import {IGitInfraService} from "@/interfaces/git.infraService.interface.ts";
+import {ISourceControlInfraService} from "@/interfaces/sourceControl.infraService.interface.ts";
 import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
 import {IWorkspaceInfraService} from "@/interfaces/workspace.infraService.interface.ts";
 import {ProjectService} from "@/services/project.service.ts";
@@ -14,7 +14,7 @@ export class WorkspaceService extends Context.Service<WorkspaceService>()(
   "aggregor-app/application/services/workspace.service/WorkspaceService",
   {
     make: Effect.fn("WorkspaceService.make")(function* () {
-      const gitInfraService = yield* IGitInfraService;
+      const sourceControlInfraService = yield* ISourceControlInfraService;
       const terminalInfraService = yield* ITerminalInfraService;
       const workspaceInfraService = yield* IWorkspaceInfraService;
       const projectService = yield* ProjectService;
@@ -44,7 +44,7 @@ export class WorkspaceService extends Context.Service<WorkspaceService>()(
 
           yield* keepWorkspaceFoldersListed(projectListItems, session.workingFolderPath);
           // Opened before the swap closes the old one, so Source Control never shows a workspace with no repository.
-          yield* gitInfraService.openInSourceControl(session.workingFolderPath);
+          yield* sourceControlInfraService.openInSourceControl(session.workingFolderPath);
           yield* workspaceInfraService.showOnlyProjectFolder(session.workingFolderPath, session.id);
         },
         Effect.catchTag("SessionNotFoundError", () => Effect.void),

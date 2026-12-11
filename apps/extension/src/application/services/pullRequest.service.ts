@@ -2,18 +2,13 @@ import {Array, Context, DateTime, Effect, Layer, Match, Ref, Result, Stream} fro
 
 import {ListedPullRequestDtoSchema, SessionPullRequestsDtoSchema} from "@/dtos/pullRequest.dto.ts";
 import {ISessionRepository} from "@/entities/session/session.repository.interface.ts";
-import {IGitHubCliInfraService} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import {IGitHubInfraService} from "@/interfaces/gitHub.infraService.interface.ts";
 import {ISettingsConfig} from "@/interfaces/settings.config.interface.ts";
-import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interface.ts";
 import {BaseService} from "@/services/base.service.ts";
 import {SessionService} from "@/services/session.service.ts";
 import {AGENT_STATUSES} from "@/valueObjects/agentStatus.valueObject.ts";
 import {ENTITY_CHANGE_KINDS} from "@/valueObjects/entityChangeKind.valueObject.ts";
-import {
-  GITHUB_CLI,
-  PULL_REQUEST_LIST_PROBLEMS,
-  PULL_REQUEST_OPEN_PLACES
-} from "@pkg/constants/src/gitHubCli.constant.ts";
+import {PULL_REQUEST_LIST_PROBLEMS, PULL_REQUEST_REFERENCE_TAGS} from "@pkg/constants/src/gitHub.constant.ts";
 
 import type {
   LinkSessionPullRequestRequestDto,
@@ -22,7 +17,7 @@ import type {
   UnlinkSessionPullRequestRequestDto
 } from "@/dtos/pullRequest.dto.ts";
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
-import type {PullRequestLookup} from "@/interfaces/gitHubCli.infraService.interface.ts";
+import type {PullRequestLookup} from "@/interfaces/gitHub.infraService.interface.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
 
 export class PullRequestService extends Context.Service<PullRequestService>()(
@@ -30,9 +25,8 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
   {
     make: Effect.fn("PullRequestService.make")(function* () {
       const sessionRepository = yield* ISessionRepository;
-      const gitHubCliInfraService = yield* IGitHubCliInfraService;
+      const gitHubInfraService = yield* IGitHubInfraService;
       const settingsConfig = yield* ISettingsConfig;
-      const terminalInfraService = yield* ITerminalInfraService;
       const sessionService = yield* SessionService;
       const baseService = yield* BaseService;
       const sessionBaseService = yield* baseService.makeForRepository(sessionRepository);
@@ -44,14 +38,14 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
         const pullRequestLookup: PullRequestLookup =
           request.branchName === undefined
             ? yield* sessionService.findSessionPullRequestLookup(session)
-            : {folderPath: session.workingFolderPath, pullRequestReference: request.branchName};
-        const pullRequest = yield* gitHubCliInfraService.findPullRequest(pullRequestLookup);
+            : {
+                folderPath: session.workingFolderPath,
+                pullRequestReference: {_tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME, branchName: request.branchName}
+              };
+        const pullRequest = yield* gitHubInfraService.findPullRequest(pullRequestLookup);
         const pullRequestSettings = yield* settingsConfig.readPullRequestSettings;
-        yield* Effect.annotateCurrentSpan({openPullRequestIn: pullRequestSettings.openPullRequestIn});
 
-        yield* pullRequestSettings.openPullRequestIn === PULL_REQUEST_OPEN_PLACES.VS_CODE
-          ? gitHubCliInfraService.openPullRequestInVsCode(pullRequest)
-          : gitHubCliInfraService.openPullRequestInBrowser(pullRequest);
+        yield* gitHubInfraService.openPullRequest(pullRequest, pullRequestSettings.openPullRequestIn);
       });
 
       const linkSessionPullRequest = Effect.fn("PullRequestService.linkSessionPullRequest")(
@@ -73,14 +67,14 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
       ) {
         const session = yield* sessionService.findSession(request.sessionId);
         const listedPullRequestsResult = yield* Effect.result(
-          gitHubCliInfraService.listPullRequests(session.workingFolderPath)
+          gitHubInfraService.listPullRequests(session.workingFolderPath)
         );
 
         return Result.match(listedPullRequestsResult, {
           onFailure: (listError) =>
             SessionPullRequestsDtoSchema.make({
               listProblem: Match.valueTags(listError, {
-                GitHubCliSignedOutError: () => PULL_REQUEST_LIST_PROBLEMS.SIGNED_OUT,
+                GitHubSignedOutError: () => PULL_REQUEST_LIST_PROBLEMS.SIGNED_OUT,
                 PullRequestListFailedError: () => PULL_REQUEST_LIST_PROBLEMS.FAILED
               }),
               pullRequests: [],
@@ -96,12 +90,12 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
         });
       });
 
-      const signInToGitHubCli = Effect.fn("PullRequestService.signInToGitHubCli")(function* () {
-        yield* terminalInfraService.openSetupTerminal(GITHUB_CLI.SIGN_IN_COMMAND_LINE);
+      const signInToGitHub = Effect.fn("PullRequestService.signInToGitHub")(function* () {
+        yield* gitHubInfraService.signInToGitHub;
       });
 
-      const watchGitHubCliSignedOut = Effect.fn("PullRequestService.watchGitHubCliSignedOut")(function* () {
-        return Stream.as(gitHubCliInfraService.gitHubCliSignedOutProblems, undefined);
+      const watchGitHubSignedOut = Effect.fn("PullRequestService.watchGitHubSignedOut")(function* () {
+        return Stream.as(gitHubInfraService.gitHubSignedOutProblems, undefined);
       });
 
       const refreshSessionPullRequest = Effect.fn("PullRequestService.refreshSessionPullRequest")(function* (
@@ -111,7 +105,7 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
 
         yield* Effect.forEach(
           pullRequestLookups,
-          (pullRequestLookup) => gitHubCliInfraService.refreshPullRequest(pullRequestLookup),
+          (pullRequestLookup) => gitHubInfraService.refreshPullRequest(pullRequestLookup),
           {concurrency: "unbounded"}
         );
       });
@@ -162,10 +156,10 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
         linkSessionPullRequest,
         listSessionPullRequests,
         openSessionPullRequest,
-        signInToGitHubCli: signInToGitHubCli(),
+        signInToGitHub: signInToGitHub(),
         startPullRequestRefreshOnTurnEnd: startPullRequestRefreshOnTurnEnd(),
         unlinkSessionPullRequest,
-        watchGitHubCliSignedOut: watchGitHubCliSignedOut()
+        watchGitHubSignedOut: watchGitHubSignedOut()
       };
     })
   }

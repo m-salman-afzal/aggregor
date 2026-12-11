@@ -5,9 +5,9 @@ import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import type {Effect} from "effect";
 
 import type {AggregorSettingsDto} from "@/dtos/settings.dto.ts";
+import type {PullRequestOpenPlace} from "@/interfaces/gitHub.infraService.interface.ts";
 import type {AgentIdValueObject} from "@/valueObjects/agentId.valueObject.ts";
 import type {AgentStatusValueObject} from "@/valueObjects/agentStatus.valueObject.ts";
-import type {PULL_REQUEST_OPEN_PLACES} from "@pkg/constants/src/gitHubCli.constant.ts";
 import type {SESSION_OPEN_PLACES} from "@pkg/constants/src/terminal.constant.ts";
 
 export interface AlertSettings {
@@ -23,7 +23,7 @@ export interface SessionSettings {
 }
 
 export interface PullRequestSettings {
-  readonly openPullRequestIn: (typeof PULL_REQUEST_OPEN_PLACES)[keyof typeof PULL_REQUEST_OPEN_PLACES];
+  readonly openPullRequestIn: PullRequestOpenPlace;
 }
 
 export interface Settings {

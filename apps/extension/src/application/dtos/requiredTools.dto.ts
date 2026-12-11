@@ -4,7 +4,7 @@ import {REQUIRED_TOOLS} from "@pkg/constants/src/requiredTools.constant.ts";
 
 export const MissingToolDtoSchema = Schema.Struct({
   foundVersion: Schema.optional(Schema.String),
-  toolName: Schema.Literals([REQUIRED_TOOLS.GITHUB_CLI, REQUIRED_TOOLS.TMUX])
+  toolName: Schema.Literals([REQUIRED_TOOLS.TMUX])
 });
 
 export type MissingToolDto = typeof MissingToolDtoSchema.Type;

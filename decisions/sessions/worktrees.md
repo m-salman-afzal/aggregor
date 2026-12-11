@@ -61,14 +61,14 @@ Where a session works: its project's root, or a git worktree of its own.
   it, then each local branch) and a **Remote** tab (origin's branches, labelled `origin/<name>`), so which side a branch
   is on shows at a glance, and the chosen one keeps its `origin/` in the closed dropdown; search filters the open tab,
   and the dropdown opens on the tab holding the chosen branch. The branches show at once as of the last fetch, so the
-  dialog never waits on the network; `git fetch --prune origin` runs behind them, a spinner on the Remote tab says so,
-  and the list is drawn again when it ends. A fetch that fails or passes 30 s (offline, signed out, a slow origin) only
-  leaves the list as it was; git is never left waiting on a credential prompt. Creating the session fetches the chosen
-  branch from origin first (at most 10 s), so work starts on everything the base branch has: a remote branch starts from
-  its fetched copy, and a local one from origin's copy when the local branch has nothing origin lacks, else from the
-  local branch, so unpushed commits are never dropped; a local branch origin doesn't have starts as it is. Local
-  branches are never written. A fetch that fails starts from what the machine has and says so in a warning naming the
-  branch. Current commit starts from `HEAD` as it is. The worktree gets its own branch either way, starting at that
+  dialog never waits on the network; `git fetch --prune origin` runs behind them, the Remote tab's label shimmers
+  meanwhile, and the list is drawn again when it ends. A fetch that fails or passes 30 s (offline, signed out, a slow
+  origin) only leaves the list as it was; git is never left waiting on a credential prompt. Creating the session fetches
+  the chosen branch from origin first (at most 10 s), so work starts on everything the base branch has: a remote branch
+  starts from its fetched copy, and a local one from origin's copy when the local branch has nothing origin lacks, else
+  from the local branch, so unpushed commits are never dropped; a local branch origin doesn't have starts as it is.
+  Local branches are never written. A fetch that fails starts from what the machine has and says so in a warning naming
+  the branch. Current commit starts from `HEAD` as it is. The worktree gets its own branch either way, starting at that
   point, with no upstream, so a pull or push in it never reaches the base branch; its diff stats count from that point
   (`baseBranchName`). From always opens on Current commit. It is named after the session's default name: "jsTester #3"
   works in `jstester-3`, on `aggregor/jstester-3`; a name taken as a branch or a folder gets `-2`, `-3` and so on. It
@@ -173,8 +173,8 @@ Where a session works: its project's root, or a git worktree of its own.
   Clean Up base branch is never one. Every git project's row in the Sessions list shows its broom button, beside New
   Session, whatever it holds, so the user checks or cleans when they choose, and no project's draw reads its leftovers.
   The button opens a dialog that lists them at once from the local refs, then prunes origin (`gdrb`'s step, at most 10
-  seconds) and lists them again, a spinner saying so meanwhile; ticks start over with the pruned list. It counts a
-  branch as merged when its upstream is gone or its last commit is in the project's Clean Up base branch, a project
+  seconds) and lists them again, its note's text shimmering meanwhile; ticks start over with the pruned list. It counts
+  a branch as merged when its upstream is gone or its last commit is in the project's Clean Up base branch, a project
   setting that is `dev` until changed: origin's copy of it first, else the local one. Merged rows start ticked,
   never-pushed and unmerged ones are listed but not ticked, and a worktree with changes, with its branch, can't be
   ticked. Delete removes the ticked worktrees first, git removing them side by side and the window then switching away

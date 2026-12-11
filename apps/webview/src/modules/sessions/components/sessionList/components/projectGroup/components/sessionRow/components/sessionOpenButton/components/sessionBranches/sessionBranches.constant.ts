@@ -10,3 +10,8 @@ export const PULL_REQUEST_STATE_ICONS = {
   merged: {className: "text-pull-request-merged", PullRequestIcon: GitMergeIcon},
   open: {className: "text-pull-request-open", PullRequestIcon: GitPullRequestIcon}
 } satisfies Record<SessionPullRequestDto["state"], {className: string; PullRequestIcon: LucideIcon}>;
+
+export const SESSION_BRANCH_STACK_LABELS = {
+  HEADER: (stackNumber: number, topPosition: number, stackSize: number) =>
+    `#${stackNumber} · ${topPosition} of ${stackSize}`
+} as const;

@@ -33,12 +33,7 @@ export class RequiredToolsService extends Context.Service<RequiredToolsService>(
       });
 
       const findMissingTools = Effect.fn("RequiredToolsService.findMissingTools")(function* () {
-        const missingTmux = yield* findMissingTmux();
-        const installedCommands = yield* shellCommandInfraService.listInstalledCommands([REQUIRED_TOOLS.GITHUB_CLI]);
-        const missingGitHubCli = installedCommands.has(REQUIRED_TOOLS.GITHUB_CLI)
-          ? []
-          : [MissingToolDtoSchema.make({toolName: REQUIRED_TOOLS.GITHUB_CLI})];
-        const missingTools = [...missingTmux, ...missingGitHubCli];
+        const missingTools = yield* findMissingTmux();
         yield* Effect.annotateCurrentSpan({
           missingTools: Array.map(missingTools, (missingTool) => missingTool.toolName)
         });

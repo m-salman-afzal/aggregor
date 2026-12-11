@@ -1,6 +1,7 @@
 export const VS_CODE_COMMANDS = {
   ALIGN_PANEL_RIGHT: "workbench.action.alignPanelRight",
   FOCUS_ACTIVE_EDITOR_GROUP: "workbench.action.focusActiveEditorGroup",
+  FOCUS_COMMENT_ON_CURRENT_LINE: "workbench.action.focusCommentOnCurrentLine",
   MANAGE_WORKSPACE_TRUST: "workbench.trust.manage",
   OPEN_FOLDER: "vscode.openFolder",
   OPEN_SETTINGS: "workbench.action.openSettings",
