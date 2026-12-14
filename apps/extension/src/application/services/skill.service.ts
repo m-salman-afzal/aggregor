@@ -36,7 +36,8 @@ export class SkillService extends Context.Service<SkillService>()(
 
       // Folders that resolve to one real folder are one skill, which every agent reading any of them loads.
       const mergeSkillFolders = Effect.fn("SkillService.mergeSkillFolders")(function* (
-        skillFolders: readonly SkillFolder[]
+        skillFolders: readonly SkillFolder[],
+        skillUpdateDates: Readonly<Record<string, string>>
       ) {
         const skillFoldersByRealPath = Array.groupBy(skillFolders, (skillFolder) => skillFolder.realFolderPath);
         const skillListItems = Array.map(Record.values(skillFoldersByRealPath), (sameSkillFolders) => {
@@ -49,7 +50,12 @@ export class SkillService extends Context.Service<SkillService>()(
             name: firstSkillFolder.name,
             relativeFilePaths: firstSkillFolder.relativeFilePaths,
             skillFilePath: firstSkillFolder.skillFilePath,
-            skillFolderPath: firstSkillFolder.realFolderPath
+            skillFolderPath: firstSkillFolder.realFolderPath,
+            updatedAt: Record.get(skillUpdateDates, firstSkillFolder.name).pipe(
+              Result.fromOption(() => undefined),
+              Result.getOrElse(() => "")
+            ),
+            version: firstSkillFolder.version
           };
 
           return skillListItem;
@@ -66,7 +72,7 @@ export class SkillService extends Context.Service<SkillService>()(
         const skillGroup: SkillGroupDto = {
           projectName: projectListItem.name,
           projectPath: projectListItem.path,
-          skills: yield* mergeSkillFolders(projectSkillFolders)
+          skills: yield* mergeSkillFolders(projectSkillFolders, {})
         };
 
         return skillGroup;
@@ -75,6 +81,7 @@ export class SkillService extends Context.Service<SkillService>()(
       const listSkills = Effect.fn("SkillService.listSkills")(function* () {
         const agents = yield* agentRepository.findAll;
         const globalSkillFolders = yield* skillInfraService.listGlobalSkillFolders(agents);
+        const skillUpdateDates = yield* skillInfraService.readGlobalSkillUpdateDates;
         const projectListItems = yield* projectService.listProjects;
         const skillGroups = yield* Effect.forEach(
           projectListItems,
@@ -83,7 +90,7 @@ export class SkillService extends Context.Service<SkillService>()(
         );
 
         return {
-          globalSkills: yield* mergeSkillFolders(globalSkillFolders),
+          globalSkills: yield* mergeSkillFolders(globalSkillFolders, skillUpdateDates),
           projectGroups: Array.filter(skillGroups, (skillGroup) => skillGroup.skills.length > 0)
         };
       });

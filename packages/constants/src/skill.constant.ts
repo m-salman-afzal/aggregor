@@ -3,10 +3,14 @@ export const SKILL_COMMANDS = {
 } as const;
 
 export const SKILL_LABELS = {
+  CLI_UPDATED_TOOLTIP: (updatedDateText: string) =>
+    `Its SKILL.md names no version: the skills CLI last installed or updated it on ${updatedDateText}.`,
   EMPTY: "No agent skills found in the agents' global folders or in the listed projects.",
   GLOBAL_GROUP: "Global",
   LOADING: "Looking through each agent's skill folders…",
-  TITLE: "Skills"
+  TITLE: "Skills",
+  VERSION: (skillVersion: string) => `v${skillVersion}`,
+  VERSION_TOOLTIP: (skillVersion: string) => `Version ${skillVersion}, from its SKILL.md.`
 } as const;
 
 export const SKILL_ERRORS = {
@@ -17,9 +21,14 @@ export const SKILL_FILE = {
   FILE_ENTRY_TYPE: "File",
   FILE_NAME: "SKILL.md",
   FOLDER_ENTRY_TYPE: "Directory",
+  FRONTMATTER_END: "\n---",
   HOME_FOLDER_PREFIX: "~/",
+  // The skills CLI keeps no dates in a project's skills-lock.json, only in its global lock.
+  LOCK_FILE_PATH: ".agents/.skill-lock.json",
   SKIPPED_FOLDER_NAMES: [".git", "node_modules"],
-  UNREADABLE_ENTRY_TYPE: "Unreadable"
+  UNREADABLE_ENTRY_TYPE: "Unreadable",
+  // A top-level `version` or one under `metadata`, read from the frontmatter only.
+  VERSION_LINE: /^\s*version:\s*["']?(?<version>\d+(?:\.\d+)*)["']?\s*$/mu
 } as const;
 
 export const AGENT_SKILL_COMMANDS = {
@@ -51,6 +60,5 @@ export const AGENT_SKILL = {
   INSTALL_COMMAND_LINE: "npx skills add m-salman-afzal/aggregor --skill aggregor --global --yes",
   NAME: "aggregor",
   NPX_COMMAND: "npx",
-  UPDATE_COMMAND_LINE: "npx skills update aggregor --global --yes",
-  VERSION_LINE: /^\s+version:\s*["']?(?<version>\d+(?:\.\d+)*)["']?\s*$/mu
+  UPDATE_COMMAND_LINE: "npx skills update aggregor --global --yes"
 } as const;

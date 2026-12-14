@@ -445,8 +445,8 @@ apps/extension/src/
                                            saveDefaultAgentId, saveUserSetting; Settings, SessionSettings,
                                            AlertSettings, SettingSaveFailedError
       skill.infraService.interface.ts      listGlobalSkillFolders, listProjectSkillFolders, openSkillFile,
-                                           readInstalledSkillVersion; SkillFolder, SkillFileNotOpenedError,
-                                           SkillNotInstalledError
+                                           readGlobalSkillUpdateDates, readInstalledSkillVersion; SkillFolder,
+                                           SkillFileNotOpenedError, SkillNotInstalledError
       appVersion.infraService.interface.ts readInstalledVersion, listPublishedVersions, openAppExtensionPage;
                                            PublishedVersionsNotReadError
       whatsNew.infraService.interface.ts   listReleaseNotes, readSeenVersion, saveSeenVersion; ReleaseNotes,

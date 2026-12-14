@@ -1,12 +1,12 @@
 import {homedir} from "node:os";
 
 import {NodeServices} from "@effect/platform-node";
-import {Array, Context, Effect, Layer, Record, Result, String} from "effect";
+import {Array, Context, Effect, Layer, Record, Result, Schema, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 
 import {ISkillInfraService, ISkillInfraServiceErrors} from "@/interfaces/skill.infraService.interface.ts";
-import {AGENT_SKILL, SKILL_FILE} from "@pkg/constants/src/skill.constant.ts";
+import {SKILL_FILE} from "@pkg/constants/src/skill.constant.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 import type {AgentEntity} from "@/entities/agent/agent.entity.ts";
@@ -17,6 +17,12 @@ interface AgentSkillsFolderPath {
   readonly agentId: string;
   readonly skillsFolderPath: string;
 }
+
+const SkillLockJsonSchema = Schema.fromJsonString(
+  Schema.Struct({
+    skills: Schema.Record(Schema.String, Schema.Struct({updatedAt: Schema.optional(Schema.String)}))
+  })
+);
 
 export class SkillInfraService extends Context.Service<SkillInfraService>()(
   "aggregor-app/infrastructure/services/os/skill.infraService/SkillInfraService",
@@ -89,6 +95,19 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         return [...relativeFilePaths, ...Array.flatten(subfolderFilePaths)];
       });
 
+      const readSkillFileVersion = Effect.fn("SkillInfraService.readSkillFileVersion")(function* (
+        skillFilePath: string
+      ) {
+        yield* Effect.annotateCurrentSpan({skillFilePath});
+        const skillText = yield* Effect.orElseSucceed(fileSystem.readFileString(skillFilePath), () => "");
+        const frontmatterText = Array.headNonEmpty(String.split(SKILL_FILE.FRONTMATTER_END)(skillText));
+        const versionMatch = Result.fromOption(String.match(SKILL_FILE.VERSION_LINE)(frontmatterText), () => undefined);
+        if (Result.isFailure(versionMatch) || versionMatch.success.groups === undefined) return "";
+        const skillVersion = versionMatch.success.groups.version;
+
+        return skillVersion === undefined ? "" : skillVersion;
+      });
+
       const readSkillFolder = Effect.fn("SkillInfraService.readSkillFolder")(
         function* (skillFolderPath: string, agentIds: readonly string[]) {
           yield* Effect.annotateCurrentSpan({skillFolderPath});
@@ -99,7 +118,8 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
             name: path.basename(skillFolderPath),
             realFolderPath,
             relativeFilePaths: yield* listFolderFiles(realFolderPath, ""),
-            skillFilePath
+            skillFilePath,
+            version: yield* readSkillFileVersion(skillFilePath)
           };
 
           return [skillFolder];
@@ -210,18 +230,6 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         });
       });
 
-      const readSkillFileVersion = Effect.fn("SkillInfraService.readSkillFileVersion")(function* (
-        skillFilePath: string
-      ) {
-        yield* Effect.annotateCurrentSpan({skillFilePath});
-        const skillText = yield* Effect.orElseSucceed(fileSystem.readFileString(skillFilePath), () => "");
-        const versionMatch = Result.fromOption(String.match(AGENT_SKILL.VERSION_LINE)(skillText), () => undefined);
-        if (Result.isFailure(versionMatch) || versionMatch.success.groups === undefined) return "";
-        const skillVersion = versionMatch.success.groups.version;
-
-        return skillVersion === undefined ? "" : skillVersion;
-      });
-
       // The first agent folder holding the skill, as every copy the skills CLI makes is the same.
       const readInstalledSkillVersion = Effect.fn("SkillInfraService.readInstalledSkillVersion")(function* (
         skillName: string,
@@ -242,10 +250,23 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         return yield* readSkillFileVersion(path.join(installedFolderPath, SKILL_FILE.FILE_NAME));
       });
 
+      const readGlobalSkillUpdateDates = Effect.fn("SkillInfraService.readGlobalSkillUpdateDates")(
+        function* () {
+          const skillLockText = yield* fileSystem.readFileString(path.join(homeFolderPath, SKILL_FILE.LOCK_FILE_PATH));
+          const skillLock = yield* Schema.decodeEffect(SkillLockJsonSchema)(skillLockText);
+
+          return Record.filterMap(skillLock.skills, (lockedSkill) =>
+            lockedSkill.updatedAt === undefined ? Result.failVoid : Result.succeed(lockedSkill.updatedAt)
+          );
+        },
+        Effect.catch((readError) => Effect.as(Effect.logDebug("Could not read the skills CLI's lock", readError), {}))
+      );
+
       return {
         listGlobalSkillFolders,
         listProjectSkillFolders,
         openSkillFile,
+        readGlobalSkillUpdateDates: readGlobalSkillUpdateDates(),
         readInstalledSkillVersion
       };
     })

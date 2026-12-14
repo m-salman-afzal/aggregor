@@ -7,7 +7,11 @@ export const SkillListItemDtoSchema = Schema.Struct({
   name: Schema.String,
   relativeFilePaths: Schema.Array(Schema.String),
   skillFilePath: Schema.String,
-  skillFolderPath: Schema.String
+  skillFolderPath: Schema.String,
+  // The skills CLI's last install or update of a global skill, or "" when it has none.
+  updatedAt: Schema.String,
+  // From the skill's frontmatter, or "" when it names none.
+  version: Schema.String
 });
 
 export type SkillListItemDto = typeof SkillListItemDtoSchema.Type;
