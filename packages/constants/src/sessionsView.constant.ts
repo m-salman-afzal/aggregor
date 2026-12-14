@@ -191,9 +191,9 @@ export const VIEW_BADGE_LABELS = {
 } as const;
 
 export const SESSION_ROW_LABELS = {
+  BRANCH_DIFF_STATS_TOOLTIP: (changedFileCount: number, insertionCount: number, deletionCount: number) =>
+    `Since its pull request's base branch, or the session's base branch without one: files changed ${changedFileCount}, lines added ${insertionCount}, lines deleted ${deletionCount}`,
   CHECKED_OUT: "Checked out here",
-  DIFF_STATS_TOOLTIP: (changedFileCount: number, insertionCount: number, deletionCount: number) =>
-    `Since the base branch: files changed ${changedFileCount}, lines added ${insertionCount}, lines deleted ${deletionCount}`,
   NO_PULL_REQUEST: "No pull request",
   OTHER_BRANCH_COUNT: (otherBranchCount: number) => `+${otherBranchCount}`,
   PULL_REQUEST: (pullRequestNumber: number) => `#${pullRequestNumber}`,
@@ -206,6 +206,8 @@ export const SESSION_ROW_LABELS = {
   REVIEW_COMMENT_TOOLTIP: "1 comment · click to send it to this session's agent · right-click to see where it is",
   REVIEW_COMMENTS_TOOLTIP: (pendingReviewCommentCount: number) =>
     `${pendingReviewCommentCount} comments · click to send them to this session's agent · right-click to see where they are`,
+  SESSION_DIFF_STATS_TOOLTIP: (changedFileCount: number, insertionCount: number, deletionCount: number) =>
+    `This session's work since its base branch, uncommitted changes included: files changed ${changedFileCount}, lines added ${insertionCount}, lines deleted ${deletionCount}`,
   TOOLTIP_HEADING: (sessionName: string, statusLabel: string) => `${sessionName} · ${statusLabel}`,
   TOOLTIP_SESSION_ID: (agentConversationId: string) => `Session ID: ${agentConversationId}`
 } as const;

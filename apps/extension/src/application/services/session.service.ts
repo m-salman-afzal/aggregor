@@ -9,6 +9,7 @@ import {
   Result,
   Stream,
   String,
+  Struct,
   SubscriptionRef
 } from "effect";
 import {Path} from "effect/Path";
@@ -810,12 +811,49 @@ export class SessionService extends Context.Service<SessionService>()(
         return sessionBranchNames;
       });
 
+      // As GitHub, from origin's copy of the base, which a push moves; a base never pushed counts from the local one.
+      const readPullRequestDiffStats = Effect.fn("SessionService.readPullRequestDiffStats")(function* (
+        worktreePath: ProjectPathValueObject,
+        branchName: string,
+        pullRequestBaseBranchName: string
+      ) {
+        const originBaseDiffStatsResult = yield* Effect.result(
+          worktreeInfraService.readBranchDiffStats(
+            worktreePath,
+            branchName,
+            `${GIT_COMMAND.ORIGIN_BRANCH_PREFIX}${pullRequestBaseBranchName}`
+          )
+        );
+        if (Result.isSuccess(originBaseDiffStatsResult)) return originBaseDiffStatsResult.success;
+
+        return yield* worktreeInfraService.readBranchDiffStats(worktreePath, branchName, pullRequestBaseBranchName);
+      });
+
+      // Fails while the branch has no pull request, whose counts then come from the session's base.
+      const findPullRequestDiffStatsField = Effect.fn("SessionService.findPullRequestDiffStatsField")(function* (
+        worktreePath: ProjectPathValueObject,
+        branchName: string,
+        pullRequestLookup: PullRequestLookup
+      ) {
+        const pullRequest = yield* gitHubInfraService.findPullRequest(pullRequestLookup);
+        const diffStatsResult = yield* Effect.result(
+          readPullRequestDiffStats(worktreePath, branchName, pullRequest.baseBranchName)
+        );
+
+        return Result.match(diffStatsResult, {onFailure: () => ({}), onSuccess: (diffStats) => ({diffStats})});
+      });
+
       const findBranchDiffStatsField = Effect.fn("SessionService.findBranchDiffStatsField")(function* (
         session: SessionEntity,
-        branchName: string
+        branchName: string,
+        pullRequestLookup: PullRequestLookup
       ) {
         const worktreePath = session.worktreePath;
         if (worktreePath === undefined) return {};
+        const pullRequestDiffStatsFieldResult = yield* Effect.result(
+          findPullRequestDiffStatsField(worktreePath, branchName, pullRequestLookup)
+        );
+        if (Result.isSuccess(pullRequestDiffStatsFieldResult)) return pullRequestDiffStatsFieldResult.success;
         const diffStatsResult = yield* Effect.result(readSessionBranchDiffStats(session, worktreePath, branchName));
 
         return Result.match(diffStatsResult, {onFailure: () => ({}), onSuccess: (diffStats) => ({diffStats})});
@@ -825,18 +863,46 @@ export class SessionService extends Context.Service<SessionService>()(
         session: SessionEntity,
         branchName: string
       ) {
+        const pullRequestLookup: PullRequestLookup = {
+          folderPath: session.workingFolderPath,
+          pullRequestReference: {_tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME, branchName}
+        };
+
         return SessionBranchDtoSchema.make({
-          ...(yield* findPullRequestField({
-            folderPath: session.workingFolderPath,
-            pullRequestReference: {_tag: PULL_REQUEST_REFERENCE_TAGS.BRANCH_NAME, branchName}
-          })),
-          ...(yield* findBranchDiffStatsField(session, branchName)),
+          ...(yield* findPullRequestField(pullRequestLookup)),
+          ...(yield* findBranchDiffStatsField(session, branchName, pullRequestLookup)),
           branchName,
           isCheckedOut: false
         });
       });
 
-      // The checked-out branch shows what the row already read, so its pull request is the linked one when there is one.
+      // Until it has a pull request, the checked-out branch keeps the row's counts, uncommitted edits included.
+      const makeCheckedOutSessionBranch = Effect.fn("SessionService.makeCheckedOutSessionBranch")(function* (
+        session: SessionEntity,
+        branchName: string,
+        checkedOutBranchFields: CheckedOutBranchFields
+      ) {
+        const checkedOutBranch = SessionBranchDtoSchema.make({
+          ...checkedOutBranchFields,
+          branchName,
+          isCheckedOut: true
+        });
+        const worktreePath = session.worktreePath;
+        if (worktreePath === undefined) return checkedOutBranch;
+        const pullRequestLookupResult = yield* Effect.result(findSessionPullRequestLookup(session));
+        if (Result.isFailure(pullRequestLookupResult)) return checkedOutBranch;
+        const pullRequestDiffStatsFieldResult = yield* Effect.result(
+          findPullRequestDiffStatsField(worktreePath, branchName, pullRequestLookupResult.success)
+        );
+        if (Result.isFailure(pullRequestDiffStatsFieldResult)) return checkedOutBranch;
+
+        return SessionBranchDtoSchema.make({
+          ...Struct.omit(checkedOutBranch, ["diffStats"]),
+          ...pullRequestDiffStatsFieldResult.success
+        });
+      });
+
+      // The checked-out branch shows the row's pull request, so the linked one when there is one.
       const findSessionBranches = Effect.fn("SessionService.findSessionBranches")(function* (
         session: SessionEntity,
         checkedOutBranchFields: CheckedOutBranchFields
@@ -849,7 +915,7 @@ export class SessionService extends Context.Service<SessionService>()(
           sessionBranchNames.branchNames,
           (branchName) =>
             branchName === sessionBranchNames.checkedOutBranchName
-              ? Effect.succeed(SessionBranchDtoSchema.make({...checkedOutBranchFields, branchName, isCheckedOut: true}))
+              ? makeCheckedOutSessionBranch(session, branchName, checkedOutBranchFields)
               : makeOtherSessionBranch(session, branchName),
           {concurrency: "unbounded"}
         );

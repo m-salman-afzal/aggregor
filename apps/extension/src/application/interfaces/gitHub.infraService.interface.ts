@@ -27,6 +27,7 @@ export interface PullRequestStack {
 }
 
 export interface BranchPullRequest {
+  readonly baseBranchName: string;
   readonly number: number;
   readonly stack: PullRequestStack | undefined;
   readonly state: PullRequestStateValueObject;

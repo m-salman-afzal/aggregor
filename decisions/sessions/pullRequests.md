@@ -99,9 +99,10 @@ A session's branches and their pull requests on its row, and opening them.
   the project's own folder had been through 57 merged ones in five weeks.
 - **Decision:** a session's branches are the branches its folder has had checked out since the session started and that
   still exist, with the one checked out now. Nothing is stored and nothing is linked by hand. Each has its pull request,
-  looked up as the row's own is, and the lines it changed since the session's base branch. A merged branch leaves the
-  list when it is deleted: of the 109 branches the project's folder went through in 40 days, one still existed. A root
-  session follows the same rule in its project's folder, without changed lines, since it has no base branch.
+  looked up as the row's own is, and the lines it changed: since its pull request's base, as GitHub counts them (see
+  below), or since the session's base branch while it has none. A merged branch leaves the list when it is deleted: of
+  the 109 branches the project's folder went through in 40 days, one still existed. A root session follows the same rule
+  in its project's folder, without changed lines, since it has no base branch.
 - **Solution:**
   - The session's start is read from its id, a UUID v7 (`EntityIdDomainService.getEntityIdCreatedAt`), so no column was
     added.
@@ -112,9 +113,9 @@ A session's branches and their pull requests on its row, and opening them.
     takes about 2 ms a row; a prototype took 1 ms on the project folder's 96 KB log. It reads git's files ref storage,
     as the branch name's read does: under reftable a session lists only its checked-out branch.
   - `SessionService` puts them on the row as `branches` (`SessionBranchDto`: its name, whether it is checked out, its
-    pull request and its changed lines), oldest first. The checked-out one carries the row's own pull request and
-    counts. Every other branch is one more cached lookup by branch in the session's folder and, for a worktree session,
-    one `git diff --numstat ‹base›...‹branch›` at each draw.
+    pull request and its changed lines), oldest first. The checked-out one carries the row's own pull request, and the
+    row's counts until it has one. Every other branch is one more cached lookup by branch in the session's folder and,
+    for a worktree session, one `git diff --numstat ‹base›...‹branch›` at each draw.
   - A turn's end looks up every one of them again, through `SessionService.findSessionPullRequestLookups`.
 - **Alternatives considered:** every pull request of the folder, across its sessions (above); the branches checked out
   since the session started without the check that they still exist, which only grows (6, 30 and 109 branches for a
@@ -123,9 +124,7 @@ A session's branches and their pull requests on its row, and opening them.
   only pushed stacks (a pull request's own `stack` now comes with each lookup, see below); git commands behind a cache
   refreshed in the background, which outlives a change of ref storage at the cost of a second cache and its job; one
   list of the repository's pull requests in place of a lookup per branch, a second cache beside the one the rows read; a
-  branch's changed lines from its pull request (`additions` and `deletions`), which costs no process but leaves a branch
-  without one empty and counts against another base than the row's; a `createdAt` column for the session's start, which
-  its id already holds.
+  `createdAt` column for the session's start, which its id already holds.
 
 ## Link Pull Request ties a pull request to a session, and Unlink Pull Request lets it go
 
@@ -219,3 +218,24 @@ A session's branches and their pull requests on its row, and opening them.
   request of the session's highest layer instead of expanding the stack; showing only the session's own position on each
   pull request chip, which says where a branch sits but not what is above or below it; indenting each layer one step
   further than the one below it, a staircase that grows with the stack and squeezes the titles of its top layers.
+
+## A branch with a pull request counts its lines from that pull request's base, as GitHub does
+
+- **Problem:** every branch of a session counted its lines from the session's base branch, so in a stack each pull
+  request counted every one below it too: #4779 showed 31 files, +720 −87 where GitHub shows 13, +517 −0, and the top of
+  a ten-layer stack showed 108 files, +5699 −102 for GitHub's 17, +298 −33.
+- **Decision:** a branch with a pull request counts what it changed since that pull request's base branch, as GitHub
+  does, so a stack's layer counts only its own work. The count comes from git on this machine, with no request beyond
+  the lookup that finds the pull request, and follows the agent's commits at each draw. A branch without a pull request
+  still counts from the session's base branch. The checked-out branch in the list keeps the row's counts, its whole work
+  with uncommitted edits, until it has a pull request; the row's own counts stay the session's whole work, and its
+  tooltip says so.
+- **Solution:** `BranchPullRequest.baseBranchName` is GitHub's `base.ref`, which both the list by `head` and the
+  numbered lookup return; the cache compares it with the rest of the answer, so a retargeted pull request redraws.
+  `SessionService.readPullRequestDiffStats` runs `git diff --numstat origin/‹base›...‹branch›`, origin's copy being the
+  one GitHub compares against, which a push of the base moves, and the local `‹base›` when origin has none. A linked
+  pull request on another branch than the checked-out one is still counted on the checked-out branch.
+- **Alternatives considered:** GitHub's own `changed_files`, `additions` and `deletions`, equal to the site by
+  construction, but missing from the list by `head`, so one more `GET /pulls/‹number›` per branch at each refresh, and
+  behind the agent's commits until it pushes; every branch from the session's base branch, which made a stack's layers
+  add up; the local base first, which in a worktree started from `origin/dev` counts every commit `dev` here is behind.
