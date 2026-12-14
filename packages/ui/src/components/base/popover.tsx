@@ -2,6 +2,8 @@ import {Popover as PopoverPrimitive} from "@base-ui/react/popover";
 import {cn} from "cn";
 import * as React from "react";
 
+import {CollapsibleDepthReset} from "@pkg/ui/src/components/base/collapsible.tsx";
+
 const Popover = ({...props}: PopoverPrimitive.Root.Props) => <PopoverPrimitive.Root data-slot="popover" {...props} />;
 
 const PopoverTrigger = ({...props}: PopoverPrimitive.Trigger.Props) => (
@@ -24,14 +26,16 @@ const PopoverContent = ({
       side={side}
       sideOffset={sideOffset}
       className="isolate z-50 outline-none">
-      <PopoverPrimitive.Popup
-        data-slot="popover-content"
-        className={cn(
-          "z-50 scrollbar-minimal flex max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 overflow-x-hidden overflow-y-auto rounded-xl bg-level p-1.5 text-sm text-popover-foreground shadow-xl ring-1 ring-brand/25 transition-[opacity,scale] duration-150 ease-out outline-none [--level:1] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-ok:data-ending-style:scale-95 motion-ok:data-starting-style:scale-95",
-          className
-        )}
-        {...props}
-      />
+      <CollapsibleDepthReset>
+        <PopoverPrimitive.Popup
+          data-slot="popover-content"
+          className={cn(
+            "z-50 scrollbar-minimal flex max-h-(--available-height) w-72 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 overflow-x-hidden overflow-y-auto rounded-xl bg-level p-1.5 text-sm text-popover-foreground shadow-xl ring-1 ring-brand/25 transition-[opacity,scale] duration-150 ease-out outline-none [--level:1] data-ending-style:opacity-0 data-starting-style:opacity-0 motion-ok:data-ending-style:scale-95 motion-ok:data-starting-style:scale-95",
+            className
+          )}
+          {...props}
+        />
+      </CollapsibleDepthReset>
     </PopoverPrimitive.Positioner>
   </PopoverPrimitive.Portal>
 );

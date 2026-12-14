@@ -10,7 +10,7 @@ interface SessionBranchStackHeaderProps {
 }
 
 export const SessionBranchStackHeader = (props: SessionBranchStackHeaderProps) => (
-  <CollapsibleTrigger className="group/stack flex w-full items-center gap-1.5 rounded-lg px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent data-panel-open:bg-accent data-panel-open:text-accent-foreground">
+  <CollapsibleTrigger className="group/stack flex w-full items-center gap-1.5 rounded-lg bg-level px-2 py-1 text-left text-xs text-muted-foreground outline-none hover:text-accent-foreground hover:[--level:2] focus-visible:[--level:2] data-panel-open:text-accent-foreground">
     <ChevronRightIcon
       aria-hidden
       className="size-3.5 shrink-0 group-data-panel-open/stack:rotate-90 motion-ok:transition-transform motion-ok:duration-200"

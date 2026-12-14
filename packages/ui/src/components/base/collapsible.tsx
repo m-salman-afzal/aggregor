@@ -2,7 +2,7 @@ import {Collapsible as CollapsiblePrimitive} from "@base-ui/react/collapsible";
 import {cn} from "cn";
 import {createContext, useContext} from "react";
 
-import type {CSSProperties} from "react";
+import type {CSSProperties, ReactNode} from "react";
 
 const MAX_OPEN_DEPTH = 10;
 // An open trigger takes its collapsible's depth shade, so each nested open row is a step above the one it sits in.
@@ -27,6 +27,11 @@ const Collapsible = ({style, ...props}: CollapsiblePrimitive.Root.Props) => {
   );
 };
 
+// A surface of its own, such as a popover, starts its nesting again, so its first open row is one small step above it.
+const CollapsibleDepthReset = (props: {readonly children: ReactNode}) => (
+  <CollapsibleDepthContext value={0}>{props.children}</CollapsibleDepthContext>
+);
+
 const CollapsibleTrigger = ({className, ...props}: CollapsiblePrimitive.Trigger.Props) => (
   <CollapsiblePrimitive.Trigger
     className={(triggerState) =>
@@ -45,4 +50,4 @@ const CollapsibleContent = ({className, ...props}: CollapsiblePrimitive.Panel.Pr
   />
 );
 
-export {Collapsible, CollapsibleTrigger, CollapsibleContent};
+export {Collapsible, CollapsibleContent, CollapsibleDepthReset, CollapsibleTrigger};
