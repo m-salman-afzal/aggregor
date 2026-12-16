@@ -24,7 +24,7 @@ How the extension is bundled, checked and packaged.
 - **Problem:** npm-run-all2 was installed only for `pnpm watch`, and its cross-spawn raised security alerts.
 - **Decision:** `pnpm watch` is `pnpm run "/^watch:/"`, as `pnpm quality` already was: pnpm runs every script matching
   the pattern at once, so nothing is installed for it.
-- **Alternatives considered:** npm-run-all2, kept up to date.
+- **Alternatives considered:** npm-run-all2, a package for what pnpm already does.
 
 ## Checks package the `.vsix`
 

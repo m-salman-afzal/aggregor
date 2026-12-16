@@ -20,16 +20,6 @@ How dependency versions are pinned and updated.
   day matches pnpm's own `minimumReleaseAge` default.
 - **Alternatives considered:** 7 days, then 3 days.
 
-## Packages our tools bring in are updated by name
-
-- **Problem:** Renovate raises the packages the catalog lists, and `pnpm install` keeps what `pnpm-lock.yaml` holds, so
-  a package that only a tool depends on stays at an old version after its fix is out, and GitHub raises an alert for it.
-- **Decision:** `pnpm update -r ‹package›` moves the locked version to the newest one the tool accepts, with no override
-  in `pnpm-workspace.yaml` to remove later. A fix outside the tool's range waits for the tool's own release: vsce 4.1.1
-  holds minimatch at 10.
-- **Alternatives considered:** pnpm `overrides`, which force a version its tool was never tested with; vsce's
-  prerelease, for the tool that publishes the extension.
-
 ## Actions pinned to exact tags, with a lock file
 
 - **Decision:** workflows name exact tags (`actions/checkout@v7.0.1`), Renovate ignores the digest preset, and
