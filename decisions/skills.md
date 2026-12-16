@@ -42,3 +42,25 @@
   dropped for a shorter, quieter row; the folder table as a constant (`SKILL_FOLDERS_BY_AGENT_ID`), which an agent the
   user adds couldn't join; reading each skill's frontmatter `name` and `description` with a hand-written parser, or the
   `yaml` package, when the list shows neither a name other than the folder's nor the description.
+
+## A skill's row shows its version, or when the skills CLI last updated it
+
+- **Problem:** the list shows which skills exist but not which version of each is installed, so the user can't tell an
+  old copy from a new one, or whether an update took.
+- **Decision:** a muted label after the skill's name, before the agent icons: `v1.2.0` when its `SKILL.md` names a
+  version, or else the date the skills CLI last installed or updated it, with a tooltip saying which of the two it is.
+  The skills CLI records no version, only a content hash and a date, and most skills name none in their frontmatter, so
+  the version where the author gave one and the CLI's date otherwise is the most a row can say without a request.
+- **Solution:** `SkillInfraService` reads each skill's version when it reads its folder: the first `version:` line in
+  `SKILL.md`'s frontmatter (the text before its closing `---`), top-level or under `metadata`, digits and dots only, as
+  the aggregor skill's own check already did; a version line in the body, such as a Compose file's, is never read.
+  `readGlobalSkillUpdateDates` reads the CLI's global lock, `~/.agents/.skill-lock.json`, once per listing, and decodes
+  each skill's `updatedAt`; a missing or unreadable lock gives no dates, with a debug log. `SkillService.listSkills`
+  puts both on `SkillListItemDto` (`version`, `updatedAt`, "" when missing); a project's skills get no date, since the
+  CLI's `skills-lock.json` in a project keeps none. The webview's `describeSkillVersion` picks the label and formats the
+  date in the user's locale. The agent API's `GET /skills` carries the same two fields.
+- **Alternatives considered:** the CLI's date only, the same for every skill, when a version the author wrote says more;
+  the lock's `skillFolderHash` or `commit`, which tell copies apart but mean nothing to read; asking the skills CLI
+  (`npx skills ls --json`), a process per listing that reports no version either; reading the whole frontmatter with a
+  YAML parser, when one line is all the row needs; the version as a chip beside the agent icons, when it belongs to the
+  name.

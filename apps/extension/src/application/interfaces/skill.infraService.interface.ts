@@ -13,6 +13,7 @@ export interface SkillFolder {
   readonly realFolderPath: string;
   readonly relativeFilePaths: readonly string[];
   readonly skillFilePath: string;
+  readonly version: string;
 }
 
 export class ISkillInfraServiceErrors extends TaggedErrors({
@@ -32,6 +33,8 @@ export class ISkillInfraService extends Context.Service<
     readonly openSkillFile: (
       skillFilePath: string
     ) => Effect.Effect<void, ISkillInfraServiceErrors["SkillFileNotOpenedError"]>;
+    // When the skills CLI last installed or updated each global skill, by name; none when its lock can't be read.
+    readonly readGlobalSkillUpdateDates: Effect.Effect<Readonly<Record<string, string>>>;
     // The version in the skill's frontmatter, or "" when it has none.
     readonly readInstalledSkillVersion: (
       skillName: string,

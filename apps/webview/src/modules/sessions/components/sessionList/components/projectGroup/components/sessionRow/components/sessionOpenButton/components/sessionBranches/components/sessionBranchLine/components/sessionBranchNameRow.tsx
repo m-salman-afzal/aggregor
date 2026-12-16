@@ -1,6 +1,7 @@
 import {GitBranchIcon} from "lucide-react";
 
 import {SessionDiffStats} from "@/modules/sessions/components/sessionList/components/projectGroup/components/sessionRow/components/sessionOpenButton/components/sessionBranches/components/sessionDiffStats.tsx";
+import {SESSION_ROW_LABELS} from "@pkg/constants/src/sessionsView.constant.ts";
 
 import type {SessionBranchDto} from "@/dtos/session.dto.ts";
 
@@ -15,7 +16,14 @@ export const SessionBranchNameRow = (props: SessionBranchNameRowProps) => (
       {props.sessionBranch.branchName}
     </span>
     {props.sessionBranch.diffStats !== undefined && props.sessionBranch.diffStats.changedFileCount > 0 && (
-      <SessionDiffStats diffStats={props.sessionBranch.diffStats} />
+      <SessionDiffStats
+        diffStats={props.sessionBranch.diffStats}
+        tooltipText={SESSION_ROW_LABELS.BRANCH_DIFF_STATS_TOOLTIP(
+          props.sessionBranch.diffStats.changedFileCount,
+          props.sessionBranch.diffStats.insertionCount,
+          props.sessionBranch.diffStats.deletionCount
+        )}
+      />
     )}
   </span>
 );

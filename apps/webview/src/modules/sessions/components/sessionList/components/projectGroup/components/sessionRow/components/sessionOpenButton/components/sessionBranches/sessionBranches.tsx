@@ -26,7 +26,7 @@ export const SessionBranches = (props: SessionBranchesProps) => {
         title="">
         <SessionBranchSummary sessionListItem={props.sessionListItem} />
       </PopoverTrigger>
-      <PopoverContent {...{[SESSION_BRANCHES_ATTRIBUTE]: true}} align="start" className="w-auto min-w-56 gap-0.5">
+      <PopoverContent {...{[SESSION_BRANCHES_ATTRIBUTE]: true}} align="start" className="h-96 w-88 gap-0.5">
         <SessionBranchList
           branchListEntries={sessionBranchesView.branchListEntries}
           onOpenPullRequest={sessionBranchesView.openBranchPullRequest}

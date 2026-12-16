@@ -25,6 +25,11 @@ export const SkillRow = (props: SkillRowProps) => {
           className="size-3.5 shrink-0 text-muted-foreground group-data-panel-open/row:rotate-90 motion-ok:transition-transform motion-ok:duration-200"
         />
         <span className="truncate text-foreground">{props.skillListItem.name}</span>
+        {skillRowView.skillVersion.label !== "" && (
+          <span className="shrink-0 text-xs text-muted-foreground" title={skillRowView.skillVersion.tooltipText}>
+            {skillRowView.skillVersion.label}
+          </span>
+        )}
         {props.areAgentIconsShown && <SkillAgentIcons agentRows={skillRowView.loadingAgentRows} />}
       </CollapsibleTrigger>
       <SkillFileTree

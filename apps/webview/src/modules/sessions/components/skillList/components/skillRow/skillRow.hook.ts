@@ -1,3 +1,4 @@
+import {describeSkillVersion} from "@/modules/sessions/components/skillList/components/skillRow/skillRow.utils.ts";
 import {runCommandOnHost} from "@/modules/sessions/sessions.service.ts";
 import {useSessionsStore} from "@/modules/sessions/stores/sessions/sessions.store.ts";
 import {SKILL_COMMANDS} from "@pkg/constants/src/skill.constant.ts";
@@ -19,5 +20,7 @@ export const useSkillRow = (props: UseSkillRowProps) => {
     });
   };
 
-  return {loadingAgentRows, openSkillFile};
+  const skillVersion = describeSkillVersion(props.skillListItem);
+
+  return {loadingAgentRows, openSkillFile, skillVersion};
 };
