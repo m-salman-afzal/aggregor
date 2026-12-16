@@ -7,16 +7,17 @@ How dependency versions are pinned and updated.
 - **Problem:** Dependabot's npm runs failed: its container runs Node 24, and `devEngines` (Node 26, `onFail: error`)
   makes pnpm refuse to install.
 - **Decision:** Renovate (`.github/renovate.json5`), which installs the Node that `devEngines` names. Weekly, minor and
-  patch bumps in one PR, OSV vulnerability alerts, GitHub Actions in their own `ci` PR, and `vscode` with
-  `@types/vscode` together. husky, portable-pty and class-variance-authority are left out of the abandoned-package
-  warning: each is kept on purpose despite no recent release. class-variance-authority is what the shadcn CLI writes,
-  and none of its replacements fits yet: `cn` has no variants, `cva` 1.0 is still a beta, and tailwind-variants brings a
-  second class-merge engine beside `cn`.
+  patch bumps in one PR, OSV vulnerability alerts, GitHub Actions in their own `ci` PR, and the minimum VS Code with
+  `@types/vscode`. husky, portable-pty and class-variance-authority are left out of the abandoned-package warning: each
+  is kept on purpose despite no recent release. class-variance-authority is what the shadcn CLI writes, and none of its
+  replacements fits yet: `cn` has no variants, `cva` 1.0 is still a beta, and tailwind-variants brings a second
+  class-merge engine beside `cn`.
 
 ## Updates wait 1 day after a release
 
-- **Decision:** Renovate proposes a release once it is 1 day old, for every manager; pnpm's `minimumReleaseAgeExclude`
-  list is gone. A compromised release has time to be pulled, and 1 day matches pnpm's own `minimumReleaseAge` default.
+- **Decision:** Renovate proposes a release once it is 1 day old, for every manager and every package but
+  `@types/vscode`; pnpm's `minimumReleaseAgeExclude` list is gone. A compromised release has time to be pulled, and 1
+  day matches pnpm's own `minimumReleaseAge` default.
 - **Alternatives considered:** 7 days, then 3 days.
 
 ## Actions pinned to exact tags, with a lock file
@@ -41,6 +42,24 @@ How dependency versions are pinned and updated.
   then skips the check. Renovate updates the catalog itself. One source of truth for every version, which lint keeps
   that way.
 - **Alternatives considered:** named catalogs, which would let one workspace keep its own version of a package.
+
+## The minimum VS Code is the `@types/vscode` version, 3 versions back
+
+- **Problem:** Renovate raised `engines.vscode` with every VS Code release, while `@types/vscode` is published only for
+  some of them. The minimum reached 1.149 with the types still at 1.146, which shut out users of older versions for an
+  API the code was never checked against.
+- **Decision:** `@types/vscode` is the base, and `engines.vscode` is `^` and its version, so the oldest VS Code that can
+  install Aggregor has exactly the API the typecheck knows. Both stay about 3 versions behind the latest VS Code, which
+  leaves users, and editors built on VS Code, time to update.
+- **Solution:** in `.github/renovate.json5`, a custom regex manager reads `engines.vscode` as an `@types/vscode` version
+  from npm, and the manager that reads it from VS Code's releases is off. Both sit in the "VS Code" group, so one PR
+  raises the two `@types/vscode` versions and the minimum. Renovate can't count versions back, so the group waits 21
+  days after a release: VS Code releases weekly. Types skip some versions, so the minimum can be further back than 3.
+  The lowest the minimum could go is 1.123, the first VS Code on Node 24, which the extension's build targets.
+- **Alternatives considered:** the latest types, which ask every user to be on that week's VS Code; the latest types
+  with an older minimum, which vsce refuses to package and which lets code use an API the minimum lacks; 1.123 for good,
+  which holds back new API until someone raises it by hand; a test that the versions match, since Renovate raises them
+  together and vsce refuses types newer than the minimum.
 
 ## Drizzle updates only to its releases
 

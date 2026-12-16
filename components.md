@@ -9,11 +9,11 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### VS Code
 
 - **What it is:** the editor the extension runs in, through its extension API.
-- **What we use:** `engines.vscode` `^1.149.0`, `extensionKind: ["workspace"]` (in a WSL or remote window the extension,
-  tmux and the agents run there), the Aggregor activity-bar container with the Sessions webview view, menus and
-  `aggregorApp.*` settings. APIs: `registerWebviewViewProvider` with `retainContextWhenHidden`, `createTerminal`
-  (`shellPath`, `isTransient`, an editor-tab `location`, `env`, `iconPath`), `createQuickPick`, `showInputBox`,
-  `withProgress`, `registerUriHandler` with `env.asExternalUri` and `env.openExternal`,
+- **What we use:** `engines.vscode`, set to the `@types/vscode` version, `extensionKind: ["workspace"]` (in a WSL or
+  remote window the extension, tmux and the agents run there), the Aggregor activity-bar container with the Sessions
+  webview view, menus and `aggregorApp.*` settings. APIs: `registerWebviewViewProvider` with `retainContextWhenHidden`,
+  `createTerminal` (`shellPath`, `isTransient`, an editor-tab `location`, `env`, `iconPath`), `createQuickPick`,
+  `showInputBox`, `withProgress`, `registerUriHandler` with `env.asExternalUri` and `env.openExternal`,
   `comments.createCommentController` with a commenting range provider, the manifest's `comments/*` menus and its
   `configurationDefaults` for `comments.openView` and two comment colours, for review comments, a log
   `createOutputChannel` for the trace, `workspace.updateWorkspaceFolders` (only for a window without a saved workspace
@@ -623,9 +623,9 @@ the theme and the base components.
 ### Small packages
 
 - `npm-run-all2` 9.0.4: `pnpm watch` runs `watch:vite` and `watch:tsc` together.
-- `@types/node` 26.6.6; `@types/vscode` 1.145.0, a plain version in `apps/extension` and `packages/vscode` because vsce
-  reads it to check `engines.vscode`; `@types/react` and `@types/react-dom` 19.3.0; `@types/vscode-webview` 1.57.5, for
-  the webview's `acquireVsCodeApi`.
+- `@types/node` 26.6.6; `@types/vscode`, about 3 VS Code versions behind the latest and the minimum VS Code, a plain
+  version in `apps/extension` and `packages/vscode` because vsce reads it to check `engines.vscode`; `@types/react` and
+  `@types/react-dom` 19.3.0; `@types/vscode-webview` 1.57.5, for the webview's `acquireVsCodeApi`.
 
 ## Releasing
 
