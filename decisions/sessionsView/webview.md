@@ -207,23 +207,31 @@ The Sessions view drawn in a webview of our own.
   thin guide line, which the user found noisy, and nothing marked which row was open, so in a long tree the expanded row
   was lost among its closed siblings; one shade for every open row made nested open rows run together.
 - **Decision:** every open collapsible row is shaded by how deep it sits, one small step per level up to ten, starting
-  barely above the background, so each nested open row is a little stronger than the one it opened from and the third
-  level is still soft. That covers the Sessions list's project rows, a session row with its dropdown open, the Archive's
-  and the Skills list's headers, a skill group, a skill, a skill's folder, and a terminal and a process in a session's
-  dropdown. An open panel keeps a small gap under its row, so two open rows never touch. Nesting is shown by indentation
-  alone: a child's chevron sits under its parent's name. No list draws a guide line. The session in front keeps its own,
-  stronger shade when its dropdown is open, and the dropdown's button its open-button shade.
+  barely above the surface it sits on, so each nested open row is a little stronger than the one it opened from and the
+  third level is still soft. That covers the Sessions list's project rows, a session row with its dropdown open, the
+  Archive's and the Skills list's headers, a skill group, a skill, a skill's folder, and a terminal and a process in a
+  session's dropdown, and a stack in a session's branch list. A popover is a surface of its own, a level above the view,
+  so its rows start their nesting again from it: a stack's open header is a small step above the list, its pull requests
+  rest flat on the list and rise a whole level when hovered, as the hovered header does. An open row in the view that is
+  hovered rises a level with it. An open panel keeps a small gap under its row, so two open rows never touch. Nesting is
+  shown by indentation alone: a child's chevron sits under its parent's name. No list draws a guide line. The session in
+  front keeps its own, stronger shade when its dropdown is open, and the dropdown's button its open-button shade.
 - **Solution:** `@pkg/ui`'s `Collapsible` counts its depth through a React context (capped at 10) and sets
   `--open-depth` on its root; its `CollapsibleTrigger` adds `data-panel-open:bg-open-depth`, and its
   `CollapsibleContent` `*:first:mt-1`, so a new collapsible gets both without asking. `theme.css`'s `bg-open-depth`
-  mixes `--open-depth` steps of `--open-depth-step` (3%), apart from the 10% level step. A row whose trigger is only
-  part of it, a project's or a session's, shades its whole surface with `has-data-panel-open:bg-open-depth` in
+  mixes the surface's `--level` steps of 10% and `--open-depth` steps of `--open-depth-step` (3%) on top.
+  `PopoverContent` wraps its popup in `CollapsibleDepthReset`, which sets the depth back to 0. The stack's header rests
+  on `bg-level` and is hovered at `[--level:2]`, and a branch line is hovered at `bg-lift-1`. A row whose trigger is
+  only part of it, a project's or a session's, shades its whole surface with `has-data-panel-open:bg-open-depth` in
   `ROW_SURFACE`. Tree rows carry a little padding so the shade reads as a pill. `aggregor/no-indent-guide` fails a left
   border (`border-l`, `border-s`, `border-x`) in `apps/webview` and `@pkg/ui`, and importing Base UI directly in
   `apps/webview` is banned, so no collapsible skips `@pkg/ui`'s.
 - **Alternatives considered:** guide lines under each nested list, built first and removed; one level-1 shade for every
   open row, which made nested open rows look alike; the view's 10% level step for depth, which made the third level
-  loud; a highlight written into each trigger's class list, which a new collapsible could forget.
+  loud; a highlight written into each trigger's class list, which a new collapsible could forget; the depth shade mixed
+  from the view's background, which in a popover came out under the popover's own level; the depth counted on through a
+  popover's portal from the row that opened it, which put a stack's open header (depth 3) level with a hovered line; the
+  stack header's own `bg-accent` when open, the hovered lines' level, so the two ran together.
 
 ## The accent is a setting: neutral by default, or the theme's badge, its terminal palette, or a colour
 
@@ -428,9 +436,10 @@ The Sessions view drawn in a webview of our own.
   stop, where Enter opens the list and puts the focus on its first pull request, and Escape closes it. While it has a
   list, the group's parts take no pointer events and the span's empty `title` hides the row's tooltip, so no native
   tooltip covers the list. The list is drawn in a portal, and React still passes its clicks up to the row's button, so
-  `useSessionOpenButton` leaves a click inside `[data-session-branches]` alone. The list is as wide as its longest line,
-  up to the side bar's width. The pending comments' count moved before the group, so the group is unbroken and the count
-  stays clear of the hover buttons.
+  `useSessionOpenButton` leaves a click inside `[data-session-branches]` alone. The list is one size, 22rem wide and
+  24rem tall, smaller only where the side bar or the window has less room, and scrolls inside, so a long title or an
+  opened stack never changes its shape. The pending comments' count moved before the group, so the group is unbroken and
+  the count stays clear of the hover buttons.
 - **Alternatives considered:** overlapped chips, one per pull request (above); the pull request's symbol alone with a
   count, which hid the number, lines and branch the row already showed; a card over the session's tab drawn by tmux,
   turned down for its look; a button in the terminal tab's title strip, where VS Code (1.148) lets no webview into a
@@ -439,7 +448,8 @@ The Sessions view drawn in a webview of our own.
   pointer on it for 300 ms too, which opened it as the pointer crossed the row; the list on hover alone; a "This
   session's branches" heading over the list, which repeated what its trigger says; the word "here" on the checked-out
   branch's line, in place of the dot; the pending comments' count left between the lines and the branch, which split the
-  group in two.
+  group in two; a list as wide as its longest line and as tall as its lines, which changed shape with each title and
+  each stack opened.
 
 ## Open Pull Request asks which one when a session's branches have several
 
@@ -538,7 +548,7 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** the view's container is contributed to the secondary side bar, which VS Code puts on the side opposite
   the primary one: on the left with Aggregor's look, beside Chat, while Explorer, Search and Source Control stay on the
   right.
-- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.148 and
+- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.106 and
   later), where the container shows as a tab at the top of the side bar. A user who declines the look keeps the primary
   side bar on the left, so the view shows on the right; VS Code remembers where each user drags a view, so anyone who
   moved it keeps their place.

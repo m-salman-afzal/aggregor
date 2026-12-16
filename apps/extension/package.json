@@ -1,7 +1,7 @@
 {
   "name": "aggregor-app",
   "displayName": "Aggregor App",
-  "version": "0.0.33",
+  "version": "0.0.34",
   "private": true,
   "description": "Combines multiple coding agents.",
   "categories": [
@@ -17,7 +17,7 @@
     "vscode:prepublish": "vite build --mode production && pnpm --filter=aggregor-webview build",
     "build:pty": "pnpm --filter=aggregor-pty build && mkdir -p bin && cp -f ../pty/target/release/aggregor-pty bin/",
     "compile": "pnpm run typecheck && pnpm --workspace-root run lint:check && pnpm run build:pty && vite build && pnpm --filter=aggregor-webview build",
-    "watch": "npm-run-all --parallel watch:*",
+    "watch": "pnpm run \"/^watch:/\"",
     "watch:vite": "vite build --watch --mode development",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
     "package": "pnpm run typecheck && pnpm --workspace-root run lint:check && pnpm run build:pty && vite build --mode production && pnpm --filter=aggregor-webview build",
@@ -47,7 +47,6 @@
     "@types/vscode": "1.146.0",
     "@vscode/vsce": "catalog:",
     "drizzle-kit": "catalog:",
-    "npm-run-all2": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
@@ -575,6 +574,6 @@
   ],
   "icon": "assets/aggregorMarketplaceIcon.png",
   "engines": {
-    "vscode": "^1.149.0"
+    "vscode": "^1.146.0"
   }
 }

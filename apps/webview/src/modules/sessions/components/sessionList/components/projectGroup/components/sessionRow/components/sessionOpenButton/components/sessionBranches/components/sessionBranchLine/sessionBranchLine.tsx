@@ -19,7 +19,7 @@ export const SessionBranchLine = (props: SessionBranchLineProps) =>
     </div>
   ) : (
     <button
-      className="flex min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+      className="flex min-w-0 flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-lift-1 focus-visible:bg-lift-1"
       onClick={() => {
         props.onOpenPullRequest(props.sessionBranch);
       }}

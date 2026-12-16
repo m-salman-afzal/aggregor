@@ -28,7 +28,14 @@ export const SessionBranchSummary = (props: SessionBranchSummaryProps) => (
       </span>
     )}
     {props.sessionListItem.diffStats !== undefined && props.sessionListItem.diffStats.changedFileCount > 0 && (
-      <SessionDiffStats diffStats={props.sessionListItem.diffStats} />
+      <SessionDiffStats
+        diffStats={props.sessionListItem.diffStats}
+        tooltipText={SESSION_ROW_LABELS.SESSION_DIFF_STATS_TOOLTIP(
+          props.sessionListItem.diffStats.changedFileCount,
+          props.sessionListItem.diffStats.insertionCount,
+          props.sessionListItem.diffStats.deletionCount
+        )}
+      />
     )}
   </span>
 );

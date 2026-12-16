@@ -358,7 +358,7 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
             ? ""
             : `${pullRequestStack.number}/${pullRequestStack.position}/${pullRequestStack.size}`;
 
-        return `${pullRequest.number}\n${pullRequest.state}\n${pullRequest.title}\n${pullRequest.url}\n${stackText}`;
+        return `${pullRequest.number}\n${pullRequest.state}\n${pullRequest.title}\n${pullRequest.url}\n${pullRequest.baseBranchName}\n${stackText}`;
       });
 
       const storePullRequest = Effect.fn("GitHubInfraService.storePullRequest")(function* (

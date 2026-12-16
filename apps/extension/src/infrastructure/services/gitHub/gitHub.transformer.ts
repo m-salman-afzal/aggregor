@@ -8,6 +8,7 @@ import type {GitHubRemoteRepository, GitHubRepositories} from "@/infraServices/g
 import type {BranchPullRequest, ListedPullRequest} from "@/interfaces/gitHub.infraService.interface.ts";
 
 const GitHubPullRequestJson = Schema.Struct({
+  base: Schema.Struct({ref: Schema.String}),
   created_at: Schema.String,
   draft: Schema.optional(Schema.Boolean),
   head: Schema.Struct({ref: Schema.String}),
@@ -51,6 +52,7 @@ export class GitHubTransformer extends Context.Service<GitHubTransformer>()(
       ) {
         const gitHubStack = gitHubPullRequest.stack;
         const branchPullRequest: BranchPullRequest = {
+          baseBranchName: gitHubPullRequest.base.ref,
           number: gitHubPullRequest.number,
           stack:
             gitHubStack === undefined || gitHubStack === null

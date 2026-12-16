@@ -166,7 +166,8 @@ Every dependency version lives once, in `pnpm-workspace.yaml`'s `catalog:`; each
 `catalogMode: strict` makes `pnpm add` write the catalog entry, and `cleanupUnusedCatalogs` drops entries nothing uses.
 Nothing lints a version typed by hand, so add and change dependencies through `pnpm add`. `@types/vscode` is the
 exception: vsce reads its version to check `engines.vscode` and fails on `catalog:`, so it stays a version in
-`apps/extension` and `packages/vscode`.
+`apps/extension` and `packages/vscode`. It also sets the minimum VS Code: change `engines.vscode` to `^` and the same
+version with it.
 
 ## Commands
 
