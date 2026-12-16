@@ -538,7 +538,7 @@ The Sessions view drawn in a webview of our own.
 - **Decision:** the view's container is contributed to the secondary side bar, which VS Code puts on the side opposite
   the primary one: on the left with Aggregor's look, beside Chat, while Explorer, Search and Source Control stay on the
   right.
-- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.148 and
+- **Solution:** `contributes.viewsContainers.secondarySidebar` in `apps/extension/package.json` (VS Code 1.106 and
   later), where the container shows as a tab at the top of the side bar. A user who declines the look keeps the primary
   side bar on the left, so the view shows on the right; VS Code remembers where each user drags a view, so anyone who
   moved it keeps their place.

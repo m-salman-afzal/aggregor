@@ -23,8 +23,8 @@ How the extension is bundled, checked and packaged.
 
 - **Problem:** vsce refuses to package when `@types/vscode` is newer than `engines.vscode`, which failed the v0.0.3
   release.
-- **Decision:** Checks runs `vsix` on every branch. Renovate moves `vscode` and `@types/vscode` together with
-  `rangeStrategy: bump`, and skips `vscode` patch releases, which add no API and would only lock users out.
+- **Decision:** Checks runs `vsix` on every branch. `engines.vscode` follows `@types/vscode` (see "The minimum VS Code
+  is the `@types/vscode` version, 3 versions back" in `decisions/release/dependencies.md`).
 
 ## A VSIX per platform, built in CI, and no universal one
 
