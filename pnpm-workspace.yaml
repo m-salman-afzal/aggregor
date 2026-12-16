@@ -55,3 +55,10 @@ catalog:
   undici: 8.14.1
   vite: 8.4.3
   vitest: 5.1.2
+permissions:
+  drizzle-kit:
+    skills: true
+skills:
+  dirs:
+    - .agents/skills
+    - .claude/skills
