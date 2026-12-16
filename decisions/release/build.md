@@ -19,6 +19,13 @@ How the extension is bundled, checked and packaged.
 - **Decision:** a pnpm monorepo (`apps/extension`, `packages/*`); `devEngines` pins Node 26 and pnpm 12 with
   `onFail: error`, and CI's `pnpm/setup` installs the versions it names.
 
+## pnpm runs scripts in parallel itself
+
+- **Problem:** npm-run-all2 was installed only for `pnpm watch`, and its cross-spawn raised security alerts.
+- **Decision:** `pnpm watch` is `pnpm run "/^watch:/"`, as `pnpm quality` already was: pnpm runs every script matching
+  the pattern at once, so nothing is installed for it.
+- **Alternatives considered:** npm-run-all2, a package for what pnpm already does.
+
 ## Checks package the `.vsix`
 
 - **Problem:** vsce refuses to package when `@types/vscode` is newer than `engines.vscode`, which failed the v0.0.3
