@@ -424,8 +424,10 @@ apps/extension/src/
                                            removeWorktree, isMadeByAggregor, listLocalBranches, pruneRemote,
                                            isBranchMerged, deleteBranch,
                                            findWorktreesRootPath, readDiffStats, readBranchDiffStats,
+                                           findParentBranchName (the branch a branch was cut from, from git's
+                                           logs, read once), findNearestMergeBase,
                                            listVisitedBranchNames (the branches a folder had checked out since a
-                                           time, from git's files); GitWorktree,
+                                           time, from git's files); GitWorktree, ParentBranchNotFoundError,
                                            WorktreeBranch, WorktreeDiffStats, NotGitRepositoryError, WorktreeCreateFailedError,
                                            BranchRenameFailedError, WorktreeHasChangesError,
                                            WorktreeRemoveFailedError, BranchDeleteFailedError,

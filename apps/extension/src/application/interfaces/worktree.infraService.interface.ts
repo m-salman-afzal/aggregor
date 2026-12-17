@@ -2,7 +2,7 @@ import {Context, Schema} from "effect";
 
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
-import type {DateTime, Effect} from "effect";
+import type {Array, DateTime, Effect} from "effect";
 
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
 
@@ -60,6 +60,7 @@ export class IWorktreeInfraServiceErrors extends TaggedErrors({
   BranchRenameFailedError: {gitError: Schema.String},
   IncludedFilesListFailedError: {cause: Schema.Unknown},
   NotGitRepositoryError: {},
+  ParentBranchNotFoundError: {},
   WorktreeCreateFailedError: {gitError: Schema.String},
   WorktreeHasChangesError: {worktreePath: Schema.String},
   WorktreeRemoveFailedError: {gitError: Schema.String}
@@ -87,6 +88,16 @@ export class IWorktreeInfraService extends Context.Service<
       worktreePath: ProjectPathValueObject,
       branchName: string
     ) => Effect.Effect<string, IWorktreeInfraServiceErrors["BranchRenameFailedError"]>;
+    readonly findNearestMergeBase: (
+      checkoutPath: ProjectPathValueObject,
+      branchName: string,
+      baseBranchNames: Array.NonEmptyReadonlyArray<string>
+    ) => Effect.Effect<string, IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
+    // Remembered until the window reloads, so a branch deleted and made again under its name keeps its first parent.
+    readonly findParentBranchName: (
+      checkoutPath: ProjectPathValueObject,
+      branchName: string
+    ) => Effect.Effect<string, IWorktreeInfraServiceErrors["ParentBranchNotFoundError"]>;
     readonly findWorktreesRootPath: (worktreesFolderPath: string) => Effect.Effect<string>;
     readonly hasChanges: (worktreePath: ProjectPathValueObject) => Effect.Effect<boolean>;
     readonly hasRemoteBranch: (projectPath: ProjectPathValueObject, branchName: string) => Effect.Effect<boolean>;
@@ -129,7 +140,7 @@ export class IWorktreeInfraService extends Context.Service<
       worktreePath: ProjectPathValueObject
     ) => Effect.Effect<string, IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
     readonly readDiffStats: (
-      worktreePath: ProjectPathValueObject,
+      checkoutPath: ProjectPathValueObject,
       baseBranchName: string
     ) => Effect.Effect<WorktreeDiffStats, IWorktreeInfraServiceErrors["NotGitRepositoryError"]>;
     readonly removeWorktree: (

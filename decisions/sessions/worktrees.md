@@ -238,28 +238,35 @@ Where a session works: its project's root, or a git worktree of its own.
   anchor folder, trusted in every anchored window, which fails in a window without an anchor; writing VS Code's trust
   store, which VS Code owns and keeps in memory; a banner after the session starts, by when the dialog has asked.
 
-## A worktree session's row counts what its branch changed
+## A session's row counts what its folder changed
 
-- **Problem:** a worktree session's row says nothing about how much its agent has changed, and the diff with per-hunk
-  staging the roadmap planned is more than the row needs.
+- **Problem:** a session's row says nothing about how much its agent has changed, and the diff with per-hunk staging the
+  roadmap planned is more than the row needs.
 - **Decision:** the row's second line shows a diff icon, the number of files changed, and the lines added in green
   stacked over those deleted in red, at 10px, before the branch, so large counts take little of the line's width. They
-  count everything the session's branch changed since it split from its base branch: its commits, its uncommitted edits
-  and its new files. The base is the point the worktree started from: the branch chosen in New Session's From
-  (`origin/<branch>` when it started from origin's copy), or, with Current commit, the branch the project had checked
-  out when Aggregor made the worktree, since the worktree starts from that HEAD; it is stored on the session as
-  `baseBranchName` (a detached HEAD stores its short hash). A session without one, from before the column or in a
-  worktree Aggregor didn't make, counts from the branch the project has checked out now. A new file's lines count as
-  added; a binary one, or one over 1 MB, counts as a file only. Nothing shows while nothing changed, and only worktree
-  sessions count, since the project root's sessions share one working tree. No file list and no diff open from it.
+  count everything the branch checked out in the session's folder changed since it split from its base branch: its
+  commits, its uncommitted edits and its new files. A worktree session's base is the point the worktree started from:
+  the branch chosen in New Session's From (`origin/<branch>` when it started from origin's copy), or, with Current
+  commit, the branch the project had checked out when Aggregor made the worktree, since the worktree starts from that
+  HEAD; it is stored on the session as `baseBranchName` (a detached HEAD stores its short hash). A session without one,
+  from before the column or in a worktree Aggregor didn't make, counts from the branch the project has checked out now.
+  A new file's lines count as added; a binary one, or one over 1 MB, counts as a file only. Nothing shows while nothing
+  changed. A session in the project's root has no stored base, so it counts from the branch the checked-out one was cut
+  from, else, as on the default branch, from origin's copy of it: the commits not pushed and the edits. A branch origin
+  doesn't have counts its edits alone. The root's sessions share one working tree, so they show the same counts; an
+  archived one shows none, since the folder has moved on to other sessions' work. No file list and no diff open from it.
 - **Solution:** `IWorktreeInfraService.readDiffStats` runs `git merge-base HEAD <base>`, `git diff --numstat` against
   that commit, and `git ls-files --others --exclude-standard`, reading each new file to count its lines; the tracked
   files and the new files are read at the same time. `SessionListItemDto.diffStats` carries the counts, read on each
   draw of the row, so they follow the agent's turns. `createSessionWorktree` reads the project's branch before
-  `git worktree add`; a base branch deleted later leaves the row without counts.
+  `git worktree add`; a base branch deleted later leaves the row without counts. `SessionService.findRootBranchBase`
+  finds a root session's base at each draw (see `pullRequests.md` for the parent).
 - **Alternatives considered:** the added and deleted counts side by side, which took the width the branch needs; the
   cleanup's base, origin's default branch, which counted every unreleased commit on `dev` in a fresh worktree made from
   `dev` (79 files on a session that had changed none); the branch the project has checked out now, with no column, which
   goes wrong once the project switches branch; a list of the changed files with their status (M/A/D/R/U) under the row,
   opening git's diff with per-hunk staging; uncommitted changes only, as Source Control shows them, which drop to
-  nothing once the agent commits; a file watcher, when each turn's end already redraws the row.
+  nothing once the agent commits; a file watcher, when each turn's end already redraws the row; counts on worktree
+  sessions only (the earlier choice), since the root's sessions share them, which left a session in the root with none;
+  counts on archived root sessions, the same number on each and git's diff once per row, 0.2 s each on a large project
+  with 41 of them.
