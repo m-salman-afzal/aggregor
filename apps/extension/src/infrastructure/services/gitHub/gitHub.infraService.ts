@@ -1,6 +1,22 @@
 import {NodeServices} from "@effect/platform-node";
 import {Octokit} from "@octokit/core";
-import {Array, Clock, Context, Effect, Layer, Match, PubSub, Queue, Ref, Result, Schema, Stream, String} from "effect";
+import {
+  Array,
+  Clock,
+  Context,
+  Effect,
+  Layer,
+  Match,
+  PubSub,
+  Queue,
+  Ref,
+  Result,
+  Schedule,
+  Schema,
+  ScopedCache,
+  Stream,
+  String
+} from "effect";
 import {ChildProcess} from "effect/process";
 import {ChildProcessSpawner} from "effect/process/ChildProcessSpawner";
 import {ProxyAgent, Socks5ProxyAgent, fetch as undiciFetch} from "undici";
@@ -16,10 +32,9 @@ import {
   PULL_REQUEST_REFERENCE_TAGS
 } from "@pkg/constants/src/gitHub.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
-
-import type {Dispatcher} from "undici";
 
 import type {GitHubRepositories} from "@/infraServices/gitHub/gitHub.infraService.type.ts";
 import type {
@@ -56,6 +71,7 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
   "aggregor-app/infrastructure/services/gitHub/gitHub.infraService/GitHubInfraService",
   {
     make: Effect.fn("GitHubInfraService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const childProcessSpawner = yield* ChildProcessSpawner;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
@@ -65,7 +81,6 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
       const isSignedOutReported = yield* Ref.make(false);
       const lastRefreshedAt = yield* Ref.make(0);
       const pendingLookupKeys = yield* Ref.make<ReadonlySet<string>>(new Set());
-      const proxyDispatchers = yield* Ref.make<ReadonlyMap<string, Dispatcher>>(new Map());
       const pullRequestChanges = yield* PubSub.unbounded<ProjectPathValueObject>();
       const pullRequestLookups = yield* Queue.unbounded<PullRequestLookup>();
 
@@ -152,13 +167,13 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
         return yield* Effect.try({catch: () => unsupportedProxyError, try: () => new Socks5ProxyAgent(proxyAddress)});
       });
 
-      const findProxyDispatcher = Effect.fn("GitHubInfraService.findProxyDispatcher")(function* (gitProxyUrl: string) {
-        const cachedDispatcher = (yield* Ref.get(proxyDispatchers)).get(gitProxyUrl);
-        if (cachedDispatcher !== undefined) return cachedDispatcher;
-        const proxyDispatcher = yield* makeProxyDispatcher(gitProxyUrl);
-        yield* Ref.update(proxyDispatchers, (dispatchers) => new Map(dispatchers).set(gitProxyUrl, proxyDispatcher));
-
-        return proxyDispatcher;
+      // destroy, not close, which would hold the window's closing until each open request ends.
+      const proxyDispatchers = yield* ScopedCache.make({
+        capacity: GITHUB_API.PROXY_DISPATCHER_CACHE_CAPACITY,
+        lookup: (gitProxyUrl: string) =>
+          Effect.acquireRelease(makeProxyDispatcher(gitProxyUrl), (proxyDispatcher) =>
+            Effect.promise(() => proxyDispatcher.destroy())
+          )
       });
 
       // Without a git proxy, the extension host's fetch, which VS Code's own proxy settings apply to.
@@ -168,14 +183,14 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
       ) {
         const gitProxyUrl = yield* readGitProxyUrl(folderPath, gitHubRepositories);
         if (gitProxyUrl === "") return globalThis.fetch;
-        const proxyDispatcher = yield* findProxyDispatcher(gitProxyUrl);
+        const proxyDispatcher = yield* ScopedCache.get(proxyDispatchers, gitProxyUrl);
 
         return (requestUrl: string, requestInit: Parameters<typeof undiciFetch>[1]) =>
           undiciFetch(requestUrl, {...requestInit, dispatcher: proxyDispatcher});
       });
 
       const readGitHubAccessToken = Effect.fn("GitHubInfraService.readGitHubAccessToken")(function* () {
-        const gitHubSession = yield* Effect.tryPromise({
+        const foundGitHubSession = yield* Effect.tryPromise({
           catch: () => IGitHubInfraServiceErrors.GitHubSignedOutError.make(),
           try: () =>
             vsCodeApi.authentication.getSession(
@@ -184,10 +199,26 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
               {silent: true}
             )
         });
-        yield* Effect.annotateCurrentSpan({isSignedIn: gitHubSession !== undefined});
-        if (gitHubSession === undefined) return yield* IGitHubInfraServiceErrors.GitHubSignedOutError.make();
+        yield* Effect.annotateCurrentSpan({isSignedIn: foundGitHubSession !== undefined});
+        const gitHubSession = yield* Result.fromNullishOr(foundGitHubSession, () =>
+          IGitHubInfraServiceErrors.GitHubSignedOutError.make()
+        ).pipe(Effect.fromResult);
 
         return gitHubSession.accessToken;
+      });
+
+      const sendRequest = Effect.fn("GitHubInfraService.sendRequest")(function* (
+        gitHubClient: Octokit,
+        sendGitHubRequest: SendGitHubRequest
+      ) {
+        return yield* Effect.tryPromise({
+          catch: (requestFailure) => GitHubInfraServiceErrors.GitHubRequestRejectedError.make({requestFailure}),
+          try: (abortSignal) =>
+            sendGitHubRequest(gitHubClient, {
+              headers: {[GITHUB_API.API_VERSION_HEADER]: GITHUB_API.API_VERSION},
+              request: {signal: abortSignal}
+            })
+        });
       });
 
       const requestGitHubApi = Effect.fn("GitHubInfraService.requestGitHubApi")(
@@ -203,13 +234,10 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
             baseUrl: GITHUB_API.BASE_URL,
             request: {fetch: folderFetch}
           });
-          const gitHubResponse = yield* Effect.tryPromise({
-            catch: (requestFailure) => GitHubInfraServiceErrors.GitHubRequestRejectedError.make({requestFailure}),
-            try: (abortSignal) =>
-              sendGitHubRequest(gitHubClient, {
-                headers: {[GITHUB_API.API_VERSION_HEADER]: GITHUB_API.API_VERSION},
-                request: {signal: abortSignal}
-              })
+          const gitHubResponse = yield* Effect.retry(sendRequest(gitHubClient, sendGitHubRequest), {
+            schedule: Schedule.jittered(Schedule.exponential(GITHUB_API.FIRST_RETRY_DELAY)),
+            times: GITHUB_API.RETRY_COUNT,
+            while: (requestRejectedError) => gitHubTransformer.isPassingFailure(requestRejectedError.requestFailure)
           });
 
           return gitHubResponse.data;
@@ -341,10 +369,8 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
       );
 
       const makeComparablePullRequestText = Effect.fn("GitHubInfraService.makeComparablePullRequestText")(function* (
-        cachedPullRequest: CachedPullRequest | undefined
+        cachedPullRequest: CachedPullRequest
       ) {
-        if (cachedPullRequest === undefined) return "";
-
         const pullRequestResult = cachedPullRequest.pullRequestResult;
         if (Result.isFailure(pullRequestResult))
           return Match.valueTags(pullRequestResult.failure, {
@@ -366,7 +392,13 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
       ) {
         const lookupKey = yield* makePullRequestLookupKey(cachedPullRequest.pullRequestLookup);
         const cachedPullRequestsByLookupKey = yield* Ref.get(cachedPullRequests);
-        const previousComparable = yield* makeComparablePullRequestText(cachedPullRequestsByLookupKey.get(lookupKey));
+        const previousComparable = yield* Result.fromNullishOr(cachedPullRequestsByLookupKey.get(lookupKey), () =>
+          IGitHubInfraServiceErrors.PullRequestNotFoundError.make()
+        ).pipe(
+          Effect.fromResult,
+          Effect.flatMap(makeComparablePullRequestText),
+          Effect.orElseSucceed(() => "")
+        );
         const nextComparable = yield* makeComparablePullRequestText(cachedPullRequest);
         yield* Ref.set(cachedPullRequests, new Map(cachedPullRequestsByLookupKey).set(lookupKey, cachedPullRequest));
         yield* Ref.update(
@@ -496,20 +528,13 @@ export class GitHubInfraService extends Context.Service<GitHubInfraService>()(
           )
         );
 
-        yield* Stream.runForEach(refreshHints, (isForced) => refreshAllPullRequests(isForced));
+        yield* streamListenerUtils.startStreamListener(refreshHints, refreshAllPullRequests);
       });
 
-      const runPullRequestLookups = Effect.fn("GitHubInfraService.runPullRequestLookups")(function* () {
-        yield* Stream.fromQueue(pullRequestLookups).pipe(
-          Stream.mapEffect((pullRequestLookup) => fetchPullRequest(pullRequestLookup), {
-            concurrency: GITHUB_API.LOOKUP_CONCURRENCY
-          }),
-          Stream.runDrain
-        );
+      yield* streamListenerUtils.startStreamListener(Stream.fromQueue(pullRequestLookups), fetchPullRequest, {
+        concurrency: GITHUB_API.LOOKUP_CONCURRENCY
       });
-
-      yield* Effect.forkScoped(runPullRequestLookups());
-      yield* Effect.forkScoped(watchRefreshHints());
+      yield* watchRefreshHints();
 
       return {
         findPullRequest,

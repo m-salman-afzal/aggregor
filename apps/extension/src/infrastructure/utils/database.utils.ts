@@ -2,7 +2,7 @@ import {NodeServices} from "@effect/platform-node";
 import {SqliteClient} from "@effect/sql-sqlite-node";
 import {makeWithDefaults} from "drizzle-orm/effect-sqlite-node";
 import {migrate} from "drizzle-orm/effect-sqlite-node/migrator";
-import {Array, Context, Effect, Layer, Order, Schema, String} from "effect";
+import {Array, Context, Effect, Layer, Order, Result, Schema, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 import {make as makeReactivity, Reactivity} from "effect/reactivity/Reactivity";
@@ -57,27 +57,32 @@ export class DatabaseUtils extends Context.Service<DatabaseUtils>()(
           Array.map(appliedMigrations, (appliedMigration) => appliedMigration.name)
         );
         const migrationNames = yield* fileSystem.readDirectory(migrationsFolderPath);
-        const [firstPendingMigrationName] = Array.filter(
+
+        return yield* Array.findFirst(
           Array.sort(migrationNames, Order.String),
           (migrationName) => !appliedMigrationNames.has(migrationName)
+        ).pipe(
+          Result.fromOption(() => DatabaseUtilsErrors.NoPendingMigrationError.make()),
+          Effect.fromResult
         );
-        if (firstPendingMigrationName === undefined) return yield* DatabaseUtilsErrors.NoPendingMigrationError.make();
-
-        return firstPendingMigrationName;
       });
 
       const readOpenDatabaseFilePath = Effect.fn("DatabaseUtils.readOpenDatabaseFilePath")(function* () {
         // oxlint-disable-next-line eslint-js/no-restricted-syntax -- the caller opens the database, so its client comes with each call
         const sql = yield* SqlClient;
-        const [mainDatabase] = yield* SqlSchema.findAll({
+        const mainDatabases = yield* SqlSchema.findAll({
           execute: () => sql`SELECT file FROM pragma_database_list WHERE name = 'main'`,
           Request: Schema.Void,
           Result: DatabaseListRowSchema
         })();
-        if (mainDatabase === undefined || mainDatabase.file === "")
-          return yield* DatabaseUtilsErrors.DatabaseFileNotFoundError.make();
+        const databaseFileNotFoundError = DatabaseUtilsErrors.DatabaseFileNotFoundError.make();
 
-        return mainDatabase.file;
+        return yield* Array.head(mainDatabases).pipe(
+          Result.fromOption(() => databaseFileNotFoundError),
+          Result.map((mainDatabase) => mainDatabase.file),
+          Result.filterOrFail(String.isNonEmpty, () => databaseFileNotFoundError),
+          Effect.fromResult
+        );
       });
 
       // A second, read-only connection: VACUUM can't run inside the migrations' transaction.

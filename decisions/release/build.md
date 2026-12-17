@@ -40,15 +40,15 @@ How the extension is bundled, checked and packaged.
   order: the universal one went live before `linux-x64`, a Linux VS Code auto-updated to it in between, and VS Code
   never swaps an installed universal build for a platform build of the same version, so no session could start until a
   reinstall.
-- **Decision:** Release builds `x86_64` and `aarch64` musl binaries with cargo-zigbuild (0.24.1, Zig 0.17.1, in a venv
-  on `PATH` so it finds Zig) on one Linux runner, and both macOS targets with cargo on one Apple silicon runner. The
-  release job packages `linux-x64`, `linux-arm64`, `alpine-x64`, `alpine-arm64`, `darwin-x64` and `darwin-arm64` with
-  their binary, `win32-x64` and `win32-arm64` without one, and no universal VSIX. Artifacts drop the executable bit, so
-  packaging sets it again; a packaged binary keeps it through install. Checks packages the VSIX with the runner's own
-  build. Each platform matches only its own VSIX, so a client that updates mid-release gets its build or nothing new.
-  Static musl binaries run on any Linux, Alpine included, so two runners cover the six targets with a binary. Windows
-  still installs the extension, and starting or reopening a session there says to reopen the folder in WSL, which runs
-  the Linux VSIX. `linux-armhf` gets no VSIX.
+- **Decision:** Release builds `x86_64` and `aarch64` musl binaries with cargo-zigbuild (in a venv on `PATH` so it finds
+  Zig) on one Linux runner, and both macOS targets with cargo on one Apple silicon runner. The release job packages
+  `linux-x64`, `linux-arm64`, `alpine-x64`, `alpine-arm64`, `darwin-x64` and `darwin-arm64` with their binary,
+  `win32-x64` and `win32-arm64` without one, and no universal VSIX. Artifacts drop the executable bit, so packaging sets
+  it again; a packaged binary keeps it through install. Checks packages the VSIX with the runner's own build. Each
+  platform matches only its own VSIX, so a client that updates mid-release gets its build or nothing new. Static musl
+  binaries run on any Linux, Alpine included, so two runners cover the six targets with a binary. Windows still installs
+  the extension, and starting or reopening a session there says to reopen the folder in WSL, which runs the Linux VSIX.
+  `linux-armhf` gets no VSIX.
 - **Alternatives considered:** building each target on its own native runner. Cross-compiling macOS from Linux with Zig,
   which needs Apple's SDK for anything beyond libc. A universal VSIX without the binary for every other platform,
   published with the rest (the race above) or last: the upload order doesn't set the order they go live, since

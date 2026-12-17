@@ -37,6 +37,7 @@ and Martin (_The Clean Architecture_) define them, and where each sits here.
 │                 (the vscode helpers and argument decoding)               │
 
 │ @pkg/errors     TaggedErrors: builds a file's errors as one class        │
+│ @pkg/streams    StreamListenerUtils: listeners that outlive a crash      │
 └─────────▲──────────────── shared by FE and infra ────────────▲───────────┘
 ┌─ presentation (FE) ┴───────────────────────┐                 │
 │ views       draw DTOs: trees, webviews     │                 │
@@ -60,7 +61,7 @@ and Martin (_The Clean Architecture_) define them, and where each sits here.
 | Layer             | Holds                                                                                     | May import                                                                                                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `domain/`         | Entities, value objects, domain services, repository interfaces and their errors          | `effect`, `@pkg/errors`' `TaggedErrors`, domain                                                                                                          |
-| `application/`    | Services (the use cases), DTOs, the interfaces of the infra services and config they use  | `effect`, `@pkg/constants`, `@pkg/errors`' `TaggedErrors`, domain, application                                                                           |
+| `application/`    | Services (the use cases), DTOs, the interfaces of the infra services and config they use  | `effect`, `@pkg/constants`, `@pkg/errors`' `TaggedErrors`, `@pkg/streams`' `StreamListenerUtils`, domain, application                                    |
 | `infrastructure/` | Models, repositories, infra services, config, the layer graph, the trace log              | `effect`, `@effect/*`, `drizzle-orm`, `jsonc-parser`, `@octokit/core`, `undici`, `vscode` types, `node:*`, `@pkg/*`, domain, application, infrastructure |
 | `presentation/`   | Controllers, which register their commands, the command middleware, error messages, views | `effect`, `vscode` types, `@pkg/*`, and from the layers below only services and DTOs, each part as listed below                                          |
 | `extension.ts`    | `activate`: builds the runtime from the layer graph                                       | everything                                                                                                                                               |
@@ -79,7 +80,8 @@ and Martin (_The Clean Architecture_) define them, and where each sits here.
   - **Error messages** import `@pkg/constants`, `@pkg/errors`' `TaggedErrors`, and `@/services` for types only.
   - **Views** import `@/controllers`, `@/middlewares`, their own files, `@pkg/*`, and `@/dtos` for types only. The agent
     API view yields `RegisterCommandMiddleware` for its command table, and Effect's `HttpServer`, which infrastructure
-    implements.
+    implements. Its `.httpApi.ts` files describe the API's endpoints, one file per feature in `groups/`, and import
+    DTOs' schemas too, which are the responses, with `effect`, `@pkg/constants` and each other only.
   - **Middlewares** import `@/middlewares` and `@pkg/*`: a middleware runs inside the controller that calls it, which
     hands it everything else.
 - `presentation/` lives inside `src`, because the extension ships as one bundle. The Sessions view's webview is the
@@ -113,29 +115,30 @@ file suffix. A function's name starts with a verb that says what it does (`makeS
 `from`, `with`, `of` or `into`, a function whose name starts with `new`, and a function whose name ends with `Of`, `In`,
 `To`, `For`, `From`, `With`, `Into`, `On` or `By`.
 
-| Role                    | Layer                             | File                                                    | Names                                              |
-| ----------------------- | --------------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
-| Entity                  | domain                            | `entities/<x>/<x>.entity.ts`                            | `SessionEntity`                                    |
-| Value object            | domain                            | `valueObjects/<x>.valueObject.ts`                       | `EntityIdValueObject`, `EntityIdValueObjectSchema` |
-| Repository interface    | domain                            | `entities/<x>/<x>.repository.interface.ts`              | `ISessionRepository`                               |
-| Domain service          | domain                            | `services/<x>.domainService.ts`                         | `SessionDomainService`                             |
-| Application service     | application                       | `services/<x>.service.ts`                               | `SessionService`, `BaseService`                    |
-| DTO                     | application                       | `dtos/<x>.dto.ts`                                       | `SessionListItemDto`, `SessionListItemDtoSchema`   |
-| Infra service interface | application                       | `interfaces/<x>.infraService.interface.ts`              | `ITerminalInfraService`                            |
-| Config interface        | application                       | `interfaces/<x>.config.interface.ts`                    | `ISettingsConfig`                                  |
-| Repository              | infrastructure                    | `repositories/<x>.repository.ts`                        | `SessionRepository`, `BaseRepository`              |
-| Model                   | infrastructure                    | `database/models/<x>.model.ts`                          | `SessionTableModel`, `BASE_COLUMNS`                |
-| Infra service           | infrastructure                    | `services/<backend>/<x>.infraService.ts`                | `TerminalInfraService`                             |
-| Transformer             | infrastructure                    | `services/<backend>/<x>.transformer.ts`                 | `GitHubTransformer`                                |
-| Config                  | infrastructure                    | `config/<x>.config.ts`                                  | `SettingsConfig`                                   |
-| Layer                   | infrastructure                    | `di/<x>.layer.ts`, `logger/<x>.layer.ts`                | `ApplicationLayer`, `DatabaseLayer`, `Database`    |
-| Controller              | presentation                      | `controllers/<x>.controller.ts`                         | `SessionController`                                |
-| Error message           | presentation                      | `errorMessages/<x>.errorMessage.ts`                     | `SessionErrorMessage`                              |
-| Middleware              | presentation                      | `middlewares/<x>.middleware.ts`                         | `RegisterCommandMiddleware`                        |
-| View                    | presentation                      | `views/<x>/<x>.view.ts`                                 | `SessionsView`                                     |
-| Helpers                 | any                               | `utils/<x>.utils.ts`, or beside the one file they serve | `TerminalUtils`                                    |
-| Shared types            | any                               | `<declaring file>.type.ts`, beside it                   | plain names                                        |
-| Errors                  | the highest layer that handles it | one class at the top of a file (see Errors)             | `SessionServiceErrors`                             |
+| Role                    | Layer                             | File                                                          | Names                                              |
+| ----------------------- | --------------------------------- | ------------------------------------------------------------- | -------------------------------------------------- |
+| Entity                  | domain                            | `entities/<x>/<x>.entity.ts`                                  | `SessionEntity`                                    |
+| Value object            | domain                            | `valueObjects/<x>.valueObject.ts`                             | `EntityIdValueObject`, `EntityIdValueObjectSchema` |
+| Repository interface    | domain                            | `entities/<x>/<x>.repository.interface.ts`                    | `ISessionRepository`                               |
+| Domain service          | domain                            | `services/<x>.domainService.ts`                               | `SessionDomainService`                             |
+| Application service     | application                       | `services/<x>.service.ts`                                     | `SessionService`, `BaseService`                    |
+| DTO                     | application                       | `dtos/<x>.dto.ts`                                             | `SessionListItemDto`, `SessionListItemDtoSchema`   |
+| Infra service interface | application                       | `interfaces/<x>.infraService.interface.ts`                    | `ITerminalInfraService`                            |
+| Config interface        | application                       | `interfaces/<x>.config.interface.ts`                          | `ISettingsConfig`                                  |
+| Repository              | infrastructure                    | `repositories/<x>.repository.ts`                              | `SessionRepository`, `BaseRepository`              |
+| Model                   | infrastructure                    | `database/models/<x>.model.ts`                                | `SessionTableModel`, `BASE_COLUMNS`                |
+| Infra service           | infrastructure                    | `services/<backend>/<x>.infraService.ts`                      | `TerminalInfraService`                             |
+| Transformer             | infrastructure                    | `services/<backend>/<x>.transformer.ts`                       | `GitHubTransformer`                                |
+| Config                  | infrastructure                    | `config/<x>.config.ts`                                        | `SettingsConfig`                                   |
+| Layer                   | infrastructure                    | `di/<x>.layer.ts`, `logger/<x>.layer.ts`                      | `ApplicationLayer`, `DatabaseLayer`, `Database`    |
+| Controller              | presentation                      | `controllers/<x>.controller.ts`                               | `SessionController`                                |
+| Error message           | presentation                      | `errorMessages/<x>.errorMessage.ts`                           | `SessionErrorMessage`                              |
+| Middleware              | presentation                      | `middlewares/<x>.middleware.ts`                               | `RegisterCommandMiddleware`                        |
+| View                    | presentation                      | `views/<x>/<x>.view.ts`                                       | `SessionsView`                                     |
+| HTTP API description    | presentation                      | `views/<x>/<x>.httpApi.ts`, `views/<x>/groups/<y>.httpApi.ts` | `AgentHttpApi`, `ProjectHttpApiGroup`              |
+| Helpers                 | any                               | `utils/<x>.utils.ts`, or beside the one file they serve       | `TerminalUtils`                                    |
+| Shared types            | any                               | `<declaring file>.type.ts`, beside it                         | plain names                                        |
+| Errors                  | the highest layer that handles it | one class at the top of a file (see Errors)                   | `SessionServiceErrors`                             |
 
 - File and folder names are camelCase in every dotted part, as in `terminal.infraService.type.ts`;
   `unicorn/filename-case` checks them everywhere but `.claude`, whose skill folders follow Claude Code's names.
@@ -199,6 +202,8 @@ packages/
                                            checks, folderStructure/ apps/webview's checks, rules/ the aggregor
                                            plugin (one file per rule), and lint.config.ts, oxlint's config
 
+  streams/src/streamListener.utils.ts      StreamListenerUtils: startStreamListener, which runs a stream in the
+                                           background and outlives a crash on one event
   ui/src/                                  apps/webview's design system: theme.css (shadcn's tokens and the status
                                            colours from VS Code's theme) and components/base/, shadcn's components
                                            on Base UI, which shadcn's CLI writes (components.json)
@@ -601,12 +606,15 @@ apps/extension/src/
                                            thread per review comment not sent yet, which it moves with its file's
                                            edits and whose new lines it then saves, and the commands that need VS
                                            Code's draft thread or a comment's editing mode
-    views/agentApi/                        AgentApiView: the agent API's routes on the HttpServer it is given:
+    views/agentApi/                        groups/<feature>.httpApi.ts: a feature's endpoints, with each one's query,
+                                           response DTO and errors; AgentHttpApi (agentApi.httpApi.ts) adds them up
+                                           AgentApiView: each endpoint's controller function and its failures'
+                                           statuses, on the HttpServer it is given:
                                            GET /commands and POST /commands/<id> through the command table, and the
                                            Sessions view's reads (projects, a project's next pages, archive,
                                            agents, a project's importable sessions, branches and leftovers, a
-                                           session's pull requests and processes, review comments, skills), and
-                                           GET /settings
+                                           session's pull requests and processes, review comments, skills),
+                                           GET /settings, and GET /openapi.json, made from AgentHttpApi
   extension.ts                             PresentationLayer: the controllers and views, merged under its span, on
                                            ApplicationLayer; activate, deactivate
 apps/extension/tests/
@@ -788,10 +796,11 @@ apps/extension/tests/
   `extension.ts` holds `PresentationLayer`, each
   `Layer.mergeAll(...).pipe(Layer.withSpan("<Level>"), Layer.provide(<the levels below>))`: the domain is given
   `SecureRandom`, infrastructure the domain and `@pkg/vscode`'s `VscodeUtils`, the application services the domain,
-  infrastructure and Node's services, for `Path`, and presentation `ApplicationLayer` and `VscodeUtils`. The trace log,
-  under everything, provides `VscodeUtils` to itself; a layer is built once however many levels name it. Lint bans
-  `Layer.provideMerge` in both files, so a level never hands on what it was given. Startup nests under `Domain`,
-  `Infrastructure`, `Application` and `Presentation` in the trace log.
+  infrastructure and Node's services, for `Path`, and presentation `ApplicationLayer` and `VscodeUtils`, the last three
+  also `@pkg/streams`' `StreamListenerUtils`. The trace log, under everything, provides both packages' utils to itself;
+  a layer is built once however many levels name it. Lint bans `Layer.provideMerge` in both files, so a level never
+  hands on what it was given. Startup nests under `Domain`, `Infrastructure`, `Application` and `Presentation` in the
+  trace log.
 - **Container:** `InfrastructureLayer` puts the implementations side by side, so none is built with another in reach,
   and fails to compile when one leaves more than `VsCodeApi` open. There is no resolver and there are no string tokens:
   a unit's layer lists the interfaces it leaves open, so a missing layer is a compile error.

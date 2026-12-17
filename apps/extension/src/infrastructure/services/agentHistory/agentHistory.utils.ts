@@ -6,8 +6,13 @@ import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 
 import {AGENT_HISTORY_TITLE} from "@pkg/constants/src/agentHistory.constant.ts";
+import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 
 import type {FileSlice} from "@/infraServices/agentHistory/agentHistory.infraService.type.ts";
+
+class AgentHistoryUtilsErrors extends TaggedErrors({
+  AgentHistoryNotFoundError: {historyPath: Schema.String}
+}) {}
 
 export class AgentHistoryUtils extends Context.Service<AgentHistoryUtils>()(
   "aggregor-app/infrastructure/services/agentHistory/agentHistory.utils/AgentHistoryUtils",
@@ -25,6 +30,15 @@ export class AgentHistoryUtils extends Context.Service<AgentHistoryUtils>()(
 
         return configuredFolder === "" ? path.join(homeFolderPath, defaultFolderName) : configuredFolder;
       }, Effect.orDie);
+
+      // An agent that never ran on this machine has no history yet.
+      const confirmHistoryFound = Effect.fn("AgentHistoryUtils.confirmHistoryFound")(function* (historyPath: string) {
+        const isHistoryFound = yield* fileSystem.exists(historyPath);
+
+        return yield* isHistoryFound
+          ? Effect.void
+          : Effect.fail(AgentHistoryUtilsErrors.AgentHistoryNotFoundError.make({historyPath}));
+      });
 
       const readFileSlice = Effect.fn("AgentHistoryUtils.readFileSlice")(function* (fileSlice: FileSlice) {
         const openedFile = yield* fileSystem.open(fileSlice.filePath, {flag: "r"});
@@ -63,7 +77,14 @@ export class AgentHistoryUtils extends Context.Service<AgentHistoryUtils>()(
           : oneLineText;
       });
 
-      return {decodeJsonLines, formatTextAsOneLineTitle, readFileSlice, readFileTail, readFolderFromEnvironment};
+      return {
+        confirmHistoryFound,
+        decodeJsonLines,
+        formatTextAsOneLineTitle,
+        readFileSlice,
+        readFileTail,
+        readFolderFromEnvironment
+      };
     })
   }
 ) {

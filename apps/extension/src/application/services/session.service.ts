@@ -60,6 +60,7 @@ import {SESSION_REVIEW_COMMENT_PREVIEW} from "@pkg/constants/src/reviewComment.c
 import {SESSION_PAGES, SESSION_RUN_STATE, WORKING_TREE_CHOICE_TAGS} from "@pkg/constants/src/session.constant.ts";
 import {SESSION_OPEN_PLACES} from "@pkg/constants/src/terminal.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 
 import type {ProjectListItemDto} from "@/dtos/project.dto.ts";
 import type {
@@ -152,6 +153,7 @@ export class SessionService extends Context.Service<SessionService>()(
   "aggregor-app/application/services/session.service/SessionService",
   {
     make: Effect.fn("SessionService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const agentRepository = yield* IAgentRepository;
       const projectRepository = yield* IProjectRepository;
       const reviewCommentRepository = yield* IReviewCommentRepository;
@@ -1589,20 +1591,17 @@ export class SessionService extends Context.Service<SessionService>()(
           Stream.map((sessionChange) => sessionChange.entity)
         );
 
-        yield* writtenSessions.pipe(
-          Stream.runForEach((writtenSession) =>
-            findSessionTitleToSave(writtenSession).pipe(
-              Effect.result,
-              Effect.withTracerEnabled(false),
-              Effect.flatMap((titleResult) =>
-                Result.match(titleResult, {
-                  onFailure: () => Effect.void,
-                  onSuccess: (sessionTitle) => saveSessionTitle(writtenSession, sessionTitle)
-                })
-              )
+        yield* streamListenerUtils.startStreamListener(writtenSessions, (writtenSession) =>
+          findSessionTitleToSave(writtenSession).pipe(
+            Effect.result,
+            Effect.withTracerEnabled(false),
+            Effect.flatMap((titleResult) =>
+              Result.match(titleResult, {
+                onFailure: () => Effect.void,
+                onSuccess: (sessionTitle) => saveSessionTitle(writtenSession, sessionTitle)
+              })
             )
-          ),
-          Effect.forkScoped
+          )
         );
       });
 
@@ -1626,11 +1625,8 @@ export class SessionService extends Context.Service<SessionService>()(
         );
         const writtenOrActivatedSessions = Stream.merge(writtenSessions, terminalInfraService.activatedSessionIds);
 
-        yield* writtenOrActivatedSessions.pipe(
-          Stream.runForEach((writtenOrActivatedSession) =>
-            Effect.withTracerEnabled(nameSessionTab(writtenOrActivatedSession), false)
-          ),
-          Effect.forkScoped
+        yield* streamListenerUtils.startStreamListener(writtenOrActivatedSessions, (writtenOrActivatedSession) =>
+          Effect.withTracerEnabled(nameSessionTab(writtenOrActivatedSession), false)
         );
       });
 
@@ -1658,7 +1654,7 @@ export class SessionService extends Context.Service<SessionService>()(
           }
         );
 
-        yield* enteringAndLeavingSessionIds.pipe(Stream.runForEach(recordViewedAt), Effect.forkScoped);
+        yield* streamListenerUtils.startStreamListener(enteringAndLeavingSessionIds, recordViewedAt);
       });
 
       const markSessionsRunning = Effect.fn("SessionService.markSessionsRunning")(
@@ -1720,11 +1716,10 @@ export class SessionService extends Context.Service<SessionService>()(
         const startRunningSessionIds = yield* SubscriptionRef.get(tmuxInfraService.runningSessionIds);
         yield* markInterruptedSessions(startRunningSessionIds);
 
-        yield* runningSessionIdChanges.pipe(Stream.runForEach(markSessionsRunning), Effect.forkScoped);
-        yield* runningSessionIdChanges.pipe(
-          Stream.debounce(SESSION_RUN_STATE.STOP_SETTLE_INTERVAL),
-          Stream.runForEach(() => clearStoppedRunStates()),
-          Effect.forkScoped
+        yield* streamListenerUtils.startStreamListener(runningSessionIdChanges, markSessionsRunning);
+        yield* streamListenerUtils.startStreamListener(
+          Stream.debounce(runningSessionIdChanges, SESSION_RUN_STATE.STOP_SETTLE_INTERVAL),
+          () => clearStoppedRunStates()
         );
       });
 

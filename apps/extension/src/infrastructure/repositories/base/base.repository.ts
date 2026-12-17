@@ -1,6 +1,6 @@
 import {and, eq, gte, inArray, isNull, lt, sql} from "drizzle-orm";
 import {makeWithDefaults} from "drizzle-orm/effect-sqlite-node";
-import {Array, Context, Effect, Layer, Queue, Record, Schema} from "effect";
+import {Array, Context, Effect, Layer, Queue, Record, Result, Schema} from "effect";
 
 import {DatabaseLayer} from "@/di/database.layer.ts";
 import {EntityIdDomainService} from "@/domainServices/entityId.domainService.ts";
@@ -104,10 +104,12 @@ export class BaseRepository extends Context.Service<BaseRepository>()(
         );
 
         const findRowById = Effect.fn("BaseRepository.findRowById")(function* (entityId: EntityIdValueObject) {
-          const [foundEntity] = yield* findRows({id: entityId});
-          if (foundEntity === undefined) return yield* IBaseRepositoryErrors.EntityNotFoundError.make({entityId});
+          const foundEntities = yield* findRows({id: entityId});
 
-          return foundEntity;
+          return yield* Array.head(foundEntities).pipe(
+            Result.fromOption(() => IBaseRepositoryErrors.EntityNotFoundError.make({entityId})),
+            Effect.fromResult
+          );
         });
 
         // AUTOINCREMENT needs an integer primary key, so sortId is MAX + 1, inside the writing statement.
@@ -115,13 +117,11 @@ export class BaseRepository extends Context.Service<BaseRepository>()(
           addRequest: StoredColumns,
           conflictColumns: readonly SQLiteColumn[]
         ) {
-          const nextSortId = sql`(SELECT COALESCE(MAX(${entityTable.tableModel.sortId}), 0) + 1 FROM ${entityTable.tableModel})`;
-          const updatedAt = yield* repositoryUtils.formatCurrentTimestamp;
           const storedColumns = {
             ...(yield* repositoryUtils.encodeStoredColumns(addRequest)),
             id: yield* entityIdDomainService.makeEntityId,
-            sortId: nextSortId,
-            updatedAt
+            sortId: sql`(SELECT COALESCE(MAX(${entityTable.tableModel.sortId}), 0) + 1 FROM ${entityTable.tableModel})`,
+            updatedAt: yield* repositoryUtils.formatCurrentTimestamp
           };
           const conflictColumnNames = Array.map(conflictColumns, (conflictColumn) => conflictColumn.name);
           const changedColumns = {
@@ -131,14 +131,18 @@ export class BaseRepository extends Context.Service<BaseRepository>()(
             ),
             deletedAt: null
           };
-          const [writtenRow] = yield* database
+          const writtenRows = yield* database
             .insert(entityTable.tableModel)
             .values(storedColumns)
             .onConflictDoUpdate({set: changedColumns, target: [...conflictColumns]})
             .returning({id: entityTable.tableModel.id});
-          if (writtenRow === undefined) return yield* Effect.die("A write returned no row");
 
-          return yield* Schema.decodeUnknownEffect(EntityIdValueObjectSchema)(writtenRow.id);
+          return yield* Array.head(writtenRows).pipe(
+            Result.fromOption(() => "A write returned no row"),
+            Effect.fromResult,
+            Effect.orDie,
+            Effect.flatMap((writtenRow) => Schema.decodeUnknownEffect(EntityIdValueObjectSchema)(writtenRow.id))
+          );
         });
 
         const writeAndReadRow = Effect.fn("BaseRepository.writeAndReadRow")(

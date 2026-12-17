@@ -1,7 +1,6 @@
 import {NodeServices} from "@effect/platform-node";
 import {SqliteClient} from "@effect/sql-sqlite-node";
 import {Config, Context, Effect, Layer, Schema} from "effect";
-import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 import {make as makeReactivity, Reactivity} from "effect/reactivity/Reactivity";
 import {SqlSchema} from "effect/sql";
@@ -25,7 +24,6 @@ export class CodexHistoryUtils extends Context.Service<CodexHistoryUtils>()(
   {
     make: Effect.fn("CodexHistoryUtils.make")(function* () {
       const agentHistoryUtils = yield* AgentHistoryUtils;
-      const fileSystem = yield* FileSystem;
       const path = yield* Path;
 
       const findCodexDatabasePath = Effect.fn("CodexHistoryUtils.findCodexDatabasePath")(function* () {
@@ -62,8 +60,7 @@ export class CodexHistoryUtils extends Context.Service<CodexHistoryUtils>()(
         function* (folderPath: string) {
           const databaseFilePath = yield* findCodexDatabasePath();
           yield* Effect.annotateCurrentSpan({databaseFilePath});
-          const isDatabaseFound = yield* fileSystem.exists(databaseFilePath);
-          if (!isDatabaseFound) return [];
+          yield* agentHistoryUtils.confirmHistoryFound(databaseFilePath);
           const codexSql = yield* SqliteClient.make({filename: databaseFilePath, readonly: true});
           const codexThreadRows = yield* SqlSchema.findAll({
             execute: (threadFolderPath) => codexSql`

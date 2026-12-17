@@ -1,0 +1,12 @@
+{
+  "name": "@pkg/streams",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@pkg/tsconfigs": "workspace:*",
+    "effect": "catalog:"
+  }
+}

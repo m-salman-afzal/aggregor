@@ -1,4 +1,4 @@
-import {Context, Effect, Layer, Array, JsonSchema, Ref, Schema} from "effect";
+import {Context, Effect, Layer, Array, JsonSchema, Ref, Result, Schema} from "effect";
 
 import {APP_ERRORS} from "@pkg/constants/src/app.constant.ts";
 import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
@@ -202,9 +202,9 @@ export class RegisterCommandMiddleware extends Context.Service<RegisterCommandMi
       const runCommandWithoutNotification = Effect.fn("RegisterCommandMiddleware.runCommandWithoutNotification")(
         function* (commandId: string, commandArgument: unknown) {
           const commandsById = yield* Ref.get(registeredCommands);
-          const registeredCommand = commandsById.get(commandId);
-          if (registeredCommand === undefined)
-            return yield* RegisterCommandMiddlewareErrors.CommandNotRegisteredError.make({commandId});
+          const registeredCommand = yield* Result.fromNullishOr(commandsById.get(commandId), () =>
+            RegisterCommandMiddlewareErrors.CommandNotRegisteredError.make({commandId})
+          ).pipe(Effect.fromResult);
 
           return yield* registeredCommand.runCommandWithoutNotification(commandArgument);
         }

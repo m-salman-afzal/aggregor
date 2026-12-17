@@ -182,8 +182,8 @@ What lint checks, where its setup lives, and how its messages read.
     error message, domain service, utils, transformer, view, infra service, repository, middleware, layer file or
     `infrastructure/config`'s config) and in a port's `.interface.ts`, and bans it in a file that holds only
     definitions.
-  - `TOP_LEVEL_FUNCTION_BAN` bans a top-level `Effect.fn` in `apps/extension/src` and `packages/vscode/src`, with no
-    exemption: every function is a const inside its class's `make`.
+  - `TOP_LEVEL_FUNCTION_BAN` bans a top-level `Effect.fn` in `apps/extension/src`, `packages/vscode/src` and
+    `packages/streams/src`, with no exemption: every function is a const inside its class's `make`.
 
   - `NESTED_SERVICE_YIELD_BAN` fails a function inside another `Effect.fn` that yields a service class or calls a
     service's `.use`: the unit yields it once at the top of `make`.
@@ -195,13 +195,17 @@ What lint checks, where its setup lives, and how its messages read.
   - `roleNames.ts` names each unit's class for its role: `<X>Service`, `<X>Controller`, `<X>ErrorMessage`,
     `<X>DomainService`, `<X>Utils`, `<X>Transformer`, `<X>View`, `<X>InfraService`, `<X>Repository`, `<X>Config` and
     `<X>Middleware`; a layer file's exported layer ends in `Layer`.
-  - `@pkg/vscode`'s `.utils.ts` files get the extension's utils rules: the class, the ban on a top-level `Effect.fn`,
-    and the `Utils` name.
+  - `@pkg/vscode`'s and `@pkg/streams`' `.utils.ts` files get the extension's utils rules: the class, the ban on a
+    top-level `Effect.fn`, and the `Utils` name.
   - `importRules.ts` gives error messages their own allow-list (`effect`, `@pkg/constants`, and services' types), lets a
     controller import the middleware, error messages and `@pkg/constants` it registers its commands with, and
     `@pkg/vscode`'s `vscode.utils.ts`, whose `VscodeUtils` decodes its views' reads and opens the settings, lets a view
     import the middlewares, for the agent API's command table, and lets every layer, and `@pkg/vscode`, import
-    `@pkg/errors`' `TaggedErrors`, and nothing else from `@pkg/errors`.
+    `@pkg/errors`' `TaggedErrors`, and nothing else from `@pkg/errors`. The application layer also takes `@pkg/streams`'
+    `StreamListenerUtils`, and a view's `.httpApi.ts` the DTOs' schemas, not only their types, with `effect`,
+    `@pkg/constants` and other `.httpApi.ts` files, since they are its responses.
+  - `BACKGROUND_LISTENER_BAN` fails `Stream.runForEach` and `Stream.runDrain`: see "A crash on one event doesn't end a
+    background listener" in `effect.md`.
   - The rules on which class a role's file may hold, and its name, accept a file's `…Errors` class beside its unit class
     and don't take it for a unit. `packages/errors/src` is under the same code rules as `packages/vscode/src`, without
     the unit rules.

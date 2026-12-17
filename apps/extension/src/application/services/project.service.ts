@@ -26,6 +26,7 @@ import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
 
 export class ProjectServiceErrors extends TaggedErrors({
+  NoNewProjectError: {},
   ProjectFolderNotFoundError: {projectPath: ProjectPathValueObjectSchema},
   ProjectNotListedError: {projectPath: ProjectPathValueObjectSchema}
 }) {}
@@ -136,15 +137,19 @@ export class ProjectService extends Context.Service<ProjectService>()(
         );
       });
 
-      const showFirstNewProject = Effect.fn("ProjectService.showFirstNewProject")(function* (
-        newProjectPaths: readonly ProjectPathValueObject[]
-      ) {
-        const workspaceFolderProjects = yield* workspaceInfraService.listWorkspaceFolderProjects;
-        const [firstNewProjectPath] = newProjectPaths;
-        if (workspaceFolderProjects.length > 0 || firstNewProjectPath === undefined) return;
+      const showFirstNewProject = Effect.fn("ProjectService.showFirstNewProject")(
+        function* (newProjectPaths: readonly ProjectPathValueObject[]) {
+          const workspaceFolderProjects = yield* workspaceInfraService.listWorkspaceFolderProjects;
+          if (workspaceFolderProjects.length > 0) return;
+          const firstNewProjectPath = yield* Array.head(newProjectPaths).pipe(
+            Result.fromOption(() => ProjectServiceErrors.NoNewProjectError.make()),
+            Effect.fromResult
+          );
 
-        yield* workspaceInfraService.showOnlyProjectFolder(firstNewProjectPath, undefined);
-      });
+          yield* workspaceInfraService.showOnlyProjectFolder(firstNewProjectPath, undefined);
+        },
+        Effect.catchTag("NoNewProjectError", () => Effect.void)
+      );
 
       const addProjectPaths = Effect.fn("ProjectService.addProjectPaths")(function* (
         projectPaths: readonly ProjectPathValueObject[]

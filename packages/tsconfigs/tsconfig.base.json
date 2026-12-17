@@ -83,6 +83,7 @@
           "effect/crypto/SecureRandom",
           "effect/FileSystem",
           "effect/http",
+          "effect/http-api",
           "effect/LayerMap",
           "effect/net/NetAddress",
           "effect/Path",

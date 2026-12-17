@@ -136,14 +136,15 @@ export class FolderShellTerminalUtils extends Context.Service<FolderShellTermina
           const isClosedByUser =
             closedTerminal.exitStatus !== undefined &&
             closedTerminal.exitStatus.reason === vsCodeApi.TerminalExitReason.User;
-          if (
-            closedTerminal.name !== FOLDER_SHELL_TERMINAL.NAME ||
-            !isClosedByUser ||
-            currentShownFolderShellPath === undefined
-          )
-            return yield* FolderShellTerminalUtilsErrors.FolderShellNotClosedByUserError.make();
+          const folderShellNotClosedByUserError = FolderShellTerminalUtilsErrors.FolderShellNotClosedByUserError.make();
 
-          return currentShownFolderShellPath;
+          return yield* Result.fromNullishOr(currentShownFolderShellPath, () => folderShellNotClosedByUserError).pipe(
+            Result.filterOrFail(
+              () => closedTerminal.name === FOLDER_SHELL_TERMINAL.NAME && isClosedByUser,
+              () => folderShellNotClosedByUserError
+            ),
+            Effect.fromResult
+          );
         }
       );
 

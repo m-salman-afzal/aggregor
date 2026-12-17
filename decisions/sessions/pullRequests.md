@@ -83,10 +83,11 @@ A session's branches and their pull requests on its row, and opening them.
   `ProxyAgent`; `socks5://`, `socks5h://` and `socks://` through undici's `Socks5ProxyAgent`, with `socks5h:` written as
   `socks5:` since undici takes only the latter, and it sends the hostname to the proxy, so names still resolve there.
   Requests then use undici's own `fetch` with that dispatcher, not the global `fetch`, whose bundled undici can differ.
-  One dispatcher is kept per proxy URL; the setting itself is read at every lookup, so a changed config counts at the
-  next one. Any other scheme (`socks4`) fails the lookup with a reason that says so. The span says only whether a proxy
-  was set (`hasGitProxy`) and its scheme, since its URL can hold a password. undici prints an `ExperimentalWarning` for
-  SOCKS5 once per window.
+  One dispatcher is kept per proxy URL, in a `ScopedCache`, so lookups that start together share one and each closes its
+  connections with the window; the setting itself is read at every lookup, so a changed config counts at the next one.
+  Any other scheme (`socks4`) fails the lookup with a reason that says so. The span says only whether a proxy was set
+  (`hasGitProxy`) and its scheme, since its URL can hold a password. undici prints an `ExperimentalWarning` for SOCKS5
+  once per window.
 - **Alternatives considered:** `HTTPS_PROXY` for a `gh` run (the earlier decision), which read only `http.proxy` and
   missed a URL-scoped one; a setting that holds the proxy, one more thing to keep in step with the git config; VS Code's
   `http.proxy` setting, which is the window's and not the folder's; `fetch-socks`, a package for what undici now does
@@ -189,6 +190,9 @@ A session's branches and their pull requests on its row, and opening them.
     host fails the lookup with "the project has no git remote on github.com".
   - State: `merged_at` set is merged, `closed` is closed, an open `draft` is draft, else open.
   - `GitHubTransformer` (`gitHub.transformer.ts`) decodes GitHub's JSON with `Schema` and Octokit's errors.
+  - A request that gets no answer or a 5xx is sent up to twice more, about 0.5 s and then 1 s later (`GITHUB_API`), so a
+    dropped connection or a bad moment at GitHub doesn't show as "Couldn't check" until the next focus. A refusal (401,
+    403, 404, 429) is never sent again, and one lookup's 15 seconds cover all its tries.
   - The calls are three: `GET /repos/{owner}/{repo}/pulls?head=…&state=all&per_page=100` for a branch,
     `GET /repos/{owner}/{repo}/pulls/{number}` for a linked number, and the same list without `head` for Link Pull
     Request's dialog.

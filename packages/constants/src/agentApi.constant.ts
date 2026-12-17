@@ -1,6 +1,4 @@
 export const AGENT_API = {
-  // The read routes' bad input: a query that doesn't decode, or a value its controller's request DTO rejects.
-  INVALID_ARGUMENT_ERROR_TAGS: ["InvalidVsCodeArgumentError", "SchemaError"],
   // Set in every agent's and folder shell's tmux session, so an agent of the F5 build reaches its own socket.
   SOCKET_ENVIRONMENT_VARIABLE: "AGGREGOR_API_SOCKET",
   SOCKET_FILE_MODE: 0o600,
@@ -12,6 +10,7 @@ export const AGENT_API_ROUTES = {
   ARCHIVE: "/archive",
   COMMAND: "/commands/:commandId",
   COMMANDS: "/commands",
+  OPEN_API: "/openapi.json",
   PROJECT_BRANCHES: "/projects/branches",
   PROJECT_IMPORTABLE_SESSIONS: "/projects/importable-sessions",
   PROJECT_LEFTOVERS: "/projects/leftovers",

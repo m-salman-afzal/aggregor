@@ -368,6 +368,9 @@ importers:
       '@pkg/errors':
         specifier: workspace:*
         version: link:../../packages/errors
+      '@pkg/streams':
+        specifier: workspace:*
+        version: link:../../packages/streams
       '@pkg/typings':
         specifier: workspace:*
         version: link:../../packages/typings
@@ -517,6 +520,15 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/streams:
+    dependencies:
+      '@pkg/tsconfigs':
+        specifier: workspace:*
+        version: link:../tsconfigs
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
 
   packages/tsconfigs: {}
 

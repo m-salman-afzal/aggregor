@@ -28,6 +28,14 @@ How the extension uses Effect.
 - **Decision:** a value that can be missing is a `Result`, or an effect that fails with a tagged error saying why. Lint
   bans `Option`, `?.` and `??`. The reason a value is missing is kept, as in `viewedSessionId` failing with
   `NoViewedSessionError`.
+- **Solution:** a value that may be missing goes through `Result.fromNullishOr`, or `Result.fromOption` after
+  `Array.head`, and a unit that needs it yields it with `Effect.fromResult`. A function whose callers want a default
+  catches the tag in `Effect.fn`'s extra arguments, so the body reads as the case where the value is there.
+  `MISSING_VALUE_BAN` in `packages/lint/src/layers/syntaxBans.ts` fails an `if` on `undefined` or `null` that returns
+  nothing, an empty value or an error made by hand, in the extension's source and `@pkg/vscode`'s units. An `if` that
+  picks between two valid answers, such as the worktree's base or the root's, stays.
+- **Alternatives considered:** leaving those `if`s as explicit checks, which hid why nothing came back and let each
+  caller read `{}`, `[]` or `""` as a real answer.
 
 ## Small functions
 
@@ -84,16 +92,17 @@ How the extension uses Effect.
 
 ## A nested call is written as a pipe
 
-- **Problem:** `@effect/tsgo` 0.76.0 reports every library call nested in another
-  (`Result.fromOption(Array.findFirst(…), …)`, `Stream.concat(Stream.fromEffect(…), …)`) as `missedPipeableOpportunity`:
-  75 places, most of them Results, Options and effects, which our rule kept out of `.pipe`.
+- **Problem:** `@effect/tsgo` reports every library call nested in another (`Result.fromOption(Array.findFirst(…), …)`,
+  `Stream.concat(Stream.fromEffect(…), …)`) as `missedPipeableOpportunity`: 75 places, most of them Results, Options and
+  effects, which our rule kept out of `.pipe`.
 - **Decision:** write the call as a `.pipe` on its value, the form Effect's team writes, and keep the rule an error.
   Error handling and other combinators of an `Effect.fn` still go in its extra arguments.
 - **Solution:** the language service's own quick fix rewrote the 75 calls, and oxfmt formatted them; AGENTS.md says it.
   `missingPipeableSignature`, which asks an exported function for a pipeable form, is an error too: its one hit,
   `decodeEntityId`, is now a decoder const in the `make` of each of its two units.
 - **Alternatives considered:** turning the rule off, which kept our rule that `.pipe` is only for layers, streams and
-  schedules but parted from how Effect's team writes; staying on 0.74.2, which only waited for the next update.
+  schedules but parted from how Effect's team writes; staying on the version before the rule, which only waited for the
+  next update.
 
 ## Every loop runs unbounded
 
@@ -127,3 +136,22 @@ How the extension uses Effect.
   already has.
 - **Alternatives considered:** banning `if` and ternaries for `Match` everywhere, which makes early returns and two-way
   choices longer and checks nothing more; a cap on branches per function (`complexity`, at ESLint's default 20 now).
+
+## A crash on one event doesn't end a background listener
+
+- **Problem:** a unit listens to a stream for as long as the window runs: tmux's changes, closed terminals, writes to
+  the database, what the Sessions view draws. As `Stream.runForEach` in a forked fiber, one crash (a defect, such as a
+  rejected VS Code promise) in one event's handler ended the listener without a line in the log, and the feature stayed
+  dead until the window reloaded. A failed read ended the database's poll the same way.
+- **Decision:** every listener starts with `StreamListenerUtils.startStreamListener`, which logs a crash at Error and
+  listens on. The stream and the handler may have no typed error, so a listener's author handles each one where it is
+  known. Work that is retried later loses nothing: the database feed keeps its place until a check has gone through.
+- **Solution:** `@pkg/streams` (`packages/streams/src/streamListener.utils.ts`), since the application services,
+  infrastructure and the views all listen. It runs the handler for one event at a time unless told a concurrency, which
+  only the pull request lookups are. Each level is given its layer, as `VscodeUtils.layer` is. `BACKGROUND_LISTENER_BAN`
+  (`packages/lint/src/layers/syntaxBans.ts`) bans `Stream.runForEach` and `Stream.runDrain` elsewhere. Two reads in
+  `sessionsDrawing.utils.ts` keep `runForEach`, with a disable: they draw a list before and after a fetch, then end. The
+  database's poll turns a failed read into a `Result` and drops it, so the next poll reads again.
+- **Alternatives considered:** restarting the whole stream after a crash (`Effect.retry`), which subscribes again and
+  misses what came in between; only logging the crash, which leaves the feature dead; a helper in `@pkg/vscode`, which
+  the application layer may not import.

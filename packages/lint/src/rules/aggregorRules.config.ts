@@ -8,13 +8,18 @@ export const AGGREGOR_RULE_OVERRIDES: OxlintOverride[] = [
     rules: {"aggregor/declaring-file": "error", "aggregor/span-name": "error", "aggregor/stem-folder": "error"}
   },
   {
-    files: ["packages/vscode/src/**/*.ts", "packages/errors/src/**/*.ts"],
+    files: ["packages/vscode/src/**/*.ts", "packages/errors/src/**/*.ts", "packages/streams/src/**/*.ts"],
     rules: {"aggregor/span-name": "error"}
   },
   // The domain can't import @pkg/constants, so its constants stay beside their rules; a model's shared columns are code.
   {
     excludeFiles: ["apps/extension/src/domain/**", "**/*.model.ts"],
-    files: ["apps/extension/src/**/*.ts", "packages/vscode/src/**/*.ts", "packages/errors/src/**/*.ts"],
+    files: [
+      "apps/extension/src/**/*.ts",
+      "packages/vscode/src/**/*.ts",
+      "packages/errors/src/**/*.ts",
+      "packages/streams/src/**/*.ts"
+    ],
     rules: {"aggregor/constant-placement": "error"}
   },
   {

@@ -1,4 +1,4 @@
-import {Array, Context, DateTime, Effect, Layer, Order, Schema, Stream} from "effect";
+import {Array, Context, DateTime, Effect, Layer, Order, Result, Schema, Stream} from "effect";
 
 import {ReviewCommentDomainService} from "@/domainServices/reviewComment.domainService.ts";
 import {ReviewCommentChangeDtoSchema, ReviewCommentDtoSchema} from "@/dtos/reviewComment.dto.ts";
@@ -165,7 +165,7 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
         const candidateSessions = yield* Effect.filter(viewedSessions, (viewedSession) =>
           hasReviewCommentsInFolder(pendingReviewComments, viewedSession)
         );
-        const [latestViewedSession] = Array.sort(
+        const latestViewedFirstSessions = Array.sort(
           candidateSessions,
           Order.flip(
             Order.mapInput(Order.Number, (candidateSession: SessionEntity) =>
@@ -173,10 +173,11 @@ export class ReviewCommentService extends Context.Service<ReviewCommentService>(
             )
           )
         );
-        if (latestViewedSession === undefined)
-          return yield* ReviewCommentServiceErrors.NoSessionForReviewCommentsError.make();
 
-        return latestViewedSession;
+        return yield* Array.head(latestViewedFirstSessions).pipe(
+          Result.fromOption(() => ReviewCommentServiceErrors.NoSessionForReviewCommentsError.make()),
+          Effect.fromResult
+        );
       });
 
       const pasteReviewPrompt = Effect.fn("ReviewCommentService.pasteReviewPrompt")(

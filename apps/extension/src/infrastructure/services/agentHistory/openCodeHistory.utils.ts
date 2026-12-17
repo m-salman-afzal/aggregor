@@ -1,7 +1,6 @@
 import {NodeServices} from "@effect/platform-node";
 import {SqliteClient} from "@effect/sql-sqlite-node";
 import {Array, Config, Context, Effect, Layer, Schema, String} from "effect";
-import {FileSystem} from "effect/FileSystem";
 import {Path} from "effect/Path";
 import {make as makeReactivity, Reactivity} from "effect/reactivity/Reactivity";
 import {SqlSchema} from "effect/sql";
@@ -25,7 +24,6 @@ export class OpenCodeHistoryUtils extends Context.Service<OpenCodeHistoryUtils>(
   {
     make: Effect.fn("OpenCodeHistoryUtils.make")(function* () {
       const agentHistoryUtils = yield* AgentHistoryUtils;
-      const fileSystem = yield* FileSystem;
       const path = yield* Path;
 
       // OPENCODE_DB names the database in place of opencode.db, as a path or a file name in OpenCode's data folder.
@@ -70,8 +68,7 @@ export class OpenCodeHistoryUtils extends Context.Service<OpenCodeHistoryUtils>(
         function* (folderPath: string) {
           const databaseFilePath = yield* findOpenCodeDatabasePath();
           yield* Effect.annotateCurrentSpan({databaseFilePath});
-          const isDatabaseFound = yield* fileSystem.exists(databaseFilePath);
-          if (!isDatabaseFound) return [];
+          yield* agentHistoryUtils.confirmHistoryFound(databaseFilePath);
           const openCodeSql = yield* SqliteClient.make({filename: databaseFilePath, readonly: true});
           const openCodeSessionRows = yield* SqlSchema.findAll({
             execute: (sessionFolderPath) => openCodeSql`

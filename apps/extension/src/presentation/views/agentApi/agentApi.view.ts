@@ -1,5 +1,6 @@
 import {Context, Effect, Layer, Schema, Stream, String} from "effect";
-import {HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse} from "effect/http";
+import {HttpRouter, HttpServer} from "effect/http";
+import {HttpApiBuilder, HttpApiMiddleware} from "effect/http-api";
 
 import {AgentController} from "@/controllers/agent.controller.ts";
 import {ProjectController} from "@/controllers/project.controller.ts";
@@ -12,21 +13,14 @@ import {SettingsController} from "@/controllers/settings.controller.ts";
 import {SkillController} from "@/controllers/skill.controller.ts";
 import {WorktreeController} from "@/controllers/worktree.controller.ts";
 import {RegisterCommandMiddleware} from "@/middlewares/registerCommand.middleware.ts";
-import {
-  AGENT_API,
-  AGENT_API_ERRORS,
-  AGENT_API_ROUTES,
-  AGENT_API_STATUSES
-} from "@pkg/constants/src/agentApi.constant.ts";
+import {AgentHttpApi, InvalidArgumentsMiddleware} from "@/views/agentApi/agentApi.httpApi.ts";
+import {AGENT_API_ERRORS, AGENT_API_ROUTES} from "@pkg/constants/src/agentApi.constant.ts";
 import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 
-const CommandPathSchema = Schema.Struct({commandId: Schema.String});
+import type {HttpServerRequest} from "effect/http";
+import type {HttpApiError} from "effect/http-api";
 
-const ProjectPathQuerySchema = Schema.Struct({projectPath: Schema.String});
-
-const ProjectSessionsQuerySchema = Schema.Struct({projectPath: Schema.String, shownPageCount: Schema.FiniteFromString});
-
-const SessionIdQuerySchema = Schema.Struct({sessionId: Schema.String});
+import type {VscodeUtilsErrors} from "@pkg/vscode/src/vscode.utils.ts";
 
 export class AgentApiView extends Context.Service<AgentApiView>()(
   "aggregor-app/presentation/views/agentApi/agentApi.view/AgentApiView",
@@ -44,43 +38,33 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
       const skillController = yield* SkillController;
       const worktreeController = yield* WorktreeController;
       const httpServer = yield* HttpServer.HttpServer;
-      const httpRouter = yield* HttpRouter.make;
 
-      const respondWithError = Effect.fn("AgentApiView.respondWithError")(function* (
-        status: number,
-        errorName: string,
-        errorMessage: string
-      ) {
-        return HttpServerResponse.jsonUnsafe({error: errorName, message: errorMessage}, {status});
+      const failWithInvalidArguments = Effect.fn("AgentApiView.failWithInvalidArguments")(function* (invalidArguments: {
+        readonly message: string;
+      }) {
+        return yield* Effect.fail({error: AGENT_API_ERRORS.INVALID_ARGUMENTS, message: invalidArguments.message});
       });
 
-      const respondWithInvalidArguments = Effect.fn("AgentApiView.respondWithInvalidArguments")(
-        function* (invalidArguments: {readonly message: string}) {
-          return yield* respondWithError(
-            AGENT_API_STATUSES.BAD_REQUEST,
-            AGENT_API_ERRORS.INVALID_ARGUMENTS,
-            invalidArguments.message
-          );
-        }
-      );
-
-      const respondWithReadFailure = Effect.fn("AgentApiView.respondWithReadFailure")(function* (readError: {
+      const failWithReadFailure = Effect.fn("AgentApiView.failWithReadFailure")(function* (readError: {
         readonly _tag: string;
       }) {
-        return yield* respondWithError(
-          AGENT_API_STATUSES.UNPROCESSABLE_CONTENT,
-          AGENT_API_ERRORS.READ_FAILED,
-          readError._tag
-        );
+        return yield* Effect.fail({error: AGENT_API_ERRORS.READ_FAILED, message: readError._tag});
+      });
+
+      // A response its schema rejects is Aggregor's mistake, not the caller's, so it answers 500.
+      const failWithUndecodedRequest = Effect.fn("AgentApiView.failWithUndecodedRequest")(function* (
+        schemaError: HttpApiError.HttpApiSchemaError
+      ) {
+        if (schemaError.kind === "Body") return yield* Effect.die(schemaError.cause);
+
+        return yield* failWithInvalidArguments(schemaError.cause);
       });
 
       const listCommands = Effect.fn(
         "AgentApiView.listCommands",
         TRACE_SPAN_OPTIONS.COMMAND
       )(function* () {
-        const registeredCommands = yield* registerCommandMiddleware.listRegisteredCommands;
-
-        return HttpServerResponse.jsonUnsafe(registeredCommands);
+        return yield* registerCommandMiddleware.listRegisteredCommands;
       });
 
       // An empty body is a command without a request.
@@ -94,192 +78,125 @@ export class AgentApiView extends Context.Service<AgentApiView>()(
       });
 
       const runCommand = Effect.fn("AgentApiView.runCommand", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* (httpRequest: HttpServerRequest.HttpServerRequest) {
-          const commandPath = yield* HttpRouter.schemaPathParams(CommandPathSchema);
-          const commandRequest = yield* readCommandRequest(httpRequest);
+        function* (commandCall: {
+          readonly params: {readonly commandId: string};
+          readonly request: HttpServerRequest.HttpServerRequest;
+        }) {
+          const commandRequest = yield* readCommandRequest(commandCall.request);
           const commandResult = yield* registerCommandMiddleware.runCommandWithoutNotification(
-            commandPath.commandId,
+            commandCall.params.commandId,
             commandRequest
           );
 
-          return HttpServerResponse.jsonUnsafe({result: commandResult === undefined ? null : commandResult});
+          return {result: commandResult === undefined ? null : commandResult};
         },
         Effect.catchTags({
           CommandFailedError: (commandFailed) =>
-            respondWithError(
-              AGENT_API_STATUSES.UNPROCESSABLE_CONTENT,
-              AGENT_API_ERRORS.COMMAND_FAILED,
-              commandFailed.message
-            ),
+            Effect.fail({error: AGENT_API_ERRORS.COMMAND_FAILED, message: commandFailed.message}),
           CommandNotRegisteredError: (commandNotRegistered) =>
-            respondWithError(
-              AGENT_API_STATUSES.NOT_FOUND,
-              AGENT_API_ERRORS.COMMAND_NOT_FOUND,
-              AGENT_API_ERRORS.NO_SUCH_COMMAND(commandNotRegistered.commandId)
-            ),
-          HttpServerError: respondWithInvalidArguments,
-          InvalidCommandRequestError: respondWithInvalidArguments,
-          SchemaError: respondWithInvalidArguments
+            Effect.fail({
+              error: AGENT_API_ERRORS.COMMAND_NOT_FOUND,
+              message: AGENT_API_ERRORS.NO_SUCH_COMMAND(commandNotRegistered.commandId)
+            }),
+          HttpServerError: failWithInvalidArguments,
+          InvalidCommandRequestError: failWithInvalidArguments,
+          SchemaError: failWithInvalidArguments
         })
       );
 
-      const listProjects = Effect.fn("AgentApiView.listProjects", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const projectListItems = yield* projectController.listProjectsForSessionsView;
-
-        return HttpServerResponse.jsonUnsafe(projectListItems);
-      }, Effect.catch(respondWithReadFailure));
-
-      const listArchive = Effect.fn("AgentApiView.listArchive", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const projectsWithArchivedSessions = yield* sessionController.listProjectsWithArchivedSessionsForSessionsView(
-          {}
-        );
-
-        return HttpServerResponse.jsonUnsafe(projectsWithArchivedSessions);
-      }, Effect.catch(respondWithReadFailure));
-
-      const listProjectSessions = Effect.fn("AgentApiView.listProjectSessions", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const projectSessionsQuery = yield* HttpServerRequest.schemaSearchParams(ProjectSessionsQuerySchema);
-          const projectSessions = yield* sessionController.getProjectSessionsForSessionsView(
-            projectSessionsQuery.projectPath,
-            projectSessionsQuery.shownPageCount
-          );
-
-          return HttpServerResponse.jsonUnsafe(projectSessions);
+      const answerRead = Effect.fn("AgentApiView.answerRead", TRACE_SPAN_OPTIONS.COMMAND)(
+        function* <Dto, ReadError extends {readonly _tag: string; readonly message: string}>(
+          controllerRead: Effect.Effect<Dto, ReadError | VscodeUtilsErrors["InvalidVsCodeArgumentError"]>
+        ) {
+          return yield* controllerRead;
         },
         Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
+          "InvalidVsCodeArgumentError",
+          (invalidArguments) => failWithInvalidArguments(invalidArguments),
+          (readError) => failWithReadFailure(readError)
         )
       );
 
-      const listAgents = Effect.fn("AgentApiView.listAgents", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const agentListItems = yield* agentController.listAgentsForSessionsView;
+      // Branches and leftovers come twice, before and after git asks origin; the agent gets the second.
+      const takeLastReading = Effect.fn("AgentApiView.takeLastReading")(function* <Dto, ReadError, StreamError>(
+        controllerRead: Effect.Effect<Stream.Stream<Dto, StreamError>, ReadError>
+      ) {
+        return yield* Stream.unwrap(controllerRead).pipe(Stream.runLast, Effect.flatMap(Effect.fromOption));
+      });
 
-        return HttpServerResponse.jsonUnsafe(agentListItems);
-      }, Effect.catch(respondWithReadFailure));
+      const agentHandlers = HttpApiBuilder.group(AgentHttpApi, "agents", (handlers) =>
+        handlers.handle("listAgents", () => answerRead(agentController.listAgentsForSessionsView))
+      );
 
-      const listSettings = Effect.fn("AgentApiView.listSettings", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const aggregorSettings = yield* settingsController.getSettingsForAgentApi;
+      // A raw handler reads the body itself, since curl labels a JSON one as a form unless told otherwise.
+      const commandHandlers = HttpApiBuilder.group(AgentHttpApi, "commands", (handlers) =>
+        handlers.handle("listCommands", listCommands).handleRaw("runCommand", runCommand)
+      );
 
-        return HttpServerResponse.jsonUnsafe(aggregorSettings);
-      }, Effect.catch(respondWithReadFailure));
+      const projectHandlers = HttpApiBuilder.group(AgentHttpApi, "projects", (handlers) =>
+        handlers.handleAll({
+          listImportableSessions: (request) =>
+            answerRead(sessionImportController.listImportableSessionsForSessionsView(request.query.projectPath)),
+          listProjectBranches: (request) =>
+            worktreeController
+              .listProjectBranchesForSessionsView(request.query.projectPath)
+              .pipe(takeLastReading, answerRead),
+          listProjectLeftovers: (request) =>
+            worktreeController
+              .listProjectLeftoversForSessionsView(request.query.projectPath)
+              .pipe(takeLastReading, answerRead),
+          listProjects: () => answerRead(projectController.listProjectsForSessionsView),
+          listProjectSessions: (request) =>
+            answerRead(
+              sessionController.getProjectSessionsForSessionsView(
+                request.query.projectPath,
+                request.query.shownPageCount
+              )
+            )
+        })
+      );
 
-      const listImportableSessions = Effect.fn("AgentApiView.listImportableSessions", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
-          const importableSessions = yield* sessionImportController.listImportableSessionsForSessionsView(
-            projectQuery.projectPath
-          );
-
-          return HttpServerResponse.jsonUnsafe(importableSessions);
-        },
-        Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
+      const reviewCommentHandlers = HttpApiBuilder.group(AgentHttpApi, "reviewComments", (handlers) =>
+        handlers.handle("listReviewComments", () =>
+          answerRead(reviewCommentController.listReviewCommentsForReviewCommentsView)
         )
       );
 
-      // The branches come twice, before and after fetching origin; the agent gets the fetched ones.
-      const listProjectBranches = Effect.fn("AgentApiView.listProjectBranches", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
-          const projectBranches = yield* worktreeController.listProjectBranchesForSessionsView(
-            projectQuery.projectPath
-          );
-          const projectBranchLists = yield* Stream.runCollect(projectBranches);
-
-          return HttpServerResponse.jsonUnsafe(projectBranchLists.at(-1));
-        },
-        Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
-        )
+      const sessionHandlers = HttpApiBuilder.group(AgentHttpApi, "sessions", (handlers) =>
+        handlers.handleAll({
+          listArchive: () => answerRead(sessionController.listProjectsWithArchivedSessionsForSessionsView({})),
+          listSessionProcesses: (request) =>
+            answerRead(sessionProcessController.getSessionProcessesForAgentApi(request.query.sessionId)),
+          listSessionPullRequests: (request) =>
+            answerRead(pullRequestController.listSessionPullRequestsForSessionsView(request.query.sessionId))
+        })
       );
 
-      // The leftovers come twice, before and after pruning origin; the agent gets the pruned ones.
-      const listProjectLeftovers = Effect.fn("AgentApiView.listProjectLeftovers", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const projectQuery = yield* HttpServerRequest.schemaSearchParams(ProjectPathQuerySchema);
-          const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(
-            projectQuery.projectPath
-          );
-          const projectLeftoverLists = yield* Stream.runCollect(projectLeftovers);
-
-          return HttpServerResponse.jsonUnsafe(projectLeftoverLists.at(-1));
-        },
-        Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
-        )
+      const settingsHandlers = HttpApiBuilder.group(AgentHttpApi, "settings", (handlers) =>
+        handlers.handle("listSettings", () => answerRead(settingsController.getSettingsForAgentApi))
       );
 
-      const listSessionPullRequests = Effect.fn("AgentApiView.listSessionPullRequests", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const sessionQuery = yield* HttpServerRequest.schemaSearchParams(SessionIdQuerySchema);
-          const sessionPullRequests = yield* pullRequestController.listSessionPullRequestsForSessionsView(
-            sessionQuery.sessionId
-          );
-
-          return HttpServerResponse.jsonUnsafe(sessionPullRequests);
-        },
-        Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
-        )
+      const skillHandlers = HttpApiBuilder.group(AgentHttpApi, "skills", (handlers) =>
+        handlers.handle("listSkills", () => answerRead(skillController.listSkillsForSessionsView))
       );
 
-      const listSessionProcesses = Effect.fn("AgentApiView.listSessionProcesses", TRACE_SPAN_OPTIONS.COMMAND)(
-        function* () {
-          const sessionQuery = yield* HttpServerRequest.schemaSearchParams(SessionIdQuerySchema);
-          const sessionProcesses = yield* sessionProcessController.getSessionProcessesForAgentApi(
-            sessionQuery.sessionId
-          );
-
-          return HttpServerResponse.jsonUnsafe(sessionProcesses);
-        },
-        Effect.catchTag(
-          AGENT_API.INVALID_ARGUMENT_ERROR_TAGS,
-          (invalidArguments) => respondWithInvalidArguments(invalidArguments),
-          (readError) => respondWithReadFailure(readError)
-        )
+      const agentApiRoutes = HttpApiBuilder.layer(AgentHttpApi, {openapiPath: AGENT_API_ROUTES.OPEN_API}).pipe(
+        Layer.provide([
+          agentHandlers,
+          commandHandlers,
+          projectHandlers,
+          reviewCommentHandlers,
+          sessionHandlers,
+          settingsHandlers,
+          skillHandlers
+        ]),
+        Layer.provide([
+          HttpApiMiddleware.layerSchemaErrorTransform(InvalidArgumentsMiddleware, failWithUndecodedRequest),
+          HttpServer.layerServices
+        ])
       );
-
-      const listReviewComments = Effect.fn("AgentApiView.listReviewComments", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const reviewComments = yield* reviewCommentController.listReviewCommentsForReviewCommentsView;
-
-        return HttpServerResponse.jsonUnsafe(reviewComments);
-      }, Effect.catch(respondWithReadFailure));
-
-      const listSkills = Effect.fn("AgentApiView.listSkills", TRACE_SPAN_OPTIONS.COMMAND)(function* () {
-        const skillList = yield* skillController.listSkillsForSessionsView;
-
-        return HttpServerResponse.jsonUnsafe(skillList);
-      }, Effect.catch(respondWithReadFailure));
-
-      yield* httpRouter.addAll([
-        HttpRouter.route("GET", AGENT_API_ROUTES.COMMANDS, listCommands()),
-        HttpRouter.route("POST", AGENT_API_ROUTES.COMMAND, runCommand),
-        HttpRouter.route("GET", AGENT_API_ROUTES.PROJECTS, listProjects()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.ARCHIVE, listArchive()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.AGENTS, listAgents()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.SETTINGS, listSettings()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.SKILLS, listSkills()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_IMPORTABLE_SESSIONS, listImportableSessions()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_BRANCHES, listProjectBranches()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_LEFTOVERS, listProjectLeftovers()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.PROJECT_SESSIONS, listProjectSessions()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.REVIEW_COMMENTS, listReviewComments()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.SESSION_PROCESSES, listSessionProcesses()),
-        HttpRouter.route("GET", AGENT_API_ROUTES.SESSION_PULL_REQUESTS, listSessionPullRequests())
-      ]);
-      // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- the router types the errors no route handled as unknown
-      yield* httpServer.serve(httpRouter.asHttpEffect());
+      const answerHttpRequest = yield* HttpRouter.toHttpEffect(agentApiRoutes);
+      yield* httpServer.serve(answerHttpRequest);
 
       return {};
     })

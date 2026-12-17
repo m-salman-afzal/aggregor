@@ -10,8 +10,9 @@ the agent how to call it.
 - **Decision:** the extension serves an HTTP API, and a skill tells the agent to call it with `curl`. Every agent CLI
   runs shell commands and reads skills, so one API serves them all, with nothing to install or register per agent, and
   the API runs inside the window that already holds the commands and the data.
-- **Solution:** `AgentApiView` (`presentation/views/agentApi/agentApi.view.ts`) serves the routes; the skill is
-  `skills/aggregor/SKILL.md`, published apart from the extension.
+- **Solution:** `AgentApiView` (`presentation/views/agentApi/agentApi.view.ts`) answers the endpoints
+  `agentApi.httpApi.ts` and its `groups/` describe; the skill is `skills/aggregor/SKILL.md`, published apart from the
+  extension.
 - **Alternatives considered:**
   - An MCP server, over stdio or HTTP: each agent CLI registers MCP servers in its own config, and a stdio server would
     be a second process that still has to reach the window that runs the commands.
@@ -85,6 +86,32 @@ the agent how to call it.
   (one reading of what a session's dropdown lists, from `SessionProcessService.getSessionProcesses`),
   `GET /review-comments` and `GET /skills` (the Skills list's agent skills). A missing or invalid query answers 400
   `InvalidArguments`; a failed read 422 `{"error": "ReadFailed", "message": <its error's tag>}`.
+
+## The API is described once, as an Effect `HttpApi`
+
+- **Problem:** each of the 14 routes read its own query, wrote its own JSON and turned its own failures into a status,
+  six times with the same block, and nothing checked that a route answered what its DTO's schema says.
+- **Decision:** every endpoint is described with its path, its query, the DTO schema it answers with and its errors with
+  their statuses, in one file per feature. A request goes from its endpoint straight to a controller's function, which
+  calls its service, as the Sessions view's reads do. `AgentApiView` holds no function per route, only what HTTP adds: a
+  failure's status and body, and the body of a command. The typecheck fails an endpoint that answers anything its
+  description doesn't list. `GET /openapi.json` serves the OpenAPI document made from it.
+- **Solution:** `views/agentApi/groups/<feature>.httpApi.ts` holds a feature's `HttpApiGroup`, and `agentApi.httpApi.ts`
+  adds the seven to `AgentHttpApi`. The `.httpApi.ts` role alone in presentation imports DTO schemas as values. In the
+  view, `answerRead` runs a controller's read under a command's root span and turns its failure into the 400 or 422
+  body, and `takeLastReading` takes the fetched branches and leftovers from the two their streams give; `runCommand`
+  goes through `RegisterCommandMiddleware`'s table to the command's controller. `InvalidArgumentsMiddleware`, on the
+  whole API, adds the 400 to every endpoint and turns a query that doesn't decode into it; a response its schema rejects
+  is Aggregor's mistake and answers 500. `HttpApi`'s JSON codecs are off on each endpoint (`disableCodecs`): they write
+  a missing optional field as `null`, where the API leaves it out, and reject `undefined` inside a command's result.
+  `POST /commands/<commandId>` is a raw handler that reads its own body, since `curl -d` labels JSON as a form and an
+  empty body means no request. `effect/http-api` is an unstable API, allowed by name.
+- **Alternatives considered:** the routes by hand on `HttpRouter`, as before; a function per route in the view, each
+  only calling a controller and repeating the same error handling; the endpoints calling services without the
+  controllers, which would check each request and shape each DTO a second time, apart from the Sessions view's; each
+  controller answering its own endpoints, as it registers its commands, which puts HTTP statuses in every controller;
+  every endpoint in one file; the description in `@pkg/constants`, which may not import DTOs; the codecs on, which
+  changes what agents read today.
 
 ## An agent adds a project by its path
 
