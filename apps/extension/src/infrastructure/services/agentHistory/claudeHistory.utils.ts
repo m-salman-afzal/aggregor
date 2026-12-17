@@ -53,21 +53,28 @@ export class ClaudeHistoryUtils extends Context.Service<ClaudeHistoryUtils>()(
       });
 
       const readPromptText = Effect.fn("ClaudeHistoryUtils.readPromptText")(function* (historyLine: ClaudeHistoryLine) {
-        if (historyLine.type !== CLAUDE_HISTORY_LINE_TYPES.USER || historyLine.isMeta === true) return "";
-        if (historyLine.message === undefined) return "";
-        const messageContent = historyLine.message.content;
-        const promptText = String.trim(
-          typeof messageContent === "string"
-            ? messageContent
-            : Array.join(
-                Array.flatMap(messageContent, (contentPart) =>
-                  contentPart.text === undefined ? [] : [contentPart.text]
-                ),
-                " "
-              )
+        return Result.fromNullishOr(historyLine.message, () => undefined).pipe(
+          Result.filterOrFail(
+            () => historyLine.type === CLAUDE_HISTORY_LINE_TYPES.USER && historyLine.isMeta !== true,
+            () => undefined
+          ),
+          Result.map((promptMessage) =>
+            typeof promptMessage.content === "string"
+              ? promptMessage.content
+              : Array.join(
+                  Array.flatMap(promptMessage.content, (contentPart) =>
+                    contentPart.text === undefined ? [] : [contentPart.text]
+                  ),
+                  " "
+                )
+          ),
+          Result.map(String.trim),
+          Result.filterOrFail(
+            (promptText) =>
+              String.isNonEmpty(promptText) && !String.startsWith(CLAUDE_HISTORY.COMMAND_MARKUP_PREFIX)(promptText),
+            () => undefined
+          )
         );
-
-        return String.startsWith(CLAUDE_HISTORY.COMMAND_MARKUP_PREFIX)(promptText) ? "" : promptText;
       });
 
       const findFirstPrompt = Effect.fn("ClaudeHistoryUtils.findFirstPrompt")(function* (
@@ -75,10 +82,7 @@ export class ClaudeHistoryUtils extends Context.Service<ClaudeHistoryUtils>()(
       ) {
         const promptTexts = yield* Effect.forEach(headLines, readPromptText, {concurrency: "unbounded"});
 
-        return Result.fromOption(
-          Array.findFirst(promptTexts, (promptText) => promptText !== ""),
-          () => undefined
-        );
+        return Result.fromOption(Array.head(Array.getSuccesses(promptTexts)), () => undefined);
       });
 
       const readClaudeTitleText = Effect.fn("ClaudeHistoryUtils.readClaudeTitleText")(function* (
@@ -134,8 +138,7 @@ export class ClaudeHistoryUtils extends Context.Service<ClaudeHistoryUtils>()(
           )(folderPath)
         );
         yield* Effect.annotateCurrentSpan({historyFolderPath});
-        const isHistoryFound = yield* fileSystem.exists(historyFolderPath);
-        if (!isHistoryFound) return [];
+        yield* agentHistoryUtils.confirmHistoryFound(historyFolderPath);
         const fileNames = yield* fileSystem.readDirectory(historyFolderPath);
         const conversationResults = yield* Effect.forEach(
           Array.filter(fileNames, (fileName) => String.endsWith(CLAUDE_HISTORY.CONVERSATION_FILE_EXTENSION)(fileName)),

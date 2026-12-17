@@ -132,15 +132,19 @@ export class GitHubTransformer extends Context.Service<GitHubTransformer>()(
           Result.fromOption(() => noGitHubRemoteError),
           Effect.fromResult
         );
-        const remoteUrlGroups = String.match(GITHUB_API.REPOSITORY_REMOTE_URL)(
+        const remoteRepository: GitHubRemoteRepository = yield* String.match(GITHUB_API.REPOSITORY_REMOTE_URL)(
           String.trim(String.replace(remoteUrlSettingName, "")(remoteUrlLine))
-        ).pipe(Result.fromOption(() => noGitHubRemoteError));
-        if (Result.isFailure(remoteUrlGroups) || remoteUrlGroups.success.groups === undefined)
-          return yield* noGitHubRemoteError;
-        const owner = remoteUrlGroups.success.groups.owner;
-        const repository = remoteUrlGroups.success.groups.repository;
-        if (owner === undefined || repository === undefined) return yield* noGitHubRemoteError;
-        const remoteRepository: GitHubRemoteRepository = {owner, repository};
+        ).pipe(
+          Result.fromOption(() => noGitHubRemoteError),
+          Result.flatMap((remoteUrlMatch) => Result.fromNullishOr(remoteUrlMatch.groups, () => noGitHubRemoteError)),
+          Result.flatMap((remoteUrlGroups) =>
+            Result.all({
+              owner: Result.fromNullishOr(remoteUrlGroups.owner, () => noGitHubRemoteError),
+              repository: Result.fromNullishOr(remoteUrlGroups.repository, () => noGitHubRemoteError)
+            })
+          ),
+          Effect.fromResult
+        );
 
         return remoteRepository;
       });
@@ -172,11 +176,18 @@ export class GitHubTransformer extends Context.Service<GitHubTransformer>()(
         requestFailure: unknown
       ) {
         const gitHubFailure = yield* Schema.decodeUnknownEffect(GitHubRequestFailureJson)(requestFailure);
-        const responseStatus = gitHubFailure.status;
-        if (responseStatus === GITHUB_API.UNAUTHORIZED_STATUS)
+        if (gitHubFailure.status === GITHUB_API.UNAUTHORIZED_STATUS)
           return yield* IGitHubInfraServiceErrors.GitHubSignedOutError.make();
-        if (gitHubFailure.response === undefined || responseStatus === undefined)
-          return yield* IGitHubInfraServiceErrors.PullRequestLookupFailedError.make({reason: gitHubFailure.message});
+        const noResponseError = IGitHubInfraServiceErrors.PullRequestLookupFailedError.make({
+          reason: gitHubFailure.message
+        });
+        const responseStatus = yield* Result.fromNullishOr(gitHubFailure.status, () => noResponseError).pipe(
+          Result.filterOrFail(
+            () => gitHubFailure.response !== undefined,
+            () => noResponseError
+          ),
+          Effect.fromResult
+        );
         if (responseStatus === GITHUB_API.NOT_FOUND_STATUS)
           return yield* IGitHubInfraServiceErrors.PullRequestNotFoundError.make();
 
@@ -185,12 +196,23 @@ export class GitHubTransformer extends Context.Service<GitHubTransformer>()(
         });
       });
 
+      // A network failure carries status 500 too, and either can be gone a moment later; a refusal stays a refusal.
+      const isPassingFailure = Effect.fn("GitHubTransformer.isPassingFailure")(
+        function* (requestFailure: unknown) {
+          const gitHubFailure = yield* Schema.decodeUnknownEffect(GitHubRequestFailureJson)(requestFailure);
+
+          return gitHubFailure.status !== undefined && gitHubFailure.status >= GITHUB_API.SERVER_ERROR_STATUS;
+        },
+        Effect.orElseSucceed(() => false)
+      );
+
       return {
         decodeBranchPullRequest,
         decodeBranchPullRequestFromList,
         decodeGitHubRepositories,
         decodeListedPullRequests,
-        decodeRequestFailure
+        decodeRequestFailure,
+        isPassingFailure
       };
     })
   }

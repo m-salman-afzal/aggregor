@@ -101,11 +101,13 @@ export class SkillInfraService extends Context.Service<SkillInfraService>()(
         yield* Effect.annotateCurrentSpan({skillFilePath});
         const skillText = yield* Effect.orElseSucceed(fileSystem.readFileString(skillFilePath), () => "");
         const frontmatterText = Array.headNonEmpty(String.split(SKILL_FILE.FRONTMATTER_END)(skillText));
-        const versionMatch = Result.fromOption(String.match(SKILL_FILE.VERSION_LINE)(frontmatterText), () => undefined);
-        if (Result.isFailure(versionMatch) || versionMatch.success.groups === undefined) return "";
-        const skillVersion = versionMatch.success.groups.version;
 
-        return skillVersion === undefined ? "" : skillVersion;
+        return String.match(SKILL_FILE.VERSION_LINE)(frontmatterText).pipe(
+          Result.fromOption(() => undefined),
+          Result.flatMap((versionMatch) => Result.fromNullishOr(versionMatch.groups, () => undefined)),
+          Result.flatMap((versionGroups) => Result.fromNullishOr(versionGroups.version, () => undefined)),
+          Result.getOrElse(() => "")
+        );
       });
 
       const readSkillFolder = Effect.fn("SkillInfraService.readSkillFolder")(

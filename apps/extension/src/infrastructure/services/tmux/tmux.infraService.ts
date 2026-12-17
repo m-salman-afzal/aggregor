@@ -5,6 +5,7 @@ import {FolderShellUtils} from "@/infraServices/tmux/folderShell.utils.ts";
 import {SessionAgentUtils} from "@/infraServices/tmux/sessionAgent.utils.ts";
 import {TmuxServerUtils} from "@/infraServices/tmux/tmuxServer.utils.ts";
 import {ITmuxInfraService} from "@/interfaces/tmux.infraService.interface.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -13,6 +14,7 @@ export class TmuxInfraService extends Context.Service<TmuxInfraService>()(
   "aggregor-app/infrastructure/services/tmux/tmux.infraService/TmuxInfraService",
   {
     make: Effect.fn("TmuxInfraService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const folderShellUtils = yield* FolderShellUtils;
@@ -28,7 +30,7 @@ export class TmuxInfraService extends Context.Service<TmuxInfraService>()(
           Stream.merge(closedTerminals)
         );
 
-        yield* Stream.runForEach(tmuxChangeHints, () =>
+        yield* streamListenerUtils.startStreamListener(tmuxChangeHints, () =>
           Effect.withTracerEnabled(sessionAgentUtils.refreshRunningSessionIds, false)
         );
       });
@@ -39,7 +41,7 @@ export class TmuxInfraService extends Context.Service<TmuxInfraService>()(
           log: "Warn",
           message: "Could not read this window's tmux.conf into the running tmux server"
         });
-      yield* Effect.forkScoped(watchTmuxChangeHints());
+      yield* watchTmuxChangeHints();
 
       return ITmuxInfraService.of({
         checkTmuxVersion: tmuxServerUtils.checkTmuxVersion,

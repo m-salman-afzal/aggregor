@@ -1,7 +1,7 @@
 import {homedir} from "node:os";
 
 import {NodeServices} from "@effect/platform-node";
-import {Array, Context, DateTime, Effect, Layer, Result, Schema, Stream, String} from "effect";
+import {Array, Cache, Context, DateTime, Duration, Effect, Exit, Layer, Result, Schema, Stream, String} from "effect";
 import {FileSystem} from "effect/FileSystem";
 import {sumAll} from "effect/Number";
 import {Path} from "effect/Path";
@@ -25,6 +25,23 @@ import type {
   WorktreeDiffStats
 } from "@/interfaces/worktree.infraService.interface.ts";
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
+
+interface BranchCheckout {
+  readonly branchName: string;
+  readonly checkoutPath: ProjectPathValueObject;
+}
+
+interface CommitDiffReading {
+  readonly baseCommitId: string;
+  readonly branchCommitId: string;
+  readonly checkoutPath: ProjectPathValueObject;
+}
+
+interface MergeBaseReading {
+  readonly baseCommitIds: Array.NonEmptyReadonlyArray<string>;
+  readonly branchCommitId: string;
+  readonly checkoutPath: ProjectPathValueObject;
+}
 
 class WorktreeInfraServiceErrors extends TaggedErrors({
   GitCommandFailedError: {gitError: Schema.String}
@@ -244,9 +261,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
           const epochSeconds = Number(String.split(logHeader, " ").at(-2));
           if (!Number.isFinite(epochSeconds) || epochSeconds < visitedSinceSeconds) return [];
 
-          return Array.flatMap(GIT_COMMAND.HEAD_LOG_BRANCH_PREFIXES, (branchMovePrefix) =>
+          return Array.flatMap([GIT_COMMAND.LOG_CHECKOUT_PREFIX, GIT_COMMAND.LOG_RENAME_PREFIX], (branchMovePrefix) =>
             String.startsWith(branchMovePrefix)(logMessage)
-              ? String.split(String.slice(branchMovePrefix.length)(logMessage), GIT_COMMAND.HEAD_LOG_BRANCH_SEPARATOR)
+              ? String.split(String.slice(branchMovePrefix.length)(logMessage), GIT_COMMAND.LOG_BRANCH_SEPARATOR)
               : []
           );
         });
@@ -520,6 +537,175 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
 
+      // A rename keeps the branch's log, whose first rename line names the branch it was created as.
+      const findCreatedBranchName = Effect.fn("WorktreeInfraService.findCreatedBranchName")(function* (
+        branchLog: string,
+        branchName: string
+      ) {
+        const [, renamedBranch = ""] = String.split(
+          branchLog,
+          `\t${GIT_COMMAND.LOG_RENAME_PREFIX}${GIT_COMMAND.BRANCH_REF_PREFIX}`
+        );
+        if (renamedBranch === "") return branchName;
+
+        return String.split(renamedBranch, GIT_COMMAND.LOG_BRANCH_SEPARATOR)[0];
+      });
+
+      // Creating a branch and moving onto it is one git process, so both logs carry the same time.
+      const findCheckoutParentName = Effect.fn("WorktreeInfraService.findCheckoutParentName")(function* (
+        headLog: string,
+        creationTime: string,
+        createdBranchName: string
+      ) {
+        const checkoutStart = `${creationTime}\t${GIT_COMMAND.LOG_CHECKOUT_PREFIX}`;
+        const checkoutEnd = `${GIT_COMMAND.LOG_BRANCH_SEPARATOR}${createdBranchName}`;
+        const checkoutLine = yield* Array.findFirst(
+          String.split(headLog, "\n"),
+          (headLogLine) => String.includes(checkoutStart)(headLogLine) && String.endsWith(checkoutEnd)(headLogLine)
+        ).pipe(
+          Result.fromOption(() => IWorktreeInfraServiceErrors.ParentBranchNotFoundError.make()),
+          Effect.fromResult
+        );
+        const [, checkoutMove = ""] = String.split(checkoutLine, checkoutStart);
+
+        return String.slice(0, -checkoutEnd.length)(checkoutMove);
+      });
+
+      const readRecordedParentName = Effect.fn("WorktreeInfraService.readRecordedParentName")(function* (
+        branchCheckout: BranchCheckout
+      ) {
+        const gitDirectoryPath = yield* findGitDirectoryPath(branchCheckout.checkoutPath);
+        const commonDirectoryPath = yield* findCommonDirectoryPath(gitDirectoryPath);
+        const branchLog = yield* fileSystem.readFileString(
+          path.join(commonDirectoryPath, GIT_COMMAND.BRANCH_LOGS_PATH, branchCheckout.branchName)
+        );
+        const [creationHeader, creationMessage = ""] = String.split(String.split(branchLog, "\n")[0], "\t");
+        if (!String.startsWith(GIT_COMMAND.BRANCH_LOG_CREATED_PREFIX)(creationMessage))
+          return yield* IWorktreeInfraServiceErrors.ParentBranchNotFoundError.make();
+        const startPoint = String.slice(GIT_COMMAND.BRANCH_LOG_CREATED_PREFIX.length)(creationMessage);
+        const createdBranchName = yield* findCreatedBranchName(branchLog, branchCheckout.branchName);
+        if (startPoint !== GIT_COMMAND.HEAD_START_POINT)
+          return {createdBranchName, parentName: String.replace(GIT_COMMAND.REMOTE_REF_PREFIX, "")(startPoint)};
+        const headLog = yield* fileSystem.readFileString(path.join(gitDirectoryPath, GIT_COMMAND.HEAD_LOG_PATH));
+        const creationTime = Array.lastNonEmpty(String.split(creationHeader, "> "));
+
+        return {
+          createdBranchName,
+          parentName: yield* findCheckoutParentName(headLog, creationTime, createdBranchName)
+        };
+      });
+
+      // A start point such as HEAD~2 or FETCH_HEAD means another commit by now, so only a branch counts as a parent.
+      const readParentBranchName = Effect.fn("WorktreeInfraService.readParentBranchName")(
+        function* (branchCheckout: BranchCheckout) {
+          const recordedParent = yield* readRecordedParentName(branchCheckout);
+          const projectBranchNames = yield* listBranchNames(branchCheckout.checkoutPath);
+          const isBranch = Array.contains(
+            [...projectBranchNames.localBranchNames, ...projectBranchNames.remoteBranchNames],
+            recordedParent.parentName
+          );
+          const isOwnRemoteCopy =
+            recordedParent.parentName === `${GIT_COMMAND.ORIGIN_BRANCH_PREFIX}${recordedParent.createdBranchName}`;
+          if (!isBranch || isOwnRemoteCopy) return yield* IWorktreeInfraServiceErrors.ParentBranchNotFoundError.make();
+
+          return recordedParent.parentName;
+        },
+        Effect.mapError(() => IWorktreeInfraServiceErrors.ParentBranchNotFoundError.make())
+      );
+
+      // Where a branch was cut never changes, so each branch's logs are read once per window.
+      const parentBranchNames = yield* Cache.make({
+        capacity: GIT_COMMAND.PARENT_BRANCH_CACHE_CAPACITY,
+        lookup: readParentBranchName
+      });
+
+      const findParentBranchName = Effect.fn("WorktreeInfraService.findParentBranchName")(function* (
+        checkoutPath: ProjectPathValueObject,
+        branchName: string
+      ) {
+        return yield* Cache.get(parentBranchNames, {branchName, checkoutPath});
+      });
+
+      // A branch's name listed in refs/heads wins over refs/remotes, as in git, so the local ones are set last.
+      const readBranchCommitIds = Effect.fn("WorktreeInfraService.readBranchCommitIds")(function* (
+        checkoutPath: ProjectPathValueObject
+      ) {
+        const referenceOutput = yield* runGitCommand(checkoutPath, [
+          "for-each-ref",
+          "--sort=-refname",
+          "--format=%(refname:lstrip=2)%09%(objectname)",
+          GIT_COMMAND.BRANCH_REF_PREFIX,
+          GIT_COMMAND.REMOTE_REF_PREFIX
+        ]);
+        const referenceLines = Array.filter(String.split("\n")(referenceOutput), String.isNonEmpty);
+
+        return new Map(
+          Array.map(referenceLines, (referenceLine) => {
+            const [branchName, commitId = ""] = String.split(referenceLine, "\t");
+
+            return [branchName, commitId] as const;
+          })
+        );
+      });
+
+      // Kept for no time at all: the branches a row reads at once share one listing, and the next draw lists again.
+      const branchCommitIds = yield* Cache.make({
+        capacity: GIT_COMMAND.COMMIT_READING_CACHE_CAPACITY,
+        lookup: readBranchCommitIds,
+        timeToLive: 0
+      });
+
+      // A tag, HEAD or a short hash can name another commit later, so git turns it into the commit it names now.
+      const findCommitId = Effect.fn("WorktreeInfraService.findCommitId")(function* (
+        checkoutPath: ProjectPathValueObject,
+        commitName: string
+      ) {
+        if (GIT_COMMAND.COMMIT_ID_PATTERN.test(commitName)) return commitName;
+        const commitIds = yield* Cache.get(branchCommitIds, checkoutPath);
+        const branchCommitId = commitIds.get(commitName);
+        if (branchCommitId !== undefined) return branchCommitId;
+        const commitId = yield* runGitCommand(checkoutPath, ["rev-parse", "--verify", `${commitName}^{commit}`]);
+
+        return String.trim(commitId);
+      });
+
+      const readMergeBase = Effect.fn("WorktreeInfraService.readMergeBase")(function* (
+        mergeBaseReading: MergeBaseReading
+      ) {
+        const mergeBase = yield* runGitCommand(mergeBaseReading.checkoutPath, [
+          "merge-base",
+          mergeBaseReading.branchCommitId,
+          ...mergeBaseReading.baseCommitIds
+        ]);
+
+        return String.trim(mergeBase);
+      });
+
+      // Commits never change, so what git says of two of them holds until the window closes; a failed read runs again.
+      const mergeBases = yield* Cache.makeWith(readMergeBase, {
+        capacity: GIT_COMMAND.COMMIT_READING_CACHE_CAPACITY,
+        timeToLive: (mergeBaseExit) => (Exit.isSuccess(mergeBaseExit) ? Duration.infinity : Duration.zero)
+      });
+
+      // Given several bases, git picks the commit nearest the branch, so a parent already in the other base adds nothing.
+      const findNearestMergeBase = Effect.fn("WorktreeInfraService.findNearestMergeBase")(
+        function* (
+          checkoutPath: ProjectPathValueObject,
+          branchName: string,
+          baseBranchNames: Array.NonEmptyReadonlyArray<string>
+        ) {
+          const branchCommitId = yield* findCommitId(checkoutPath, branchName);
+          const baseCommitIds = yield* Effect.forEach(
+            baseBranchNames,
+            (baseBranchName) => findCommitId(checkoutPath, baseBranchName),
+            {concurrency: "unbounded"}
+          );
+
+          return yield* Cache.get(mergeBases, {baseCommitIds, branchCommitId, checkoutPath});
+        },
+        Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
+      );
+
       const isBranchMergedIntoReference = Effect.fn("WorktreeInfraService.isBranchMergedIntoReference")(function* (
         projectPath: ProjectPathValueObject,
         branchName: string,
@@ -611,11 +797,11 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
       });
 
       const readTrackedDiffStats = Effect.fn("WorktreeInfraService.readTrackedDiffStats")(function* (
-        worktreePath: ProjectPathValueObject,
+        checkoutPath: ProjectPathValueObject,
         baseBranchName: string
       ) {
-        const mergeBase = yield* runGitCommand(worktreePath, ["merge-base", "HEAD", baseBranchName]);
-        const numstatOutput = yield* runGitCommand(worktreePath, ["diff", "--numstat", String.trim(mergeBase)]);
+        const mergeBase = yield* runGitCommand(checkoutPath, ["merge-base", "HEAD", baseBranchName]);
+        const numstatOutput = yield* runGitCommand(checkoutPath, ["diff", "--numstat", String.trim(mergeBase)]);
 
         return yield* sumNumstatLines(numstatOutput);
       });
@@ -635,13 +821,13 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
       );
 
       const readNewFileDiffStats = Effect.fn("WorktreeInfraService.readNewFileDiffStats")(function* (
-        worktreePath: ProjectPathValueObject
+        checkoutPath: ProjectPathValueObject
       ) {
-        const newFilesOutput = yield* runGitCommand(worktreePath, ["ls-files", "--others", "--exclude-standard", "-z"]);
+        const newFilesOutput = yield* runGitCommand(checkoutPath, ["ls-files", "--others", "--exclude-standard", "-z"]);
         const newFilePaths = Array.filter(String.split(newFilesOutput, "\0"), (newFilePath) => newFilePath !== "");
         const newFileLineCounts = yield* Effect.forEach(
           newFilePaths,
-          (newFilePath) => countNewFileLines(path.join(worktreePath, newFilePath)),
+          (newFilePath) => countNewFileLines(path.join(checkoutPath, newFilePath)),
           {concurrency: GIT_COMMAND.NEW_FILE_READ_CONCURRENCY}
         );
 
@@ -652,9 +838,9 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
       });
 
       const readDiffStats = Effect.fn("WorktreeInfraService.readDiffStats")(
-        function* (worktreePath: ProjectPathValueObject, baseBranchName: string) {
+        function* (checkoutPath: ProjectPathValueObject, baseBranchName: string) {
           const [trackedDiffStats, newFileDiffStats] = yield* Effect.all(
-            [readTrackedDiffStats(worktreePath, baseBranchName), readNewFileDiffStats(worktreePath)],
+            [readTrackedDiffStats(checkoutPath, baseBranchName), readNewFileDiffStats(checkoutPath)],
             {concurrency: "unbounded"}
           );
 
@@ -669,17 +855,33 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
 
+      const readCommitDiffStats = Effect.fn("WorktreeInfraService.readCommitDiffStats")(function* (
+        commitDiffReading: CommitDiffReading
+      ) {
+        const numstatOutput = yield* runGitCommand(commitDiffReading.checkoutPath, [
+          "diff",
+          "--numstat",
+          `${commitDiffReading.baseCommitId}...${commitDiffReading.branchCommitId}`,
+          "--"
+        ]);
+        const commitDiffStats: WorktreeDiffStats = yield* sumNumstatLines(numstatOutput);
+
+        return commitDiffStats;
+      });
+
+      const commitDiffStats = yield* Cache.makeWith(readCommitDiffStats, {
+        capacity: GIT_COMMAND.COMMIT_READING_CACHE_CAPACITY,
+        timeToLive: (diffStatsExit) => (Exit.isSuccess(diffStatsExit) ? Duration.infinity : Duration.zero)
+      });
+
       const readBranchDiffStats = Effect.fn("WorktreeInfraService.readBranchDiffStats")(
         function* (checkoutPath: ProjectPathValueObject, branchName: string, baseBranchName: string) {
-          const numstatOutput = yield* runGitCommand(checkoutPath, [
-            "diff",
-            "--numstat",
-            `${baseBranchName}...${branchName}`,
-            "--"
-          ]);
-          const branchDiffStats: WorktreeDiffStats = yield* sumNumstatLines(numstatOutput);
+          const [branchCommitId, baseCommitId] = yield* Effect.all(
+            [findCommitId(checkoutPath, branchName), findCommitId(checkoutPath, baseBranchName)],
+            {concurrency: "unbounded"}
+          );
 
-          return branchDiffStats;
+          return yield* Cache.get(commitDiffStats, {baseCommitId, branchCommitId, checkoutPath});
         },
         Effect.mapError(() => IWorktreeInfraServiceErrors.NotGitRepositoryError.make())
       );
@@ -691,6 +893,8 @@ export class WorktreeInfraService extends Context.Service<WorktreeInfraService>(
         fetchBranch,
         fetchRemote,
         findFreeBranchName,
+        findNearestMergeBase,
+        findParentBranchName,
         findWorktreesRootPath,
         hasChanges,
         hasRemoteBranch,

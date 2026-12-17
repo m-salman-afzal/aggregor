@@ -30,7 +30,7 @@ solution and what was turned down.
   - [ ] SSH and snoozed lists
 - [x] Worktree mode: start a session in the project root or in a new git worktree; Remove deletes the worktree, and each
       project's cleanup deletes the leftover worktrees and the branches you pick, merged ones first
-- [x] Changed files and lines on each worktree session's row
+- [x] Changed files and lines on each session's row
 - [ ] Bookmarks
 - [x] A session's pull request on its row, from GitHub's REST API, signed in through VS Code
 - [ ] Create a pull request from a session

@@ -1,4 +1,4 @@
-import {Array, Context, Effect, Layer, Order, String} from "effect";
+import {Array, Context, Effect, Layer, Order, Result, String} from "effect";
 
 import type {ReviewCommentEntity} from "@/entities/reviewComment/reviewComment.entity.ts";
 import type {ProjectPathValueObject} from "@/valueObjects/projectPath.valueObject.ts";
@@ -53,11 +53,10 @@ export class ReviewCommentDomainService extends Context.Service<ReviewCommentDom
 
       const formatQuotedFileVersionLines = Effect.fn("ReviewCommentDomainService.formatQuotedFileVersionLines")(
         function* (reviewComment: ReviewCommentEntity) {
-          if (reviewComment.fileVersionLinesText === undefined) return [];
-
-          return Array.map(
-            String.split(FILE_VERSION_LINE_BREAK)(reviewComment.fileVersionLinesText),
-            (fileVersionLine) => `${REVIEW_PROMPT_QUOTED_LINE_PREFIX}${fileVersionLine}`
+          return Result.fromNullishOr(reviewComment.fileVersionLinesText, () => undefined).pipe(
+            Result.map(String.split(FILE_VERSION_LINE_BREAK)),
+            Result.map(Array.map((fileVersionLine) => `${REVIEW_PROMPT_QUOTED_LINE_PREFIX}${fileVersionLine}`)),
+            Result.getOrElse(() => [])
           );
         }
       );

@@ -1,5 +1,5 @@
 import {NodeServices} from "@effect/platform-node";
-import {Context, Effect, Layer} from "effect";
+import {Context, Effect, Layer, Result} from "effect";
 
 import {ClaudeHistoryUtils} from "@/infraServices/agentHistory/claudeHistory.utils.ts";
 import {CodexHistoryUtils} from "@/infraServices/agentHistory/codexHistory.utils.ts";
@@ -40,11 +40,12 @@ export class AgentHistoryInfraService extends Context.Service<AgentHistoryInfraS
         folderPath: ProjectPathValueObject
       ) {
         yield* Effect.annotateCurrentSpan({agentId, folderPath});
-        const conversationReader = conversationReaders[agentId];
-        if (conversationReader === undefined)
-          return yield* IAgentHistoryInfraServiceErrors.AgentHistoryNotReadError.make({agentId});
-        const agentConversations = yield* Effect.mapError(conversationReader(folderPath), (cause) =>
-          IAgentHistoryInfraServiceErrors.AgentHistoryReadFailedError.make({agentId, cause})
+        const conversationReader = yield* Result.fromNullishOr(conversationReaders[agentId], () =>
+          IAgentHistoryInfraServiceErrors.AgentHistoryNotReadError.make({agentId})
+        ).pipe(Effect.fromResult);
+        const agentConversations = yield* conversationReader(folderPath).pipe(
+          Effect.catchTag("AgentHistoryNotFoundError", () => Effect.succeed([])),
+          Effect.mapError((cause) => IAgentHistoryInfraServiceErrors.AgentHistoryReadFailedError.make({agentId, cause}))
         );
         yield* Effect.annotateCurrentSpan({conversationCount: agentConversations.length});
 

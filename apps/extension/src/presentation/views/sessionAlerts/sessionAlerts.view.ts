@@ -1,4 +1,4 @@
-import {Context, Effect, FiberMap, Layer, Schema, Stream} from "effect";
+import {Context, Effect, FiberMap, Layer, Schema} from "effect";
 
 import {SessionAlertController} from "@/controllers/sessionAlert.controller.ts";
 import {SessionsDrawingUtils} from "@/views/sessions/sessionsDrawing.utils.ts";
@@ -10,6 +10,7 @@ import {
   SESSION_ALERTS_VIEW_GESTURES,
   SESSION_LINK
 } from "@pkg/constants/src/sessionAlert.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -32,6 +33,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
   "aggregor-app/presentation/views/sessionAlerts/sessionAlerts.view/SessionAlertsView",
   {
     make: Effect.fn("SessionAlertsView.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const sessionAlertController = yield* SessionAlertController;
       const sessionsDrawingUtils = yield* SessionsDrawingUtils;
       const vsCodeApi = yield* VsCodeApi;
@@ -168,10 +170,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       yield* registerGestures();
       const sessionAlerts = yield* sessionAlertController.watchSessionAlertsForSessionAlertsView;
 
-      yield* sessionAlerts.pipe(
-        Stream.runForEach((sessionAlert) => showSessionAlert(sessionAlert)),
-        Effect.forkScoped
-      );
+      yield* streamListenerUtils.startStreamListener(sessionAlerts, showSessionAlert);
 
       return {};
     })

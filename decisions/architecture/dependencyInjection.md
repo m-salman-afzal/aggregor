@@ -114,9 +114,10 @@ Which layer is given what, the units that yield it, the levels they merge into, 
   `VscodeUtils.layer`; and the exported `ApplicationLayer`, given `DomainLayer`, `InfrastructureLayer` and
   `NodeServices.layer`. `extension.ts` holds `PresentationLayer`, the controllers and views, given `ApplicationLayer`
   and `VscodeUtils.layer`: `@pkg/vscode` sits below infrastructure and presentation, so no unit provides it on its own
-  layer. `TraceLogLayer`, under everything, provides `VscodeUtils.layer` itself, and the one layer value is built once.
-  Each is `Layer.mergeAll(...).pipe(Layer.withSpan("<Level>"), Layer.provide(...))`; lint fails a `Layer.mergeAll` in
-  `di/` or `extension.ts` without its span, and any `Layer.provideMerge` in `app.layer.ts` or `extension.ts`.
+  layer. `@pkg/streams`' `StreamListenerUtils.layer` is given to those two and to the application services the same way.
+  `TraceLogLayer`, under everything, provides both itself, and each layer value is built once. Each is
+  `Layer.mergeAll(...).pipe(Layer.withSpan("<Level>"), Layer.provide(...))`; lint fails a `Layer.mergeAll` in `di/` or
+  `extension.ts` without its span, and any `Layer.provideMerge` in `app.layer.ts` or `extension.ts`.
   `SessionController.layer` provides `SessionErrorMessage.layer` and `RegisterCommandMiddleware.layer`, of its own
   level.
 

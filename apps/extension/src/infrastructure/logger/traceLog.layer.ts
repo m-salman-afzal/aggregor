@@ -26,6 +26,7 @@ import {
   TRACE_LOGGING,
   TRACE_LOGGING_SETTING_ID
 } from "@pkg/constants/src/tracing.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -37,6 +38,7 @@ export class TraceLog extends Context.Service<TraceLog>()(
   "aggregor-app/infrastructure/logger/traceLog.layer/TraceLog",
   {
     make: Effect.fn("TraceLog.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
 
@@ -202,20 +204,22 @@ export class TraceLog extends Context.Service<TraceLog>()(
           configChange.affectsConfiguration(TRACE_LOGGING_SETTING_ID)
         );
 
-        yield* Stream.runForEach(traceLoggingChanges, () =>
+        yield* streamListenerUtils.startStreamListener(traceLoggingChanges, () =>
           Effect.flatMap(readTraceLoggingSetting(), (traceGroups) => Ref.set(chosenTraceGroups, traceGroups))
         );
       });
 
       const outputChannelLogger = yield* makeOutputChannelLogger();
       const spanLineTracer = yield* makeSpanLineTracer();
-      yield* Effect.forkScoped(watchTraceLoggingSetting());
+      yield* watchTraceLoggingSetting();
 
       return {outputChannelLogger, spanLineTracer};
     })
   }
 ) {
-  public static readonly layer = Layer.effect(this, this.make()).pipe(Layer.provide(VscodeUtils.layer));
+  public static readonly layer = Layer.effect(this, this.make()).pipe(
+    Layer.provide([StreamListenerUtils.layer, VscodeUtils.layer])
+  );
 }
 
 export const TraceLogLayer = Layer.unwrap(

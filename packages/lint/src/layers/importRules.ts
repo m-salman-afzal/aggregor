@@ -8,6 +8,7 @@ export const IMPORT_BANS = [
   {allowTypeImports: true, message: "Import only vscode's types; yield VsCodeApi for its values.", name: "vscode"}
 ];
 
+const STREAM_LISTENER_IMPORT = String.raw`@pkg/streams/src/streamListener\.utils\.ts$`;
 const TAGGED_ERRORS_IMPORT = String.raw`@pkg/errors/src/taggedErrors\.utils\.ts$`;
 
 export const ERRORS_PACKAGE_IMPORTS = {
@@ -29,9 +30,9 @@ const DOMAIN_IMPORTS = {
 
 const APPLICATION_IMPORTS = {
   message:
-    "The application layer imports only effect, @pkg/constants, @pkg/errors' TaggedErrors, and domain or " +
-    "application code, through their aliases.",
-  regex: `^(?!effect(/|$)|@pkg/constants/|${TAGGED_ERRORS_IMPORT}|@/(${DOMAIN_ALIASES}|${APPLICATION_ALIASES})/)`
+    "The application layer imports only effect, @pkg/constants, @pkg/errors' TaggedErrors, @pkg/streams' " +
+    "StreamListenerUtils, and domain or application code, through their aliases.",
+  regex: `^(?!effect(/|$)|@pkg/constants/|${TAGGED_ERRORS_IMPORT}|${STREAM_LISTENER_IMPORT}|@/(${DOMAIN_ALIASES}|${APPLICATION_ALIASES})/)`
 };
 
 const PRESENTATION_IMPORTS = {
@@ -66,6 +67,13 @@ const VIEW_IMPORTS = {
   regex: "^(?!effect(/|$)|vscode$|@pkg/|@/(controllers|middlewares|views|dtos)/)"
 };
 
+const HTTP_API_IMPORTS = {
+  message:
+    "An HTTP API's description imports only effect, @pkg/constants, its own .httpApi.ts files and DTOs, whose schemas " +
+    "are its responses: the view beside it answers the requests.",
+  regex: String.raw`^(?!effect(/|$)|@pkg/constants/|@/dtos/|@/views/.+\.httpApi\.ts$)`
+};
+
 const SERVICE_TYPE_IMPORTS = {
   allowTypeImports: true,
   message: "An error message imports only services' types.",
@@ -93,5 +101,6 @@ export const IMPORT_RULES = [
   ["presentation/controllers", IMPORT_BANS, [CONTROLLER_IMPORTS]],
   ["presentation/errorMessages", IMPORT_BANS, [ERROR_MESSAGE_IMPORTS, SERVICE_TYPE_IMPORTS]],
   ["presentation/views", IMPORT_BANS, [VIEW_IMPORTS, DTO_TYPE_IMPORTS]],
+  ["presentation/views/**/*.httpApi.ts", IMPORT_BANS, [HTTP_API_IMPORTS]],
   ["infrastructure", IMPORT_BANS, [INFRASTRUCTURE_IMPORTS]]
 ] as const;

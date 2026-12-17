@@ -6,7 +6,7 @@ The binary that runs each agent and records its status.
 
 - **Problem:** status has to come from the agent's own OSC 7501 reports and titles, which only something sitting between
   the agent and its terminal can read, and VS Code's terminal API can't.
-- **Decision:** a Rust binary in `apps/pty`, on portable-pty 0.9 (last released February 2025, kept because it also does
+- **Decision:** a Rust binary in `apps/pty`, on portable-pty (last released February 2025, kept because it also does
   native Windows), rusqlite with bundled SQLite, base64, rustix for raw mode and window size, and signal-hook. It passes
   every byte through, answers `OSC 7501 ; ?` with the bare reply, checks reports against the spec's rules and limits,
   and writes the root record onto the session's row: `status`, `statusKind`, `statusMessage`, `statusProgress`,
@@ -51,8 +51,8 @@ The binary that runs each agent and records its status.
 
 ## Rust for `aggregor-pty`, checked like the TypeScript
 
-- **Decision:** edition 2024, the toolchain pinned to 1.99.1 in `apps/pty/rust-toolchain.toml`, `rustfmt.toml` at
-  oxfmt's 120 columns. `apps/pty` is a pnpm workspace package, so `pnpm pty:check` (`cargo fmt --check` and
+- **Decision:** edition 2024, the toolchain pinned in `apps/pty/rust-toolchain.toml`, `rustfmt.toml` at oxfmt's 120
+  columns. `apps/pty` is a pnpm workspace package, so `pnpm pty:check` (`cargo fmt --check` and
   `cargo clippy -D warnings`) runs in `pnpm quality`, `pnpm pty:test` runs the tests, and the pre-commit hook runs
   `rustfmt --check` on staged `.rs` files. `.vscode/settings.json` points rust-analyzer at the crate. The extension's
   `build:pty` copies the host build to `apps/extension/bin/`, which `compile`, `package` and the `verify-in-vscode`

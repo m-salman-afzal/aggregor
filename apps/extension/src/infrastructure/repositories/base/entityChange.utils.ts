@@ -1,12 +1,13 @@
 import {gte, max} from "drizzle-orm";
 import {makeWithDefaults} from "drizzle-orm/effect-sqlite-node";
-import {Array, Context, DateTime, Effect, Layer, PubSub, Queue, Schema, Stream} from "effect";
+import {Array, Context, DateTime, Effect, Layer, PubSub, Queue, Ref, Schema, Stream} from "effect";
 
 import {DatabaseLayer} from "@/di/database.layer.ts";
 import {BaseEntity} from "@/entities/base/base.entity.ts";
 import {IBaseRepositoryErrors} from "@/entities/base/base.repository.interface.ts";
 import {RepositoryUtils} from "@/repositories/base/repository.utils.ts";
 import {ENTITY_CHANGE_KINDS} from "@/valueObjects/entityChangeKind.valueObject.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 
 import type {EntityChange} from "@/entities/base/base.repository.interface.ts";
 import type {EntityTable} from "@/repositories/base/base.repository.type.ts";
@@ -26,8 +27,8 @@ interface ChangedRow<Entity> {
 }
 
 interface ChangeFeed<Entity> {
+  readonly changeCursor: Ref.Ref<ChangeCursor>;
   readonly entityChanges: PubSub.PubSub<EntityChange<Entity>>;
-  readonly initialChangeCursor: ChangeCursor;
   readonly ownWriteNotifications: Queue.Queue<undefined>;
 }
 
@@ -41,6 +42,7 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
   "aggregor-app/infrastructure/repositories/base/entityChange.utils/EntityChangeUtils",
   {
     make: Effect.fn("EntityChangeUtils.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const database = yield* makeWithDefaults();
       const repositoryUtils = yield* RepositoryUtils;
 
@@ -162,36 +164,34 @@ export class EntityChangeUtils extends Context.Service<EntityChangeUtils>()(
           )
       );
 
-      const publishEntityChanges = Effect.fn("EntityChangeUtils.publishEntityChanges")(
-        function* <Entity extends BaseEntity>(entityTable: EntityTable<Entity>, changeFeed: ChangeFeed<Entity>) {
-          const dataVersionChanges = yield* repositoryUtils.watchDataVersionChanges;
-          const changeCheckTriggers = Stream.merge(
-            dataVersionChanges,
-            Stream.fromQueue(changeFeed.ownWriteNotifications)
-          );
-          const entityChangesFound = Stream.mapAccumEffect(
-            changeCheckTriggers,
-            () => changeFeed.initialChangeCursor,
-            (changeCursor) => findEntityChanges(entityTable, changeCursor)
-          );
+      const publishEntityChanges = Effect.fn("EntityChangeUtils.publishEntityChanges")(function* <
+        Entity extends BaseEntity
+      >(entityTable: EntityTable<Entity>, changeFeed: ChangeFeed<Entity>) {
+        const changeCursor = yield* Ref.get(changeFeed.changeCursor);
+        const [nextChangeCursor, entityChanges] = yield* findEntityChanges(entityTable, changeCursor);
+        yield* Ref.set(changeFeed.changeCursor, nextChangeCursor);
 
-          yield* Stream.runForEach(entityChangesFound, (entityChange) =>
-            PubSub.publish(changeFeed.entityChanges, entityChange)
-          );
-        },
-        Effect.ignore({log: "Warn", message: "Could not watch the database for changes"})
-      );
+        yield* PubSub.publishAll(changeFeed.entityChanges, entityChanges);
+      });
 
       // Reads where to start before the window's first write, so no write falls between the read and the first check.
       const startEntityChangeFeed = Effect.fn("EntityChangeUtils.startEntityChangeFeed")(function* <
         Entity extends BaseEntity
       >(entityTable: EntityTable<Entity>) {
+        const startingChangeCursor = yield* readStartingChangeCursor(entityTable);
         const changeFeed: ChangeFeed<Entity> = {
+          changeCursor: yield* Ref.make(startingChangeCursor),
           entityChanges: yield* PubSub.unbounded<EntityChange<Entity>>(),
-          initialChangeCursor: yield* readStartingChangeCursor(entityTable),
           ownWriteNotifications: yield* Queue.unbounded<undefined>()
         };
-        yield* Effect.forkScoped(publishEntityChanges(entityTable, changeFeed));
+        const dataVersionChanges = yield* repositoryUtils.watchDataVersionChanges;
+        const changeCheckTriggers = Stream.merge(
+          dataVersionChanges,
+          Stream.fromQueue(changeFeed.ownWriteNotifications)
+        );
+        yield* streamListenerUtils.startStreamListener(changeCheckTriggers, () =>
+          publishEntityChanges(entityTable, changeFeed)
+        );
 
         return {
           entityChanges: Stream.fromPubSub(changeFeed.entityChanges),

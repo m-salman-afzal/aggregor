@@ -14,19 +14,19 @@ export class PsProcessUtils extends Context.Service<PsProcessUtils>()(
       const childProcessSpawner = yield* ChildProcessSpawner;
 
       const parsePsLine = Effect.fn("PsProcessUtils.parsePsLine")(function* (psLine: string) {
-        const psFields = Result.fromOption(String.match(PROCESS_LISTING.LINE)(psLine), () => undefined);
-        if (Result.isFailure(psFields) || psFields.success.groups === undefined) return [];
-        const lineGroups = psFields.success.groups;
-        const commandLine = lineGroups.commandLine === undefined ? "" : lineGroups.commandLine;
-        const [programPath] = String.split(" ")(commandLine);
-        const runningProcess: RunningProcess = {
-          commandLine,
-          name: Array.lastNonEmpty(String.split("/")(programPath)),
-          parentProcessId: Number(lineGroups.parentProcessId),
-          processId: Number(lineGroups.processId)
-        };
+        return String.match(PROCESS_LISTING.LINE)(psLine).pipe(
+          Result.fromOption(() => undefined),
+          Result.map(([, processId, parentProcessId, commandLine = ""]): RunningProcess => {
+            const [programPath] = String.split(" ")(commandLine);
 
-        return [runningProcess];
+            return {
+              commandLine,
+              name: Array.lastNonEmpty(String.split("/")(programPath)),
+              parentProcessId: Number(parentProcessId),
+              processId: Number(processId)
+            };
+          })
+        );
       });
 
       const listRunningProcesses = Effect.fn("PsProcessUtils.listRunningProcesses")(function* () {
@@ -36,7 +36,7 @@ export class PsProcessUtils extends Context.Service<PsProcessUtils>()(
         );
         const parsedPsLines = yield* Effect.forEach(psLines, parsePsLine, {concurrency: "unbounded"});
 
-        return Array.flatten(parsedPsLines);
+        return Array.getSuccesses(parsedPsLines);
       });
 
       return {listRunningProcesses: listRunningProcesses()};

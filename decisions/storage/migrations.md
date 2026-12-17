@@ -21,8 +21,8 @@ How stored data survives an update.
     its own check; a released migration is never edited (`DDD.md`'s Tables and migrations).
   - `applyPendingMigrations` (`database.utils.ts`) runs a folder's pending migrations, split out of `DatabaseLayer` so a
     test runs the same code on any folder.
-  - vitest 5.1.0 runs `apps/extension/tests` (`pnpm test`); `vitest.config.ts` resolves the tsconfig aliases, and each
-    test runs its effect with `Effect.runPromise`.
+  - vitest runs `apps/extension/tests` (`pnpm test`); `vitest.config.ts` resolves the tsconfig aliases, and each test
+    runs its effect with `Effect.runPromise`.
   - `migrations.test.ts` runs every migration on a new database. For each migration it builds a database at that one,
     fills every table from SQLite's own description of it, migrates it to the newest, and checks that every table, row
     and value is still there, that new columns hold their defaults, that `integrity_check` and `foreign_key_check` are

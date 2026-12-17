@@ -1,4 +1,4 @@
-import {Context, Effect, Layer, Schema} from "effect";
+import {Context, Effect, Layer, Result, Schema} from "effect";
 
 import {AggregorSettingsDtoSchema} from "@/dtos/settings.dto.ts";
 import {ISettingsConfig, ISettingsConfigErrors} from "@/interfaces/settings.config.interface.ts";
@@ -113,9 +113,17 @@ export class SettingsConfig extends Context.Service<SettingsConfig>()(
         settingKey: string
       ) {
         const config = yield* vsCodeApi.getConfiguration(settingsSection);
-        const settingInspection = config.inspect(settingKey);
-        if (settingInspection === undefined || settingInspection.defaultValue === undefined)
-          return yield* ISettingsConfigErrors.SettingNotRegisteredError.make({settingKey, settingsSection});
+        const settingNotRegisteredError = ISettingsConfigErrors.SettingNotRegisteredError.make({
+          settingKey,
+          settingsSection
+        });
+        yield* Result.fromNullishOr(config.inspect(settingKey), () => settingNotRegisteredError).pipe(
+          Result.filterOrFail(
+            (settingInspection) => settingInspection.defaultValue !== undefined,
+            () => settingNotRegisteredError
+          ),
+          Effect.fromResult
+        );
         yield* Effect.annotateCurrentSpan({settingId: `${settingsSection}.${settingKey}`});
 
         return config.get(settingKey);

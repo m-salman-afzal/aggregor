@@ -127,10 +127,16 @@ export class SessionAgentUtils extends Context.Service<SessionAgentUtils>()(
       const prepareSetupArguments = Effect.fn("SessionAgentUtils.prepareSetupArguments")(function* (
         sessionTabCommandRequest: SessionTabCommandRequest
       ) {
-        const setupScript = sessionTabCommandRequest.setupScript;
-        if (setupScript === undefined || String.trim(setupScript) === "") return [];
-
-        return [TMUX.SETUP_SHELL, "-c", `${setupScript}\nexec "$@"`, TMUX.SETUP_SHELL];
+        return Result.fromNullishOr(sessionTabCommandRequest.setupScript, () => undefined).pipe(
+          Result.filterOrFail(
+            (setupScript) => String.trim(setupScript) !== "",
+            () => undefined
+          ),
+          Result.match({
+            onFailure: () => [],
+            onSuccess: (setupScript) => [TMUX.SETUP_SHELL, "-c", `${setupScript}\nexec "$@"`, TMUX.SETUP_SHELL]
+          })
+        );
       });
 
       // The tab runs tmux itself: tmux answers an agent's query about the terminal's colours only through an attached client.

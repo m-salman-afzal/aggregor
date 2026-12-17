@@ -2,7 +2,11 @@
 
 What Aggregor is built from, runs on, and is checked and released with: what each component is, which part of it we use,
 why, and what else was weighed. [decisions/](decisions/README.md) holds the full reasoning; an entry named here is a
-heading there. Update this file in the same commit as a change that adds, removes or changes how a component is used.
+heading there. No version is written here, or in any other Markdown file, since a copy goes stale: look it up where it
+is pinned. Each `package.json` lists its packages as `catalog:`, whose versions are in `pnpm-workspace.yaml`; crates are
+in `apps/pty/Cargo.toml`, the Rust toolchain in `apps/pty/rust-toolchain.toml`, and CI's tools in `.github/workflows/`.
+The minimum tmux is a requirement, so it stays. Update this file in the same commit as a change that adds, removes or
+changes how a component is used.
 
 ## On the user's machine
 
@@ -122,8 +126,8 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### portable-pty
 
 - **What it is:** a Rust crate from WezTerm that opens pseudo-terminals on Unix and Windows.
-- **What we use:** 0.9.0: `native_pty_system().openpty(PtySize)`, `slave.spawn_command(CommandBuilder)`,
-  `MasterPty::resize` and `ChildKiller` (`apps/pty/src/main.rs`).
+- **What we use:** `native_pty_system().openpty(PtySize)`, `slave.spawn_command(CommandBuilder)`, `MasterPty::resize`
+  and `ChildKiller` (`apps/pty/src/main.rs`).
 - **Why:** it also covers native Windows, planned later. Its last release is from February 2025, so Renovate's
   abandoned-package warning is off for it.
 - **Alternatives:** "`aggregor-pty` runs each agent and records its status": a pty layer of our own on rustix, with
@@ -132,7 +136,7 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### rusqlite
 
 - **What it is:** a Rust SQLite binding.
-- **What we use:** 0.41.1 with `bundled`, which compiles SQLite into the binary: `Connection::open_with_flags`,
+- **What we use:** its `bundled` feature, which compiles SQLite into the binary: `Connection::open_with_flags`,
   `busy_timeout`, and one `UPDATE` by `id` per change that skips soft-deleted rows (`apps/pty/src/store.rs`).
 - **Why:** the binary writes the session rows of the database the extension reads.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -141,7 +145,7 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### rustix
 
 - **What it is:** a Rust crate of safe bindings to POSIX system calls.
-- **What we use:** 1.1.6 with `termios`: `tcgetattr` and `tcsetattr` for raw mode and its restore, `tcgetwinsize` for
+- **What we use:** its `termios` feature: `tcgetattr` and `tcsetattr` for raw mode and its restore, `tcgetwinsize` for
   the window size (`apps/pty/src/terminal.rs`).
 - **Why:** `aggregor-pty`'s terminal goes into raw mode, and the agent's pty takes its size.
 - **Alternatives:** Not weighed in `decisions/` as the termios layer.
@@ -150,8 +154,8 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### signal-hook
 
 - **What it is:** a Rust crate for Unix signals.
-- **What we use:** 0.4.6: `iterator::Signals` for `SIGWINCH` (resize the pty) and `SIGHUP`, `SIGTERM` and `SIGINT`
-  (passed on to the agent), in `apps/pty/src/main.rs`.
+- **What we use:** `iterator::Signals` for `SIGWINCH` (resize the pty) and `SIGHUP`, `SIGTERM` and `SIGINT` (passed on
+  to the agent), in `apps/pty/src/main.rs`.
 - **Why:** resizes and hangups reach the agent.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: nix's `sigaction`, ctrlc, or tokio's signal module.
@@ -159,8 +163,7 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### base64
 
 - **What it is:** a Rust base64 crate.
-- **What we use:** 0.23.1: a `GeneralPurpose` engine that decodes base64 values in OSC 7501 reports
-  (`apps/pty/src/report.rs`).
+- **What we use:** a `GeneralPurpose` engine that decodes base64 values in OSC 7501 reports (`apps/pty/src/report.rs`).
 - **Why:** OSC 7501 reports carry some values in base64.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: data-encoding, or a hand-written decoder.
@@ -169,10 +172,10 @@ heading there. Update this file in the same commit as a change that adds, remove
 
 - **What it is:** the embedded database engine behind `~/.aggregor/data/aggregor.db`.
 - **What we use:** one file every window and every `aggregor-pty` opens: Node's built-in `node:sqlite` in the extension
-  (VS Code 1.145's Electron: Node 24.22, SQLite 3.53.4), rusqlite's bundled SQLite in `aggregor-pty`. WAL mode, a
-  5-second busy timeout, foreign keys, migrations in one write transaction, `VACUUM INTO` for the backup before
-  migrating (`infrastructure/utils/database.utils.ts`), and `PRAGMA data_version` read every 250 ms to see other
-  connections' writes (`infrastructure/repositories/base/`). `storage.md` describes the file.
+  (the Node in VS Code's Electron), rusqlite's bundled SQLite in `aggregor-pty`. WAL mode, a 5-second busy timeout,
+  foreign keys, migrations in one write transaction, `VACUUM INTO` for the backup before migrating
+  (`infrastructure/utils/database.utils.ts`), and `PRAGMA data_version` read every 250 ms to see other connections'
+  writes (`infrastructure/repositories/base/`). `storage.md` describes the file.
 - **Why:** a file any process can write, real relations, and no native module to ship.
 - **Alternatives:** "Projects and sessions live in SQLite": VS Code's `globalState`; a native SQLite module, which needs
   a build per Electron version. "Windows see outside writes by polling `data_version`": re-reading on focus, watching
@@ -315,16 +318,17 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### Effect
 
 - **What it is:** a TypeScript library for typed errors, services, concurrency and tracing.
-- **What we use:** `effect` 4.1.4: `Effect.fn` for every function, which gives it its span; `Context.Service` classes in
-  the form Effect's docs use, for ports and for units (`make` and a static `layer`); `Layer` for each implementation's
-  and unit's own dependencies, and `Layer.mergeAll` with `Layer.withSpan` for each level
-  (`infrastructure/di/app.layer.ts`, `extension.ts`); `ManagedRuntime` in `extension.ts`; `Schema` for tagged errors
-  (`Schema.TaggedError`, one per key of a file's errors class, through `@pkg/errors`' `TaggedErrors`), entities, enum
-  value objects and argument decoding; `Result`; `Stream`, `SubscriptionRef`, `PubSub` and `Schedule`; `Config`;
-  `Tracer` and `Logger` for the trace log (`infrastructure/logger/traceLog.layer.ts`); and the unstable `effect/sql`,
-  `effect/process` (`ChildProcess`), `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`),
-  `effect/reactivity`, and `effect/http` (`HttpServer`, `HttpRouter`, `HttpServerRequest`, `HttpServerResponse`) with
-  `effect/net`'s `NetAddress` for the agent API, each allowed by name in `packages/tsconfigs/tsconfig.base.json`;
+- **What we use:** `effect`: `Effect.fn` for every function, which gives it its span; `Context.Service` classes in the
+  form Effect's docs use, for ports and for units (`make` and a static `layer`); `Layer` for each implementation's and
+  unit's own dependencies, and `Layer.mergeAll` with `Layer.withSpan` for each level (`infrastructure/di/app.layer.ts`,
+  `extension.ts`); `ManagedRuntime` in `extension.ts`; `Schema` for tagged errors (`Schema.TaggedError`, one per key of
+  a file's errors class, through `@pkg/errors`' `TaggedErrors`), entities, enum value objects and argument decoding;
+  `Result`; `Stream`, `SubscriptionRef`, `PubSub` and `Schedule`; `Cache` for what git says of two commits and
+  `ScopedCache` for the connection to each git proxy; `Config`; `Tracer` and `Logger` for the trace log
+  (`infrastructure/logger/traceLog.layer.ts`); and the unstable `effect/sql`, `effect/process` (`ChildProcess`),
+  `effect/FileSystem`, `effect/Path`, `effect/crypto` (`SecureRandom.uuidV7`), `effect/reactivity`, and `effect/http`
+  (`HttpServer`, `HttpRouter`) and `effect/http-api` (the agent API's endpoints, their schemas and OpenAPI document)
+  with `effect/net`'s `NetAddress` for the agent API, each allowed by name in `packages/tsconfigs/tsconfig.base.json`;
   `Schema.toJsonSchemaDocument` writes each command's request JSON Schema for the agent API's `GET /commands`.
 - **Why:** "Effect 4" records no reason for the choice; it is what gives every function its span and every failure a
   typed error.
@@ -334,21 +338,21 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### @effect/platform-node
 
 - **What it is:** Effect's Node.js implementations of its platform services.
-- **What we use:** 4.1.4: `NodeServices.layer`, for `FileSystem`, `Path` and `ChildProcessSpawner`: each infrastructure
-  layer that reads one gives it to itself, and `infrastructure/di/app.layer.ts` gives it to the application services,
-  for `Path`. `NodeHttpServer.make`, on a `node:http` server listening on `api.sock`, is the agent API's `HttpServer`
+- **What we use:** `NodeServices.layer`, for `FileSystem`, `Path` and `ChildProcessSpawner`: each infrastructure layer
+  that reads one gives it to itself, and `infrastructure/di/app.layer.ts` gives it to the application services, for
+  `Path`. `NodeHttpServer.make`, on a `node:http` server listening on `api.sock`, is the agent API's `HttpServer`
   (`infrastructure/services/http/agentApiServer.infraService.ts`).
 - **Why:** the code asks for Effect's platform services, and this layer provides them in the extension host. The agent
-  API's routes are an `HttpRouter`, so the server that runs them is Effect's too (see "The agent API is HTTP on a Unix
-  socket the first window owns").
+  API is an `HttpApi`, so the server that runs them is Effect's too (see "The agent API is HTTP on a Unix socket the
+  first window owns").
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: `node:fs` and `node:child_process` directly, or execa.
 
 ### @effect/sql-sqlite-node
 
 - **What it is:** Effect's SQL client for SQLite on Node's built-in `node:sqlite`.
-- **What we use:** 4.1.2: `SqliteClient.layer({filename})` for the window's connection, with its default WAL mode and
-  busy timeout (`infrastructure/di/database.layer.ts`), and `SqliteClient.make({readonly: true})` for the backup.
+- **What we use:** `SqliteClient.layer({filename})` for the window's connection, with its default WAL mode and busy
+  timeout (`infrastructure/di/database.layer.ts`), and `SqliteClient.make({readonly: true})` for the backup.
 - **Why:** no native module, and every query shows in the trace.
 - **Alternatives:** "Projects and sessions live in SQLite": a native SQLite module. "The database is backed up before it
   migrates": `node:sqlite` itself for the backup, which left that query out of the trace.
@@ -356,8 +360,8 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### Drizzle ORM
 
 - **What it is:** a TypeScript ORM: table definitions, a query builder and a migrator.
-- **What we use:** `drizzle-orm` 1.0.0-rc.5, pinned: `sqlite-core` (`sqliteTable`, `text`, `integer`, `references`,
-  `getTableConfig`) for the table models in `infrastructure/database/models/`; the query builder (`select`, `innerJoin`,
+- **What we use:** `drizzle-orm`: `sqlite-core` (`sqliteTable`, `text`, `integer`, `references`, `getTableConfig`) for
+  the table models in `infrastructure/database/models/`; the query builder (`select`, `innerJoin`,
   `insert … onConflictDoUpdate … returning`, `update`, `max`, `sql`) in `infrastructure/repositories/base/`; the Effect
   4 driver `drizzle-orm/effect-sqlite-node` on the same `SqliteClient`; and its migrator, which records applied
   migrations in `__drizzle_migrations`.
@@ -371,9 +375,9 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### jsonc-parser
 
 - **What it is:** Microsoft's parser and editor for JSON with comments, the one VS Code uses.
-- **What we use:** 3.3.1: `parse`, `modify` and `applyEdits` in
-  `infrastructure/services/vscode/workspace.infraService.ts`, to sync the shown project's `.vscode/settings.json` with
-  `Aggregor.code-workspace` and to rewrite the workspace file's `folders` on a project switch.
+- **What we use:** `parse`, `modify` and `applyEdits` in `infrastructure/services/vscode/workspace.infraService.ts`, to
+  sync the shown project's `.vscode/settings.json` with `Aggregor.code-workspace` and to rewrite the workspace file's
+  `folders` on a project switch.
 - **Why:** it keeps each file's comments and indentation, and it is the parser VS Code uses.
 - **Alternatives:** "The shown project's own settings sync with Aggregor's workspace file": VS Code's settings API, one
   key at a time, which refuses the keys of extensions that aren't installed.
@@ -381,10 +385,10 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### @octokit/core
 
 - **What it is:** GitHub's minimal JavaScript client for its REST and GraphQL APIs.
-- **What we use:** 7.0.8: `new Octokit({auth, baseUrl, request: {fetch}})` per request and its `request` with a route,
-  its parameters, the `X-GitHub-Api-Version` header and an abort signal for the 15-second timeout; its `RequestError`'s
-  `status`, `message` and `response` tell signed out, not found and a network failure apart
-  (`infrastructure/services/gitHub/gitHub.infraService.ts`, `gitHub.transformer.ts`).
+- **What we use:** `new Octokit({auth, baseUrl, request: {fetch}})` per request and its `request` with a route, its
+  parameters, the `X-GitHub-Api-Version` header and an abort signal for the 15-second timeout, with a failure that can
+  pass tried twice more; its `RequestError`'s `status`, `message` and `response` tell signed out, not found and a
+  network failure apart (`infrastructure/services/gitHub/gitHub.infraService.ts`, `gitHub.transformer.ts`).
 - **Why:** "Pull requests come from GitHub's REST API, signed in through VS Code": it builds the URLs and reads GitHub's
   errors for the three calls Aggregor makes, and takes any `fetch`, so the folder's proxy plugs in.
 - **Alternatives:** `@octokit/rest`, a method for every endpoint for three calls; plain `fetch` with our own URL and
@@ -393,8 +397,8 @@ heading there. Update this file in the same commit as a change that adds, remove
 ### undici
 
 - **What it is:** Node.js's HTTP client, the one its built-in `fetch` runs on, as its own package.
-- **What we use:** 8.14.1: `ProxyAgent` for an `http://` or `https://` git proxy, `Socks5ProxyAgent` for a `socks5://`,
-  `socks5h://` or `socks://` one, and its own `fetch` with that dispatcher, one per proxy URL
+- **What we use:** `ProxyAgent` for an `http://` or `https://` git proxy, `Socks5ProxyAgent` for a `socks5://`,
+  `socks5h://` or `socks://` one, and its own `fetch` with that dispatcher, one per proxy URL, closed with the window
   (`infrastructure/services/gitHub/gitHub.infraService.ts`). Without a git proxy the extension host's global `fetch` is
   used.
 - **Why:** "GitHub's API goes through the folder's git proxy" in `decisions/sessions/pullRequests.md`: it reaches GitHub
@@ -411,7 +415,7 @@ the theme and the base components.
 ### React
 
 - **What it is:** a library for user interfaces built from components.
-- **What we use:** `react` and `react-dom` 19.3.1: function components and hooks, `createRoot` in `src/main.tsx`, and
+- **What we use:** `react` and `react-dom`: function components and hooks, `createRoot` in `src/main.tsx`, and
   `useSyncExternalStore` for `sessions.store.ts`, which keeps what the view sends. The React Compiler memoizes it.
 - **Why:** "The webview is React with shadcn on Base UI": shadcn's components are React, and so are the user's other
   front ends.
@@ -421,7 +425,7 @@ the theme and the base components.
 ### Base UI
 
 - **What it is:** unstyled, accessible React primitives from the makers of Radix and Material UI.
-- **What we use:** `@base-ui/react` 1.9.0, under shadcn's button, collapsible, menus, dialog, input, combobox, tabs and
+- **What we use:** `@base-ui/react`, under shadcn's button, collapsible, menus, dialog, input, combobox, tabs and
   popover.
 - **Why:** "The webview is React with shadcn on Base UI": maintained, where Radix isn't anymore.
 - **Alternatives:** that decision: Radix primitives under shadcn.
@@ -429,22 +433,22 @@ the theme and the base components.
 ### shadcn/ui
 
 - **What it is:** components copied into the app by a CLI, styled with Tailwind, over a headless library.
-- **What we use:** the CLI (`npx shadcn@4.23.0 add`, run on `packages/ui`) with `packages/ui/components.json`: the
-  `base-nova` style on Base UI, its components in `packages/ui/src/components/base` (button, collapsible, dropdown menu,
-  context menu, dialog, input, tabs, skeleton, popover, and the combobox with the input group and textarea it brings),
-  which lint checks only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows;
-  the CLI writes its imports without the `.tsx` the webview's typecheck needs, so they are added by hand;
-  `class-variance-authority` 0.7.1 for the button's variants, with Renovate's abandoned-package warning off for it, and
-  `cn` 0.5.2, shadcn's class-name merge, which the webview's own components use too. The theme's tokens read VS Code's
-  theme variables (`packages/ui/src/theme.css`).
+- **What we use:** the CLI (`npx shadcn add`, run on `packages/ui`) with `packages/ui/components.json`: the `base-nova`
+  style on Base UI, its components in `packages/ui/src/components/base` (button, collapsible, dropdown menu, context
+  menu, dialog, input, tabs, skeleton, popover, and the combobox with the input group and textarea it brings), which
+  lint checks only for arrow components, so the CLI can update them and its `function`s are rewritten as arrows; the CLI
+  writes its imports without the `.tsx` the webview's typecheck needs, so they are added by hand;
+  `class-variance-authority` for the button's variants, with Renovate's abandoned-package warning off for it, and `cn`,
+  shadcn's class-name merge, which the webview's own components use too. The theme's tokens read VS Code's theme
+  variables (`packages/ui/src/theme.css`).
 - **Why:** "The webview is React with shadcn on Base UI".
 - **Alternatives:** that decision.
 
 ### Tailwind CSS
 
 - **What it is:** a CSS framework of utility classes, compiled from the classes the code uses.
-- **What we use:** `tailwindcss` and `@tailwindcss/vite` 4.3.5: `@pkg/ui`'s `src/theme.css` maps shadcn's tokens and
-  each session status's colour to VS Code's theme variables, its `dark` variant follows VS Code's theme kind, and its
+- **What we use:** `tailwindcss` and `@tailwindcss/vite`: `@pkg/ui`'s `src/theme.css` maps shadcn's tokens and each
+  session status's colour to VS Code's theme variables, its `dark` variant follows VS Code's theme kind, and its
   `@source` adds the package's components to the classes the webview's build scans.
 - **Why:** shadcn's components are styled with it.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -453,8 +457,8 @@ the theme and the base components.
 ### lucide-react
 
 - **What it is:** an icon set as React components.
-- **What we use:** 1.71.0: the status icons, the chevron, the missing-agent warning and the menus' icons; shadcn's icon
-  library, which `@pkg/ui`'s menus use too.
+- **What we use:** the status icons, the chevron, the missing-agent warning and the menus' icons; shadcn's icon library,
+  which `@pkg/ui`'s menus use too.
 - **Why:** "The webview is React with shadcn on Base UI".
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: VS Code's codicons font.
@@ -462,8 +466,8 @@ the theme and the base components.
 ### Embla Carousel
 
 - **What it is:** a small carousel library for React (`embla-carousel-react`).
-- **What we use:** 8.6.0, under shadcn's `carousel.tsx` in `@pkg/ui`, for the What's New dialog's slides: swiping, the
-  arrow keys and moving to a slide by its dot.
+- **What we use:** under shadcn's `carousel.tsx` in `@pkg/ui`, for the What's New dialog's slides: swiping, the arrow
+  keys and moving to a slide by its dot.
 - **Why:** "Each update opens a What's New dialog…" in `decisions/whatsNew.md`: shadcn's carousel, which wraps it.
 - **Alternatives:** a slide component of our own.
 
@@ -472,8 +476,8 @@ the theme and the base components.
 ### Node.js
 
 - **What it is:** the JavaScript runtime for the tooling.
-- **What we use:** 26.13.0, pinned by `devEngines` with `onFail: error`; CI's `pnpm/setup` installs it. The extension
-  runs on the Node in VS Code's Electron (24.22 in VS Code 1.145), so Vite targets `node24`.
+- **What we use:** the version `devEngines` pins in the root `package.json`, with `onFail: error`; CI's `pnpm/setup`
+  installs it. The extension runs on the Node in VS Code's Electron, so Vite targets `node24`.
 - **Why:** not recorded; "pnpm workspace with pinned Node and pnpm" records the pin.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: nvm with an `.nvmrc`, Volta, or mise.
@@ -481,9 +485,9 @@ the theme and the base components.
 ### pnpm
 
 - **What it is:** the package manager and workspace runner.
-- **What we use:** 12.18.0, pinned by `packageManager` and `devEngines`: the workspace (`apps/*`, `packages/*`),
-  `--filter` scripts, scripts run in parallel by a pattern (`pnpm watch`, `pnpm quality`), and one `catalog:` in
-  `pnpm-workspace.yaml` for every version, with `catalogMode: strict` and `cleanupUnusedCatalogs`.
+- **What we use:** the version `packageManager` and `devEngines` pin in the root `package.json`: the workspace
+  (`apps/*`, `packages/*`), `--filter` scripts, scripts run in parallel by a pattern (`pnpm watch`, `pnpm quality`), and
+  one `catalog:` in `pnpm-workspace.yaml` for every version, with `catalogMode: strict` and `cleanupUnusedCatalogs`.
 - **Why:** "Every dependency version lives once, in the pnpm catalog": one source of truth, which lint keeps.
 - **Alternatives:** "Every dependency version lives once, in the pnpm catalog": named catalogs. "pnpm runs scripts in
   parallel itself": npm-run-all2.
@@ -492,8 +496,8 @@ the theme and the base components.
 ### TypeScript
 
 - **What it is:** the language and its type checker.
-- **What we use:** `tsc` is TypeScript 7.0.2's native compiler (`@typescript/native`, an alias of `typescript@7.0.2`),
-  run as `tsc --noEmit` by `pnpm typecheck`. The `typescript` name resolves to 6.0.2 (`@typescript/typescript6`), a
+- **What we use:** `tsc` is TypeScript 7's native compiler (`@typescript/native`, an alias of `typescript`), run as
+  `tsc --noEmit` by `pnpm typecheck`. The `typescript` name resolves to TypeScript 6 (`@typescript/typescript6`), a
   dependency of `@pkg/lint`. Options live in `packages/tsconfigs/tsconfig.base.json`, aliases in
   `apps/extension/tsconfig.json`.
 - **Why:** "`@effect/tsgo` on TypeScript 7 native" records the native compiler; no reason for TypeScript 6 is recorded.
@@ -503,8 +507,8 @@ the theme and the base components.
 ### @effect/tsgo
 
 - **What it is:** Effect's language service for the TypeScript 7 native compiler.
-- **What we use:** 0.67.5. `effect-tsgo patch --typescript` in the root `prepare` script patches `tsc`; the editor uses
-  it through `js/ts.experimental.useTsgo` in `.vscode/settings.json`. `tsconfig.base.json` makes every rule an error in
+- **What we use:** `effect-tsgo patch --typescript` in the root `prepare` script patches `tsc`; the editor uses it
+  through `js/ts.experimental.useTsgo` in `.vscode/settings.json`. `tsconfig.base.json` makes every rule an error in
   `apps/extension/src` and lists the allowed unstable modules.
 - **Why:** Effect's rules run in `pnpm typecheck` and in the editor.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -513,13 +517,13 @@ the theme and the base components.
 ### Vite
 
 - **What it is:** a build tool; its library mode bundles with Rolldown.
-- **What we use:** 8.3.6, `apps/extension/vite.config.ts`: `src/extension.ts` into one ES module, `dist/extension.js`,
-  for `node24`, with `vscode` and Node's built-in modules external; minified in production, source maps in development.
-  Its output banner defines `require` from `node:module`'s `createRequire`, since undici is CommonJS and requires Node's
+- **What we use:** `apps/extension/vite.config.ts`: `src/extension.ts` into one ES module, `dist/extension.js`, for
+  `node24`, with `vscode` and Node's built-in modules external; minified in production, source maps in development. Its
+  output banner defines `require` from `node:module`'s `createRequire`, since undici is CommonJS and requires Node's
   built-ins, which an ES module has no `require` for. `watch:vite` rebuilds for F5, and `vscode:prepublish` runs
   `vite build --mode production`, then the webview's build. `apps/webview/vite.config.ts` builds `src/main.tsx` into
-  `apps/extension/dist/webview` (`webview.js`, `webview.css`) with `@vitejs/plugin-react` 6.3.0 and Tailwind's plugin,
-  and serves it on port 5179 for F5, to `vscode-webview:` pages.
+  `apps/extension/dist/webview` (`webview.js`, `webview.css`) with `@vitejs/plugin-react` and Tailwind's plugin, and
+  serves it on port 5179 for F5, to `vscode-webview:` pages.
 - **Why:** not recorded; "Vite bundles, vsce packages" records that the extension ships as one bundle, which vsce
   packages with `--no-dependencies`.
 - **Alternatives:** Not weighed in `decisions/`.
@@ -528,19 +532,17 @@ the theme and the base components.
 ### React Compiler
 
 - **What it is:** a compiler that memoizes React components and hooks at build time.
-- **What we use:** `babel-plugin-react-compiler` 1.0.0 through `@vitejs/plugin-react`'s `reactCompilerPreset`, run by
-  `@rolldown/plugin-babel` 0.3.1 with `@babel/core` 8.1.0; oxlint's React hooks and compiler rules check the code it
-  compiles.
+- **What we use:** `babel-plugin-react-compiler` through `@vitejs/plugin-react`'s `reactCompilerPreset`, run by
+  `@rolldown/plugin-babel` with `@babel/core`; oxlint's React hooks and compiler rules check the code it compiles.
 - **Why:** "The webview is React with shadcn on Base UI": no `useMemo` or `useCallback` by hand.
 - **Alternatives:** that decision: `@vitejs/plugin-react`'s Rust port of the compiler, which is experimental.
 
 ### drizzle-kit
 
 - **What it is:** Drizzle's migration generator.
-- **What we use:** 1.0.0-rc.5, pinned, configured in `apps/extension/drizzle.config.ts`.
-  `pnpm db:generate --name ‹change›` writes `assets/migrations/‹timestamp›_‹change›/`; `.vscodeignore` leaves its
-  `snapshot.json` out of the VSIX. `pnpm db:check` generates into a temporary copy and fails when that writes a new
-  migration.
+- **What we use:** it is configured in `apps/extension/drizzle.config.ts`. `pnpm db:generate --name ‹change›` writes
+  `assets/migrations/‹timestamp›_‹change›/`; `.vscodeignore` leaves its `snapshot.json` out of the VSIX. `pnpm db:check`
+  generates into a temporary copy and fails when that writes a new migration.
 - **Why:** each schema change is a migration derived from the table models, run on the user's database.
 - **Alternatives:** "Every schema change is a migration on the user's database": `drizzle-kit check`, which checks the
   migrations folder, not that the models match it.
@@ -549,40 +551,40 @@ the theme and the base components.
 
 - **What it is:** a JavaScript and TypeScript linter written in Rust, with type-aware rules through `oxlint-tsgolint`
   and ESLint-compatible JS plugins.
-- **What we use:** oxlint 1.94.0 and `oxlint-tsgolint` 7.0.2008 (type-aware rules on TypeScript 7). `pnpm lint:check` is
-  `oxlint`, which reads the root `oxlint.config.ts`, a re-export of `packages/lint/src/lint.config.ts`: the overrides in
-  `base/`, `layers/`, `folderStructure/` and `rules/`, `maxWarnings: 0`, unused disable directives as errors, and
-  type-aware rules on. It takes about 3 seconds and 1 GB. `base/typescriptPresetRules.ts` and
-  `folderStructure/reactRules.ts` hold the preset rule sets the repo has always run (ESLint's and typescript-eslint's
-  `all`, perfectionist's alphabetical, e18e's recommended, React's hooks and compiler rules), in oxlint's names. JS
-  plugins, for what oxlint has no rule for: the aggregor plugin (`rules/`), perfectionist, e18e, `oxlint-plugin-eslint`
-  1.94.0 (ESLint's own `no-restricted-syntax`, `newline-before-return` and others, as `eslint-js/…`), unicorn's
-  `name-replacements` (`unicorn-js/…`), and typescript-eslint's `naming-convention`, `member-ordering` and
-  `no-restricted-imports` (`typescript-js/…`, through `base/typescriptEslintRules.plugin.ts`, which hands them the
-  parser services they ask for without needing types). The aggregor rules are typed with `@oxlint/plugins` and tested
-  with oxlint's `RuleTester`. The `eslint` package is still installed, as a peer that perfectionist, e18e and
-  typescript-eslint's plugin name, but nothing runs ESLint and no `package.json` lists it.
+- **What we use:** oxlint and `oxlint-tsgolint` (type-aware rules on TypeScript 7). `pnpm lint:check` is `oxlint`, which
+  reads the root `oxlint.config.ts`, a re-export of `packages/lint/src/lint.config.ts`: the overrides in `base/`,
+  `layers/`, `folderStructure/` and `rules/`, `maxWarnings: 0`, unused disable directives as errors, and type-aware
+  rules on. It takes about 3 seconds and 1 GB. `base/typescriptPresetRules.ts` and `folderStructure/reactRules.ts` hold
+  the preset rule sets the repo has always run (ESLint's and typescript-eslint's `all`, perfectionist's alphabetical,
+  e18e's recommended, React's hooks and compiler rules), in oxlint's names. JS plugins, for what oxlint has no rule for:
+  the aggregor plugin (`rules/`), perfectionist, e18e, `oxlint-plugin-eslint` (ESLint's own `no-restricted-syntax`,
+  `newline-before-return` and others, as `eslint-js/…`), unicorn's `name-replacements` (`unicorn-js/…`), and
+  typescript-eslint's `naming-convention`, `member-ordering` and `no-restricted-imports` (`typescript-js/…`, through
+  `base/typescriptEslintRules.plugin.ts`, which hands them the parser services they ask for without needing types). The
+  aggregor rules are typed with `@oxlint/plugins` and tested with oxlint's `RuleTester`. The `eslint` package is still
+  installed, as a peer that perfectionist, e18e and typescript-eslint's plugin name, but nothing runs ESLint and no
+  `package.json` lists it.
 - **Why:** "Oxlint and oxfmt check everything".
 - **Alternatives:** "Oxlint and oxfmt check everything": ESLint, at about 8 GB per uncached run; Biome.
 
 ### oxfmt
 
 - **What it is:** a Prettier-compatible formatter written in Rust.
-- **What we use:** 0.79.0, `oxfmt.config.ts`: Prettier's old settings (120 columns, `proseWrap: always`, no bracket
-  spacing, no trailing commas) and its built-in sorting: `sortImports` with the repo's groups (values before types, each
-  by where it comes from, a blank line between groups, `@/` and `@pkg/` counted as internal), `sortPackageJson` (on by
-  default) and `sortTailwindcss` against `packages/ui/src/theme.css`, also inside `cn(…)` and `cva(…)`. It formats
-  TypeScript, JSON, YAML, Markdown and CSS natively. `pnpm format:check`, and staged files before each commit.
+- **What we use:** `oxfmt.config.ts`: Prettier's old settings (120 columns, `proseWrap: always`, no bracket spacing, no
+  trailing commas) and its built-in sorting: `sortImports` with the repo's groups (values before types, each by where it
+  comes from, a blank line between groups, `@/` and `@pkg/` counted as internal), `sortPackageJson` (on by default) and
+  `sortTailwindcss` against `packages/ui/src/theme.css`, also inside `cn(…)` and `cva(…)`. It formats TypeScript, JSON,
+  YAML, Markdown and CSS natively. `pnpm format:check`, and staged files before each commit.
 - **Why:** "Oxlint and oxfmt check everything".
 - **Alternatives:** Prettier, which it replaced; Biome or dprint.
 
 ### vitest
 
 - **What it is:** a test runner built on Vite.
-- **What we use:** 5.1.0, `pnpm test`: `apps/extension/tests/migrations.test.ts`, which builds a database at each
-  migration, fills it, migrates it to the newest and checks nothing was lost. `vitest.config.ts` resolves the tsconfig
-  aliases; each test runs its effect with `Effect.runPromise`. `packages/lint/tests` runs the folder-structure lint
-  rules on a small app it writes to a temporary folder.
+- **What we use:** `pnpm test`: `apps/extension/tests/migrations.test.ts`, which builds a database at each migration,
+  fills it, migrates it to the newest and checks nothing was lost. `vitest.config.ts` resolves the tsconfig aliases;
+  each test runs its effect with `Effect.runPromise`. `packages/lint/tests` runs the folder-structure lint rules on a
+  small app it writes to a temporary folder.
 - **Why:** it resolves the extension's aliases, so the test runs the extension's own migration code.
 - **Alternatives:** "Every schema change is a migration on the user's database": Node's own test runner, which can't
   resolve the aliases; `@effect/vitest`, whose every export `@effect/tsgo` reports as unstable.
@@ -590,10 +592,10 @@ the theme and the base components.
 ### husky and lint-staged
 
 - **What it is:** a git hooks installer, and a runner for checks on staged files.
-- **What we use:** husky 9.1.7, installed by `prepare`, runs `pnpm lint-staged` from `.husky/pre-commit`. lint-staged
-  17.6.0 (root `package.json`) runs `oxfmt --check` and `oxlint` on every staged file, and
-  `rustfmt --check --edition 2024` on `.rs` files. It checks the index, so a moved file edited after must be staged
-  again. Renovate's abandoned-package warning is off for husky.
+- **What we use:** husky, installed by `prepare`, runs `pnpm lint-staged` from `.husky/pre-commit`. lint-staged (root
+  `package.json`) runs `oxfmt --check` and `oxlint` on every staged file, and `rustfmt --check --edition 2024` on `.rs`
+  files. It checks the index, so a moved file edited after must be staged again. Renovate's abandoned-package warning is
+  off for husky.
 - **Why:** not recorded; "Lint and format on commit" records the setup.
 - **Alternatives:** Not weighed in `decisions/`.
   - Other options: lefthook, simple-git-hooks, or pre-commit.
@@ -601,7 +603,7 @@ the theme and the base components.
 ### Rust toolchain
 
 - **What it is:** rustup, cargo, rustfmt and clippy.
-- **What we use:** Rust 1.99.1, pinned in `apps/pty/rust-toolchain.toml`; edition 2024; release builds with LTO and
+- **What we use:** the version pinned in `apps/pty/rust-toolchain.toml`; edition 2024; release builds with LTO and
   stripped symbols. `pnpm pty:check` runs `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`;
   `pnpm pty:test` runs `cargo test`, whose `tests/end_to_end.rs` runs the binary against a database built from the
   extension's migrations.
@@ -623,9 +625,9 @@ the theme and the base components.
 
 ### Small packages
 
-- `@types/node` 26.6.6; `@types/vscode`, about 3 VS Code versions behind the latest and the minimum VS Code, a plain
-  version in `apps/extension` and `packages/vscode` because vsce reads it to check `engines.vscode`; `@types/react` and
-  `@types/react-dom` 19.3.0; `@types/vscode-webview` 1.57.5, for the webview's `acquireVsCodeApi`.
+- `@types/node`; `@types/vscode`, about 3 VS Code versions behind the latest and the minimum VS Code, a plain version in
+  `apps/extension` and `packages/vscode` because vsce reads it to check `engines.vscode`; `@types/react` and
+  `@types/react-dom`; `@types/vscode-webview`, for the webview's `acquireVsCodeApi`.
 
 ## Releasing
 
@@ -644,10 +646,10 @@ the theme and the base components.
 ### vsce
 
 - **What it is:** `@vscode/vsce`, the tool that packages and publishes VS Code extensions.
-- **What we use:** 4.1.0. `vsce package --no-dependencies --skip-license` (`pnpm vsix`, Checks' `vsix` job), with
-  `--target` in `release.yaml` for `linux-x64`, `linux-arm64`, `alpine-x64`, `alpine-arm64`, `darwin-x64` and
-  `darwin-arm64` with their binary, and `win32-x64` and `win32-arm64` without one.
-  `vsce publish --skip-duplicate --oidc` publishes through the `marketplace` environment's Trusted Publishing policy.
+- **What we use:** `vsce package --no-dependencies --skip-license` (`pnpm vsix`, Checks' `vsix` job), with `--target` in
+  `release.yaml` for `linux-x64`, `linux-arm64`, `alpine-x64`, `alpine-arm64`, `darwin-x64` and `darwin-arm64` with
+  their binary, and `win32-x64` and `win32-arm64` without one. `vsce publish --skip-duplicate --oidc` publishes through
+  the `marketplace` environment's Trusted Publishing policy.
 - **Why:** "Publish to the Marketplace with OIDC": no secrets and no Azure resources.
 - **Alternatives:** "Publish to the Marketplace with OIDC": an Azure managed identity with `azure/login`. "A VSIX per
   platform, built in CI, and no universal one": a universal VSIX without the binary.
@@ -655,9 +657,9 @@ the theme and the base components.
 ### cargo-zigbuild
 
 - **What it is:** a cargo subcommand that links through Zig, for cross-compiling.
-- **What we use:** 0.24.1 with Zig 0.17.1, from pip into a venv on one Linux runner: `cargo zigbuild --release` for
-  `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, static binaries for any Linux, Alpine included. Both
-  macOS targets build with `cargo build` on one Apple silicon runner.
+- **What we use:** it and Zig, from pip (versions in `release.yaml`) into a venv on one Linux runner:
+  `cargo zigbuild --release` for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, static binaries for any
+  Linux, Alpine included. Both macOS targets build with `cargo build` on one Apple silicon runner.
 - **Why:** two runners cover the six targets that carry a binary.
 - **Alternatives:** "A VSIX per platform, built in CI, and no universal one": each target on its own native runner;
   cross-compiling macOS from Linux with Zig, which needs Apple's SDK.
@@ -665,7 +667,7 @@ the theme and the base components.
 ### bumpp
 
 - **What it is:** a version bump tool.
-- **What we use:** 12.3.0, `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
+- **What we use:** `pnpm bump` (`bump.config.ts`): sets one version in `apps/extension/package.json`, the root
   `package.json` and the agent skill's `skills/aggregor/SKILL.md` (its `metadata.version`), refuses to start without
   What's New notes in `apps/extension/assets/whats-new/unreleased.md` and renames them to `‹version›.md` in its commit,
   commits `chore(release): bump version to ‹version›` and opens a `chore/bump-v‹version›` PR into dev, with no tag.

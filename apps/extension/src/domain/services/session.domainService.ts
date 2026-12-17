@@ -50,9 +50,9 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
       ) {
         const filledInArgument = String.replaceAll(SESSION_ID_VARIABLE, session.conversationId)(agentArgument);
         if (!String.includes(AGENT_SESSION_ID_VARIABLE)(filledInArgument)) return filledInArgument;
-        const latestAgentSessionId = session.latestAgentSessionId;
-        if (latestAgentSessionId === undefined)
-          return yield* SessionDomainServiceErrors.AgentSessionIdNotFoundError.make({agentName: agent.name});
+        const latestAgentSessionId = yield* Result.fromNullishOr(session.latestAgentSessionId, () =>
+          SessionDomainServiceErrors.AgentSessionIdNotFoundError.make({agentName: agent.name})
+        ).pipe(Effect.fromResult);
 
         return String.replaceAll(AGENT_SESSION_ID_VARIABLE, latestAgentSessionId)(filledInArgument);
       });
@@ -166,9 +166,11 @@ export class SessionDomainService extends Context.Service<SessionDomainService>(
         session: SessionEntity,
         isInView: boolean
       ) {
-        if (isInView || session.statusChangedAt === undefined) return false;
-
-        return session.viewedAt === undefined || DateTime.isGreaterThan(session.statusChangedAt, session.viewedAt);
+        return (
+          !isInView &&
+          session.statusChangedAt !== undefined &&
+          (session.viewedAt === undefined || DateTime.isGreaterThan(session.statusChangedAt, session.viewedAt))
+        );
       });
 
       // OpenCode reports its own conversation again as a task, with the title it reports for itself.

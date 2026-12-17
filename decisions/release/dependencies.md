@@ -22,7 +22,7 @@ How dependency versions are pinned and updated.
 
 ## Actions pinned to exact tags, with a lock file
 
-- **Decision:** workflows name exact tags (`actions/checkout@v7.0.1`), Renovate ignores the digest preset, and
+- **Decision:** workflows name exact tags (`actions/checkout@v‹x.y.z›`), Renovate ignores the digest preset, and
   `gh actions-lock` writes each tag's commit SHA to `.github/workflows/actions.lock`. The workflows stay readable while
   the lock file keeps the commit behind each tag.
 - **Alternatives considered:** commit digests in the workflows, which Renovate pinned through
@@ -66,6 +66,15 @@ How dependency versions are pinned and updated.
 - **Problem:** drizzle publishes a build of each branch commit as `<version>-<hash>`, which semver ranks above the
   release itself. Renovate moved drizzle-orm and drizzle-kit from `1.0.0-rc.5` to `1.0.0-rc.5-ab785fc`, a build from
   whose types fail typecheck with `anyUnknownInErrorContext` and which pulled in esbuild.
-- **Decision:** both stay on `1.0.0-rc.5`, and a Renovate rule skips any drizzle version ending in `-<7-char hash>`
+- **Decision:** both stay on releases, and a Renovate rule skips any drizzle version ending in `-<7-char hash>`
   (`allowedVersions: "!/-[0-9a-f]{7}$/"`). esbuild's `allowBuilds` entry goes with it, since nothing installs esbuild
   any more.
+
+## No Markdown file states a dependency's version
+
+- **Problem:** `AGENTS.md`, `components.md` and the decisions each named versions, and nothing fails when a copy goes
+  stale: Renovate raises the catalog, and the files still named the Effect, Drizzle, oxlint and Rust before.
+- **Decision:** a version is read where it is pinned: a `package.json` and its entry in `pnpm-workspace.yaml`'s catalog,
+  `apps/pty/Cargo.toml`, `rust-toolchain.toml` or a workflow. A version stays in prose only where it is the fact itself:
+  the minimum tmux, what a tool the user runs did in the version tested, and Aggregor's own releases.
+- **Alternatives considered:** a check that compares the files with the catalog, code to keep a copy nobody needs.

@@ -1,13 +1,18 @@
-import {Array, Config, Context, Effect, Layer, String} from "effect";
+import {Array, Config, Context, Effect, Layer, Result, String} from "effect";
 import {SecureRandom} from "effect/crypto";
 
 import {SESSIONS_WEBVIEW, SESSIONS_WEBVIEW_HTML} from "@pkg/constants/src/sessionsView.constant.ts";
 import {WHATS_NEW_FILES} from "@pkg/constants/src/whatsNew.constant.ts";
+import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 import type {Uri, Webview} from "vscode";
 
 import type {SessionListItemDto} from "@/dtos/session.dto.ts";
+
+class SessionsPageUtilsErrors extends TaggedErrors({
+  AgentWithoutIconError: {}
+}) {}
 
 export class SessionsPageUtils extends Context.Service<SessionsPageUtils>()(
   "aggregor-app/presentation/views/sessions/sessionsPage.utils/SessionsPageUtils",
@@ -59,14 +64,16 @@ export class SessionsPageUtils extends Context.Service<SessionsPageUtils>()(
         return webview.asWebviewUri(clipFileUri).toString();
       });
 
-      const getAgentIconUri = Effect.fn("SessionsPageUtils.getAgentIconUri")(function* (
-        webview: Webview,
-        sessionListItem: SessionListItemDto
-      ) {
-        if (sessionListItem.icon === undefined) return {};
+      const getAgentIconUri = Effect.fn("SessionsPageUtils.getAgentIconUri")(
+        function* (webview: Webview, sessionListItem: SessionListItemDto) {
+          const iconPath = yield* Result.fromNullishOr(sessionListItem.icon, () =>
+            SessionsPageUtilsErrors.AgentWithoutIconError.make()
+          ).pipe(Effect.fromResult);
 
-        return {agentIconUri: yield* makeIconWebviewUri(webview, sessionListItem.icon)};
-      });
+          return {agentIconUri: yield* makeIconWebviewUri(webview, iconPath)};
+        },
+        Effect.catchTag("AgentWithoutIconError", () => Effect.succeed({}))
+      );
 
       const makeBuiltPageHtml = Effect.fn("SessionsPageUtils.makeBuiltPageHtml")(function* (
         webview: Webview,

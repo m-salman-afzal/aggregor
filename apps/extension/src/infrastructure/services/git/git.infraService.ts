@@ -104,11 +104,16 @@ export class GitInfraService extends Context.Service<GitInfraService>()(
         remoteNames: readonly string[]
       ) {
         if (remoteNames.includes(GIT_COMMAND.PUBLISH_REMOTE_NAME)) return GIT_COMMAND.PUBLISH_REMOTE_NAME;
-        const [onlyRemoteName, ...otherRemoteNames] = remoteNames;
-        if (onlyRemoteName === undefined || otherRemoteNames.length > 0)
-          return yield* IGitInfraServiceErrors.PushRemoteAmbiguousError.make({remoteNames});
+        const pushRemoteAmbiguousError = IGitInfraServiceErrors.PushRemoteAmbiguousError.make({remoteNames});
 
-        return onlyRemoteName;
+        return yield* Array.head(remoteNames).pipe(
+          Result.fromOption(() => pushRemoteAmbiguousError),
+          Result.filterOrFail(
+            () => remoteNames.length === 1,
+            () => pushRemoteAmbiguousError
+          ),
+          Effect.fromResult
+        );
       });
 
       const publishBranch = Effect.fn("GitInfraService.publishBranch")(function* (

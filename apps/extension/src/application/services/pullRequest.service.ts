@@ -9,6 +9,7 @@ import {SessionService} from "@/services/session.service.ts";
 import {AGENT_STATUSES} from "@/valueObjects/agentStatus.valueObject.ts";
 import {ENTITY_CHANGE_KINDS} from "@/valueObjects/entityChangeKind.valueObject.ts";
 import {PULL_REQUEST_LIST_PROBLEMS, PULL_REQUEST_REFERENCE_TAGS} from "@pkg/constants/src/gitHub.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 
 import type {
   LinkSessionPullRequestRequestDto,
@@ -24,6 +25,7 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
   "aggregor-app/application/services/pullRequest.service/PullRequestService",
   {
     make: Effect.fn("PullRequestService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const sessionRepository = yield* ISessionRepository;
       const gitHubInfraService = yield* IGitHubInfraService;
       const settingsConfig = yield* ISettingsConfig;
@@ -143,11 +145,8 @@ export class PullRequestService extends Context.Service<PullRequestService>()(
             sessionChange.kind === ENTITY_CHANGE_KINDS.UPDATED ? Result.succeed(sessionChange.entity) : Result.failVoid
           );
 
-          yield* updatedSessions.pipe(
-            Stream.runForEach((updatedSession) =>
-              Effect.withTracerEnabled(refreshAfterTurnEnd(lastStatusChangeTimes, updatedSession), false)
-            ),
-            Effect.forkScoped
+          yield* streamListenerUtils.startStreamListener(updatedSessions, (updatedSession) =>
+            Effect.withTracerEnabled(refreshAfterTurnEnd(lastStatusChangeTimes, updatedSession), false)
           );
         }
       );

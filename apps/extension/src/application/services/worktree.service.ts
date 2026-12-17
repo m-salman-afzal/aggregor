@@ -31,7 +31,8 @@ interface ProjectLeftovers {
 }
 
 export class WorktreeServiceErrors extends TaggedErrors({
-  LeftoversKeptError: {keptNames: Schema.Array(Schema.String)}
+  LeftoversKeptError: {keptNames: Schema.Array(Schema.String)},
+  SessionWithoutWorktreeError: {}
 }) {}
 
 export class WorktreeService extends Context.Service<WorktreeService>()(
@@ -291,8 +292,9 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
 
       const removeSessionWorktree = Effect.fn("WorktreeService.removeSessionWorktree")(
         function* (session: SessionEntity) {
-          const worktreePath = session.worktreePath;
-          if (worktreePath === undefined) return;
+          const worktreePath = yield* Result.fromNullishOr(session.worktreePath, () =>
+            WorktreeServiceErrors.SessionWithoutWorktreeError.make()
+          ).pipe(Effect.fromResult);
           const worktreeSessions = yield* sessionBaseService.findEntities({worktreePath});
           if (Array.some(worktreeSessions, (worktreeSession) => worktreeSession.id !== session.id)) return;
           const sessionProject = yield* projectBaseService.findEntityById(session.projectId);
@@ -303,7 +305,7 @@ export class WorktreeService extends Context.Service<WorktreeService>()(
           yield* tmuxInfraService.endFolderShell(worktreePath);
           yield* showProjectInPlaceOfWorktree(sessionProject.path, worktreePath);
         },
-        Effect.catchTag("EntityNotFoundError", () => Effect.void)
+        Effect.catchTags({EntityNotFoundError: () => Effect.void, SessionWithoutWorktreeError: () => Effect.void})
       );
 
       const readProjectBranches = Effect.fn("WorktreeService.readProjectBranches")(function* (

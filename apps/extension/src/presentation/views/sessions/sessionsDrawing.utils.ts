@@ -252,6 +252,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         function* (projectPath: string) {
           const projectLeftovers = yield* worktreeController.listProjectLeftoversForSessionsView(projectPath);
 
+          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- two lists, before and after the fetch, then it ends
           yield* Stream.runForEach(projectLeftovers, (leftovers) =>
             postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.LEFTOVERS_DRAWN, leftovers})
           );
@@ -272,6 +273,7 @@ export class SessionsDrawingUtils extends Context.Service<SessionsDrawingUtils>(
         function* (projectPath: string) {
           const projectBranches = yield* worktreeController.listProjectBranchesForSessionsView(projectPath);
 
+          // oxlint-disable-next-line eslint-js/no-restricted-syntax -- two lists, before and after the fetch, then it ends
           yield* Stream.runForEach(projectBranches, (branches) =>
             postToWebview({_tag: SESSIONS_VIEW_MESSAGE_TAGS.BRANCHES_DRAWN, branches})
           );

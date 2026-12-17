@@ -7,6 +7,7 @@ import {
 import {ROLE_NAMES} from "@pkg/lint/src/layers/roleNames.ts";
 import {
   AGENT_NAME_BAN,
+  BACKGROUND_LISTENER_BAN,
   CONSTANT_BANS,
   DEPENDENCY_PARAMETER_BAN,
   ENTITY_EXPORT_BAN,
@@ -15,6 +16,7 @@ import {
   ERROR_FILE_BAN,
   EXPORTED_TYPE_BAN,
   LAYER_MERGE_SPAN_BAN,
+  MISSING_VALUE_BAN,
   NESTED_SERVICE_YIELD_BAN,
   NON_TYPE_BAN,
   OBJECT_DESTRUCTURING_BAN,
@@ -38,6 +40,8 @@ const CODE_BANS = [
   PLAIN_FUNCTION_BAN,
   TOP_LEVEL_FUNCTION_BAN,
   DEPENDENCY_PARAMETER_BAN,
+  MISSING_VALUE_BAN,
+  BACKGROUND_LISTENER_BAN,
   STATUS_LITERAL_BAN,
   ENUM_VALUES_ACCESS_BAN,
   NESTED_SERVICE_YIELD_BAN
@@ -111,7 +115,7 @@ export const LAYER_OVERRIDES: OxlintOverride[] = [
     rules: {"eslint-js/no-restricted-syntax": ["error", AGENT_NAME_BAN, ...SYNTAX_BANS, ...CONSTANT_BANS]}
   },
   {
-    files: ["packages/vscode/src/**/*.ts", "packages/errors/src/**/*.ts"],
+    files: ["packages/vscode/src/**/*.ts", "packages/errors/src/**/*.ts", "packages/streams/src/**/*.ts"],
     rules: {
       "eslint-js/no-restricted-syntax": [
         "error",
@@ -125,7 +129,7 @@ export const LAYER_OVERRIDES: OxlintOverride[] = [
     }
   },
   {
-    files: ["packages/vscode/src/**/*.utils.ts"],
+    files: ["packages/vscode/src/**/*.utils.ts", "packages/streams/src/**/*.utils.ts"],
     rules: {
       "eslint-js/no-restricted-syntax": ["error", ...CODE_BANS],
       "max-classes-per-file": "off",

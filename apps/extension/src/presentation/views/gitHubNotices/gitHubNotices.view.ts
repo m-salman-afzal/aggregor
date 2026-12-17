@@ -1,13 +1,15 @@
-import {Context, Effect, Layer, Stream} from "effect";
+import {Context, Effect, Layer} from "effect";
 
 import {PullRequestController} from "@/controllers/pullRequest.controller.ts";
 import {GITHUB_COMMANDS, GITHUB_LABELS, GITHUB_NOTICES} from "@pkg/constants/src/gitHub.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 export class GitHubNoticesView extends Context.Service<GitHubNoticesView>()(
   "aggregor-app/presentation/views/gitHubNotices/gitHubNotices.view/GitHubNoticesView",
   {
     make: Effect.fn("GitHubNoticesView.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const pullRequestController = yield* PullRequestController;
       const vsCodeApi = yield* VsCodeApi;
 
@@ -23,9 +25,8 @@ export class GitHubNoticesView extends Context.Service<GitHubNoticesView>()(
       const gitHubSignedOutProblems = yield* pullRequestController.watchGitHubSignedOutForGitHubNoticesView;
 
       // In the background, so a notice waiting for a click holds back no other.
-      yield* gitHubSignedOutProblems.pipe(
-        Stream.runForEach(() => Effect.forkScoped(showGitHubSignInNotice())),
-        Effect.forkScoped
+      yield* streamListenerUtils.startStreamListener(gitHubSignedOutProblems, () =>
+        Effect.forkScoped(showGitHubSignInNotice())
       );
 
       return {};
