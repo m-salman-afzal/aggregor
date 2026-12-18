@@ -132,8 +132,10 @@ export class TmuxServerUtils extends Context.Service<TmuxServerUtils>()(
 
           return {paneProcessId: Number(paneProcessId), tmuxServerProcessId: Number(tmuxServerProcessId)};
         });
-        const [firstTmuxPane] = tmuxPanes;
-        if (firstTmuxPane === undefined) return yield* ITmuxInfraServiceErrors.TmuxSessionNotRunningError.make();
+        const firstTmuxPane = yield* Array.head(tmuxPanes).pipe(
+          Result.fromOption(() => ITmuxInfraServiceErrors.TmuxSessionNotRunningError.make()),
+          Effect.fromResult
+        );
         const tmuxSessionPanes: TmuxSessionPanes = {
           paneProcessIds: Array.map(tmuxPanes, (tmuxPane) => tmuxPane.paneProcessId),
           tmuxServerProcessId: firstTmuxPane.tmuxServerProcessId

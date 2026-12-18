@@ -1,7 +1,7 @@
 import {count, desc, eq, getColumns, isNull} from "drizzle-orm";
 import {makeWithDefaults} from "drizzle-orm/effect-sqlite-node";
 import {getTableConfig} from "drizzle-orm/sqlite-core";
-import {Array, Context, DateTime, Effect, Layer, Predicate, Record, Schedule, Schema, Stream} from "effect";
+import {Array, Context, DateTime, Effect, Layer, Predicate, Record, Result, Schedule, Schema, Stream} from "effect";
 import {SqlClient} from "effect/sql/SqlClient";
 
 import {DatabaseLayer} from "@/di/database.layer.ts";
@@ -67,14 +67,14 @@ export class RepositoryUtils extends Context.Service<RepositoryUtils>()(
 
         return yield* Effect.forEach(
           Record.toEntries(filter),
-          ([columnName, columnValue]) => {
-            const column = tableColumns[columnName];
-            if (column === undefined) return Effect.die(`The table has no ${columnName} column`);
-
-            return Effect.succeed(
-              columnValue === undefined || columnValue === null ? isNull(column) : eq(column, columnValue)
-            );
-          },
+          ([columnName, columnValue]) =>
+            Result.fromNullishOr(tableColumns[columnName], () => `The table has no ${columnName} column`).pipe(
+              Result.map((column) =>
+                columnValue === undefined || columnValue === null ? isNull(column) : eq(column, columnValue)
+              ),
+              Effect.fromResult,
+              Effect.orDie
+            ),
           {concurrency: "unbounded"}
         );
       });
@@ -88,12 +88,21 @@ export class RepositoryUtils extends Context.Service<RepositoryUtils>()(
 
       // data_version changes with each commit from another connection, never this one's own.
       const watchDataVersionChanges = Effect.fn("RepositoryUtils.watchDataVersionChanges")(function* () {
-        const dataVersions = Stream.fromEffectSchedule(
-          Effect.withTracerEnabled(readDataVersion(), false),
+        // A read can fail while another window holds the file, and the next poll reads again.
+        const dataVersionResults = Stream.fromEffectSchedule(
+          readDataVersion().pipe(
+            Effect.tapError((readError) => Effect.logDebug("Could not read the database's version", readError)),
+            Effect.result,
+            Effect.withTracerEnabled(false)
+          ),
           Schedule.spaced(DATABASE_POLL_INTERVAL)
         );
 
-        return dataVersions.pipe(Stream.changes, Stream.drop(1));
+        return dataVersionResults.pipe(
+          Stream.filterMap((dataVersionResult) => dataVersionResult),
+          Stream.changes,
+          Stream.drop(1)
+        );
       });
 
       const buildJoinedSelect = Effect.fn("RepositoryUtils.buildJoinedSelect")(function* <Entity>(

@@ -27,15 +27,15 @@ export class CopilotHistoryUtils extends Context.Service<CopilotHistoryUtils>()(
         workspaceText: string
       ) {
         const workspaceFields: Record.ReadonlyRecord<string, string> = Record.fromEntries(
-          Array.flatMap(String.split("\n")(workspaceText), (workspaceLine): readonly (readonly [string, string])[] => {
-            const lineMatch = COPILOT_HISTORY.WORKSPACE_LINE.exec(workspaceLine);
-            if (lineMatch === null || lineMatch.groups === undefined || lineMatch.groups.key === undefined) return [];
-            const fieldValue = lineMatch.groups.value === undefined ? "" : lineMatch.groups.value;
-
-            return [
-              [lineMatch.groups.key, String.replaceAll(COPILOT_HISTORY.WORKSPACE_QUOTES, "")(String.trim(fieldValue))]
-            ];
-          })
+          Array.filterMap(String.split("\n")(workspaceText), (workspaceLine) =>
+            String.match(COPILOT_HISTORY.WORKSPACE_LINE)(workspaceLine).pipe(
+              Result.fromOption(() => undefined),
+              Result.map(([, fieldName = "", fieldValue = ""]) => [
+                fieldName,
+                String.replaceAll(COPILOT_HISTORY.WORKSPACE_QUOTES, "")(String.trim(fieldValue))
+              ])
+            )
+          )
         );
 
         return workspaceFields;
@@ -46,7 +46,7 @@ export class CopilotHistoryUtils extends Context.Service<CopilotHistoryUtils>()(
       ) {
         const eventsFilePath = path.join(conversationFolderPath, COPILOT_HISTORY.EVENTS_FILE_NAME);
         const isEventsFileFound = yield* fileSystem.exists(eventsFilePath);
-        if (!isEventsFileFound) return "";
+        if (!isEventsFileFound) return Result.failVoid;
         const eventsText = yield* agentHistoryUtils.readFileSlice({
           byteCount: COPILOT_HISTORY.HEAD_BYTES,
           filePath: eventsFilePath,
@@ -60,9 +60,11 @@ export class CopilotHistoryUtils extends Context.Service<CopilotHistoryUtils>()(
             ? [eventLine.data.content]
             : []
         );
-        const [firstUserMessage = ""] = userMessages;
 
-        return firstUserMessage;
+        return Array.head(userMessages).pipe(
+          Result.fromOption(() => undefined),
+          Result.filterOrFail(String.isNonEmpty, () => undefined)
+        );
       });
 
       // A folder without workspace.yaml is only a lock left behind.
@@ -77,11 +79,12 @@ export class CopilotHistoryUtils extends Context.Service<CopilotHistoryUtils>()(
         const workspaceFields = yield* readWorkspaceFields(workspaceText);
         if (workspaceFields.cwd !== folderPath) return Result.failVoid;
         const workspaceName = workspaceFields.name === undefined ? "" : workspaceFields.name;
-        const titleText = workspaceName === "" ? yield* findFirstUserMessage(conversationFolderPath) : workspaceName;
-        if (titleText === "") return Result.failVoid;
+        const titleText =
+          workspaceName === "" ? yield* findFirstUserMessage(conversationFolderPath) : Result.succeed(workspaceName);
+        if (Result.isFailure(titleText)) return Result.failVoid;
         const agentConversation: AgentConversation = {
           agentSessionId: workspaceFields.id === undefined ? path.basename(conversationFolderPath) : workspaceFields.id,
-          title: yield* agentHistoryUtils.formatTextAsOneLineTitle(titleText),
+          title: yield* agentHistoryUtils.formatTextAsOneLineTitle(titleText.success),
           updatedAtMillis: workspaceFields.updated_at === undefined ? 0 : Date.parse(workspaceFields.updated_at)
         };
 
@@ -98,8 +101,7 @@ export class CopilotHistoryUtils extends Context.Service<CopilotHistoryUtils>()(
         );
         const sessionsFolderPath = path.join(copilotHomePath, COPILOT_HISTORY.SESSIONS_FOLDER);
         yield* Effect.annotateCurrentSpan({sessionsFolderPath});
-        const isHistoryFound = yield* fileSystem.exists(sessionsFolderPath);
-        if (!isHistoryFound) return [];
+        yield* agentHistoryUtils.confirmHistoryFound(sessionsFolderPath);
         const conversationFolderNames = yield* fileSystem.readDirectory(sessionsFolderPath);
         const conversationResults = yield* Effect.forEach(
           conversationFolderNames,

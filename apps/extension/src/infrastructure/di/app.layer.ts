@@ -51,6 +51,7 @@ import {SkillService} from "@/services/skill.service.ts";
 import {WhatsNewService} from "@/services/whatsNew.service.ts";
 import {WorkspaceService} from "@/services/workspace.service.ts";
 import {WorktreeService} from "@/services/worktree.service.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
 import type {HttpServer} from "effect/http";
@@ -93,11 +94,10 @@ const InfrastructureLayer = Layer.mergeAll(
   WhatsNewInfraService.layer,
   WorkspaceInfraService.layer,
   WorktreeInfraService.layer
-).pipe(Layer.withSpan("Infrastructure"), Layer.provide([DomainLayer, VscodeUtils.layer])) satisfies Layer.Layer<
-  never,
-  unknown,
-  VsCodeApi
->;
+).pipe(
+  Layer.withSpan("Infrastructure"),
+  Layer.provide([DomainLayer, StreamListenerUtils.layer, VscodeUtils.layer])
+) satisfies Layer.Layer<never, unknown, VsCodeApi>;
 
 const ApplicationServicesLayer = Layer.mergeAll(
   AgentService.layer,
@@ -117,7 +117,10 @@ const ApplicationServicesLayer = Layer.mergeAll(
   WorkspaceService.layer,
   WorktreeService.layer,
   BackgroundJobs.layer
-).pipe(Layer.withSpan("Application"), Layer.provide([DomainLayer, InfrastructureLayer, NodeServices.layer]));
+).pipe(
+  Layer.withSpan("Application"),
+  Layer.provide([DomainLayer, InfrastructureLayer, NodeServices.layer, StreamListenerUtils.layer])
+);
 
 // The same InfrastructureLayer value as ApplicationServicesLayer's, so the runtime builds it, and the socket, once.
 const HttpServerLayer = Layer.effectContext(Effect.context<HttpServer.HttpServer>()).pipe(

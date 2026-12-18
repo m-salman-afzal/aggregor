@@ -227,6 +227,40 @@ export const TOP_LEVEL_FUNCTION_BAN = {
     "the class's make.",
   selector: `${TOP_LEVEL_CONST("Program")}, ${TOP_LEVEL_CONST("Program > ExportNamedDeclaration")}`
 };
+const MISSING_VALUE_CHECK =
+  "BinaryExpression[operator='===']:matches([right.type='Identifier'][right.name='undefined'], [right.raw='null'])";
+const MISSING_VALUE_IF =
+  `IfStatement:matches(:has(> ${MISSING_VALUE_CHECK}.test), ` +
+  `:has(> LogicalExpression[operator='||'].test:has(${MISSING_VALUE_CHECK})))`;
+const EMPTY_VALUE =
+  ":matches(ArrayExpression[elements.length=0], ObjectExpression[properties.length=0], Identifier[name='undefined'], " +
+  "Literal[value=''], Literal[raw='false'])";
+const FAILURE =
+  ":matches(Identifier[name=/Error$/], CallExpression[callee.property.name='make'][callee.object.property.name=/Error$/], " +
+  "CallExpression[callee.object.name='Effect'][callee.property.name=/^(die|fail)$/])";
+const EMPTY_RETURN = `ReturnStatement:matches([argument=null], :has(> ${EMPTY_VALUE}.argument))`;
+
+export const MISSING_VALUE_BAN = {
+  message:
+    "A missing value is a Result or an effect that fails, never an `if` that returns nothing, an empty value or an " +
+    "error made by hand: the type then says what is missing, and the caller picks what to use instead. Write " +
+    "`yield* Result.fromNullishOr(value, () => SomeErrors.SomeError.make()).pipe(Effect.fromResult)`, or " +
+    "`Array.head(values).pipe(Result.fromOption(…), Effect.fromResult)` for a list's first, and catch the error's tag " +
+    "in Effect.fn's extra arguments.",
+  selector:
+    `${MISSING_VALUE_IF} > ${EMPTY_RETURN}.consequent, ` +
+    `${MISSING_VALUE_IF} > BlockStatement.consequent > ${EMPTY_RETURN}, ` +
+    `${MISSING_VALUE_IF} > .consequent YieldExpression > ${FAILURE}.argument, ` +
+    `${MISSING_VALUE_IF} > ReturnStatement.consequent > ${FAILURE}.argument`
+};
+export const BACKGROUND_LISTENER_BAN = {
+  message:
+    "Listen to a stream in the background with `streamListenerUtils.startStreamListener(stream, handleEvent)` " +
+    "(`@pkg/streams`), not with Stream.runForEach or Stream.runDrain: a crash in one event's handler ends a bare " +
+    "listener without a word until the window reloads, and startStreamListener logs it and listens on. A stream that " +
+    "ends on its own and whose end the caller waits for keeps runForEach, with a disable that says so.",
+  selector: "MemberExpression[object.name='Stream'][property.name=/^(runForEach|runDrain)$/]"
+};
 export const DEPENDENCY_PARAMETER_BAN = {
   message:
     "A function reads services and shared state from the make it sits in; passing them along as a parameter hides " +

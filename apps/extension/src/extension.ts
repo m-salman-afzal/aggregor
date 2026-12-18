@@ -27,6 +27,7 @@ import {SessionAlertsView} from "@/views/sessionAlerts/sessionAlerts.view.ts";
 import {SessionsView} from "@/views/sessions/sessions.view.ts";
 import {SkillNoticesView} from "@/views/skillNotices/skillNotices.view.ts";
 import {WorktreeNoticesView} from "@/views/worktreeNotices/worktreeNotices.view.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -58,7 +59,7 @@ const PresentationLayer = Layer.mergeAll(
   FolderShellProfileView.layer,
   ReviewCommentsView.layer,
   AgentApiView.layer
-).pipe(Layer.withSpan("Presentation"), Layer.provide([ApplicationLayer, VscodeUtils.layer]));
+).pipe(Layer.withSpan("Presentation"), Layer.provide([ApplicationLayer, StreamListenerUtils.layer, VscodeUtils.layer]));
 
 let activeRuntime: {readonly dispose: () => Promise<void>} | undefined;
 

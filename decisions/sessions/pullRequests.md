@@ -83,10 +83,11 @@ A session's branches and their pull requests on its row, and opening them.
   `ProxyAgent`; `socks5://`, `socks5h://` and `socks://` through undici's `Socks5ProxyAgent`, with `socks5h:` written as
   `socks5:` since undici takes only the latter, and it sends the hostname to the proxy, so names still resolve there.
   Requests then use undici's own `fetch` with that dispatcher, not the global `fetch`, whose bundled undici can differ.
-  One dispatcher is kept per proxy URL; the setting itself is read at every lookup, so a changed config counts at the
-  next one. Any other scheme (`socks4`) fails the lookup with a reason that says so. The span says only whether a proxy
-  was set (`hasGitProxy`) and its scheme, since its URL can hold a password. undici prints an `ExperimentalWarning` for
-  SOCKS5 once per window.
+  One dispatcher is kept per proxy URL, in a `ScopedCache`, so lookups that start together share one and each closes its
+  connections with the window; the setting itself is read at every lookup, so a changed config counts at the next one.
+  Any other scheme (`socks4`) fails the lookup with a reason that says so. The span says only whether a proxy was set
+  (`hasGitProxy`) and its scheme, since its URL can hold a password. undici prints an `ExperimentalWarning` for SOCKS5
+  once per window.
 - **Alternatives considered:** `HTTPS_PROXY` for a `gh` run (the earlier decision), which read only `http.proxy` and
   missed a URL-scoped one; a setting that holds the proxy, one more thing to keep in step with the git config; VS Code's
   `http.proxy` setting, which is the window's and not the folder's; `fetch-socks`, a package for what undici now does
@@ -100,9 +101,9 @@ A session's branches and their pull requests on its row, and opening them.
 - **Decision:** a session's branches are the branches its folder has had checked out since the session started and that
   still exist, with the one checked out now. Nothing is stored and nothing is linked by hand. Each has its pull request,
   looked up as the row's own is, and the lines it changed: since its pull request's base, as GitHub counts them (see
-  below), or since the session's base branch while it has none. A merged branch leaves the list when it is deleted: of
-  the 109 branches the project's folder went through in 40 days, one still existed. A root session follows the same rule
-  in its project's folder, without changed lines, since it has no base branch.
+  below), or since the branch it was cut from while it has none (see below). A merged branch leaves the list when it is
+  deleted: of the 109 branches the project's folder went through in 40 days, one still existed. A root session follows
+  the same rule in its project's folder.
 - **Solution:**
   - The session's start is read from its id, a UUID v7 (`EntityIdDomainService.getEntityIdCreatedAt`), so no column was
     added.
@@ -113,9 +114,9 @@ A session's branches and their pull requests on its row, and opening them.
     takes about 2 ms a row; a prototype took 1 ms on the project folder's 96 KB log. It reads git's files ref storage,
     as the branch name's read does: under reftable a session lists only its checked-out branch.
   - `SessionService` puts them on the row as `branches` (`SessionBranchDto`: its name, whether it is checked out, its
-    pull request and its changed lines), oldest first. The checked-out one carries the row's own pull request, and the
-    row's counts until it has one. Every other branch is one more cached lookup by branch in the session's folder and,
-    for a worktree session, one `git diff --numstat ‹base›...‹branch›` at each draw.
+    pull request and its changed lines), oldest first. The checked-out one carries the row's own pull request. Every
+    other branch is one more cached lookup by branch in the session's folder and, but for an archived root session, one
+    `git diff --numstat ‹base›...‹branch›` at each draw.
   - A turn's end looks up every one of them again, through `SessionService.findSessionPullRequestLookups`.
 - **Alternatives considered:** every pull request of the folder, across its sessions (above); the branches checked out
   since the session started without the check that they still exist, which only grows (6, 30 and 109 branches for a
@@ -189,6 +190,9 @@ A session's branches and their pull requests on its row, and opening them.
     host fails the lookup with "the project has no git remote on github.com".
   - State: `merged_at` set is merged, `closed` is closed, an open `draft` is draft, else open.
   - `GitHubTransformer` (`gitHub.transformer.ts`) decodes GitHub's JSON with `Schema` and Octokit's errors.
+  - A request that gets no answer or a 5xx is sent up to twice more, about 0.5 s and then 1 s later (`GITHUB_API`), so a
+    dropped connection or a bad moment at GitHub doesn't show as "Couldn't check" until the next focus. A refusal (401,
+    403, 404, 429) is never sent again, and one lookup's 15 seconds cover all its tries.
   - The calls are three: `GET /repos/{owner}/{repo}/pulls?head=…&state=all&per_page=100` for a branch,
     `GET /repos/{owner}/{repo}/pulls/{number}` for a linked number, and the same list without `head` for Link Pull
     Request's dialog.
@@ -227,8 +231,7 @@ A session's branches and their pull requests on its row, and opening them.
 - **Decision:** a branch with a pull request counts what it changed since that pull request's base branch, as GitHub
   does, so a stack's layer counts only its own work. The count comes from git on this machine, with no request beyond
   the lookup that finds the pull request, and follows the agent's commits at each draw. A branch without a pull request
-  still counts from the session's base branch. The checked-out branch in the list keeps the row's counts, its whole work
-  with uncommitted edits, until it has a pull request; the row's own counts stay the session's whole work, and its
+  counts from the branch it was cut from (see below). The row's own counts stay the session's whole work, and its
   tooltip says so.
 - **Solution:** `BranchPullRequest.baseBranchName` is GitHub's `base.ref`, which both the list by `head` and the
   numbered lookup return; the cache compares it with the rest of the answer, so a retargeted pull request redraws.
@@ -239,3 +242,36 @@ A session's branches and their pull requests on its row, and opening them.
   construction, but missing from the list by `head`, so one more `GET /pulls/‹number›` per branch at each refresh, and
   behind the agent's commits until it pushes; every branch from the session's base branch, which made a stack's layers
   add up; the local base first, which in a worktree started from `origin/dev` counts every commit `dev` here is behind.
+
+## A branch without a pull request counts its lines from the branch it was cut from
+
+- **Problem:** a stack's top layer has no pull request until it is pushed, and counted its lines from the session's base
+  branch, so it showed the whole stack: 208 files, +8890 −527 for a branch cut from the fifteenth layer that had changed
+  56, +1316 −364.
+- **Decision:** until a branch has a pull request it counts from its parent, the branch it was cut from, and the
+  checked-out one counts its uncommitted edits too. When the session's base is nearer, as once the parent is merged into
+  it or the branch has merged it in, the count starts there, so work that came from the base is never the branch's. A
+  branch git has no parent for, or whose parent is gone, counts from the session's base. A root session has no base, so
+  its branches count from their parent alone, else from origin's copy of the branch. Git already records the parent, so
+  nothing is stored, and since it never changes it is read once per branch and window, not at each draw.
+- **Solution:** `IWorktreeInfraService.findParentBranchName` reads the first line of the branch's own log
+  (`logs/refs/heads/‹branch›`, `branch: Created from ‹start point›`), and when that says `HEAD`, the
+  `checkout: moving from ‹parent› to ‹branch›` line of the same time in the folder's `logs/HEAD`. A renamed branch is
+  looked for under the name it was created as. Only a branch that exists counts as a parent: `HEAD~2` means another
+  commit by the time it is read, and `origin/‹branch›` is the branch's own copy. An Effect `Cache` keyed by folder and
+  branch keeps the answer, a missing parent included, until the window reloads, so a branch deleted and made again under
+  its name keeps its first parent until then. `findNearestMergeBase` gives `git merge-base` both the parent and the
+  session's base, which answers with the commit nearest the branch. What git says of two commits never changes, so the
+  nearest commit and the lines between two commits are each kept by commit id in a `Cache` until the window closes, up
+  to 1,000 of each. Each draw reads the branches' commit ids with one `git for-each-ref`, which branches read at the
+  same time share and which is kept for no time after, so a new commit counts at the next draw; uncommitted edits are
+  never kept. In a test project whose sessions hold four to nine branches, a row's draw went from about 11 git processes
+  to 5. A parent squash-merged and deleted leaves its changes in the count until the branch is rebased.
+- **Alternatives considered:** the session's base branch for every branch without a pull request (the earlier choice),
+  which made a stack's top layer show the stack; reading git's logs at every draw, for an answer that never changes;
+  keeping counts by branch name for a while, which shows old numbers after a commit; the parent in a table, with a
+  migration and a cleanup to save one small read per branch; a watcher on git's logs, a job per folder for the same; VS
+  Code's own `branch.‹name›.vscode-merge-base`, missing on the branches it never showed and `origin/main` on one cut
+  from another layer; the parent alone, which counts everything a branch merged in from `dev` once its parent, such as
+  the worktree's first branch, stays behind; the row following the checked-out branch too, which would leave the
+  session's whole work shown nowhere.

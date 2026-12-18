@@ -1,4 +1,4 @@
-import {Array, Context, Effect, Layer, Result, Stream} from "effect";
+import {Array, Context, Effect, Layer, Result} from "effect";
 
 import {RequiredToolsController} from "@/controllers/requiredTools.controller.ts";
 import {
@@ -8,6 +8,7 @@ import {
   REQUIRED_TOOLS_NOTICES,
   TOOL_INSTALL_PAGES
 } from "@pkg/constants/src/requiredTools.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 
 import type {MissingToolDto, MissingToolsDto} from "@/dtos/requiredTools.dto.ts";
@@ -16,6 +17,7 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
   "aggregor-app/presentation/views/requiredToolsNotices/requiredToolsNotices.view/RequiredToolsNoticesView",
   {
     make: Effect.fn("RequiredToolsNoticesView.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const requiredToolsController = yield* RequiredToolsController;
       const vsCodeApi = yield* VsCodeApi;
 
@@ -54,19 +56,10 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
         );
       });
 
-      const offerInstall = Effect.fn("RequiredToolsNoticesView.offerInstall")(function* (
-        missingToolsDto: MissingToolsDto
+      const offerInstallCommand = Effect.fn("RequiredToolsNoticesView.offerInstallCommand")(function* (
+        toolNeeds: string,
+        installCommandLine: string
       ) {
-        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed, {
-          concurrency: "unbounded"
-        });
-        const toolNeeds = Array.join(toolNeedList, " and ");
-        const installCommandLine = missingToolsDto.installCommandLine;
-        if (installCommandLine === undefined) {
-          yield* offerInstallPages(missingToolsDto, toolNeeds);
-
-          return;
-        }
         const pickedAction = yield* Effect.promise(() =>
           vsCodeApi.window.showInformationMessage(
             REQUIRED_TOOLS_NOTICES.MISSING(toolNeeds, installCommandLine),
@@ -78,12 +71,27 @@ export class RequiredToolsNoticesView extends Context.Service<RequiredToolsNotic
           yield* Effect.promise(() => vsCodeApi.commands.executeCommand(REQUIRED_TOOLS_COMMANDS.INSTALL));
       });
 
+      const offerInstall = Effect.fn("RequiredToolsNoticesView.offerInstall")(function* (
+        missingToolsDto: MissingToolsDto
+      ) {
+        const toolNeedList = yield* Effect.forEach(missingToolsDto.missingTools, describeToolNeed, {
+          concurrency: "unbounded"
+        });
+        const toolNeeds = Array.join(toolNeedList, " and ");
+
+        yield* Result.fromNullishOr(missingToolsDto.installCommandLine, () => undefined).pipe(
+          Result.match({
+            onFailure: () => offerInstallPages(missingToolsDto, toolNeeds),
+            onSuccess: (installCommandLine) => offerInstallCommand(toolNeeds, installCommandLine)
+          })
+        );
+      });
+
       const missingToolsChecks = yield* requiredToolsController.watchMissingToolsForRequiredToolsNoticesView;
 
       // In the background, so a notice waiting for a click holds back the next check.
-      yield* missingToolsChecks.pipe(
-        Stream.runForEach((missingToolsDto) => Effect.forkScoped(offerInstall(missingToolsDto))),
-        Effect.forkScoped
+      yield* streamListenerUtils.startStreamListener(missingToolsChecks, (missingToolsDto) =>
+        Effect.forkScoped(offerInstall(missingToolsDto))
       );
 
       return {};

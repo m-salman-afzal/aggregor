@@ -5,6 +5,7 @@ import {ITerminalInfraService} from "@/interfaces/terminal.infraService.interfac
 import {IWorkspaceInfraService} from "@/interfaces/workspace.infraService.interface.ts";
 import {ProjectService} from "@/services/project.service.ts";
 import {SessionService} from "@/services/session.service.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 
 import type {ProjectListItemDto} from "@/dtos/project.dto.ts";
 import type {EntityIdValueObject} from "@/valueObjects/entityId.valueObject.ts";
@@ -14,6 +15,7 @@ export class WorkspaceService extends Context.Service<WorkspaceService>()(
   "aggregor-app/application/services/workspace.service/WorkspaceService",
   {
     make: Effect.fn("WorkspaceService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const sourceControlInfraService = yield* ISourceControlInfraService;
       const terminalInfraService = yield* ITerminalInfraService;
       const workspaceInfraService = yield* IWorkspaceInfraService;
@@ -54,15 +56,14 @@ export class WorkspaceService extends Context.Service<WorkspaceService>()(
       );
 
       const startShownProjectSync = Effect.fn("WorkspaceService.startShownProjectSync")(function* () {
-        yield* Effect.forkScoped(
-          // A switch takes about a second, so only the last session viewed during one is switched to next.
-          terminalInfraService.viewedSessionId.pipe(
-            SubscriptionRef.changes,
-            Stream.buffer({capacity: 1, strategy: "sliding"}),
-            Stream.runForEach((viewedSessionIdResult) =>
-              Result.match(viewedSessionIdResult, {onFailure: () => Effect.void, onSuccess: showSessionProject})
-            )
-          )
+        // A switch takes about a second, so only the last session viewed during one is switched to next.
+        const latestViewedSessionIds = terminalInfraService.viewedSessionId.pipe(
+          SubscriptionRef.changes,
+          Stream.buffer({capacity: 1, strategy: "sliding"})
+        );
+
+        yield* streamListenerUtils.startStreamListener(latestViewedSessionIds, (viewedSessionIdResult) =>
+          Result.match(viewedSessionIdResult, {onFailure: () => Effect.void, onSuccess: showSessionProject})
         );
       });
 

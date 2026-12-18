@@ -79,9 +79,9 @@ Effect rules below are the extension's. F5 draws it from Vite's dev server, so a
 
 ## Effect
 
-Effect here is `4.1.4`. Most Effect material online is v3 and the names differ (`Either` is now `Result`,
-`Effect.either` is `Effect.result`, `Effect.catchAll` is `Effect.catch`). Check `node_modules/effect/dist/*.d.ts` and
-`node_modules/effect/ai-docs/` before using an API.
+Effect here is v4 (the exact version is in the catalog, see Dependencies). Most Effect material online is v3 and the
+names differ (`Either` is now `Result`, `Effect.either` is `Effect.result`, `Effect.catchAll` is `Effect.catch`). Check
+`node_modules/effect/dist/*.d.ts` and `node_modules/effect/ai-docs/` before using an API.
 
 - **Every Effect rule is an error in the extension source.** `@effect/tsgo` checks them in `pnpm typecheck` and the
   editor; `packages/tsconfigs/tsconfig.base.json` lists each rule, and one turned off says why there.
@@ -117,7 +117,15 @@ Effect here is `4.1.4`. Most Effect material online is v3 and the names differ (
   `if` that returns early and a ternary stay.
 - **`Result`, never `Option`.** A value that can be missing is a `Result`, or an effect that fails, whose tagged error
   says why it is missing. Turn an `Option` that an Effect API returns into a `Result` right there with
-  `Result.fromOption`. Lint bans importing `Option`.
+  `Result.fromOption`. Lint bans importing `Option`, and an `if` on a missing value that returns nothing, an empty value
+  or an error made by hand: write `Result.fromNullishOr(value, () => …).pipe(Effect.fromResult)`, or `Array.head` with
+  `Result.fromOption` for a list's first, and catch the tag in `Effect.fn`'s extra arguments where a default is right.
+- **A background listener goes through `StreamListenerUtils`.**
+  `streamListenerUtils.startStreamListener(stream, handleEvent)` (`@pkg/streams`) runs a stream for the rest of its
+  owner's life: a crash in one event's handler is logged at Error and the next event is still handled, where a bare
+  `Stream.runForEach` ends for good without a word. The handler and the stream take no typed error, so each is handled
+  first. Lint bans `Stream.runForEach` and `Stream.runDrain`; a stream that ends on its own and whose end the caller
+  waits for keeps `runForEach` with a disable that says so.
 - **Small functions.** Give each function one job, so each shows up as its own span; lint caps a function at 30 lines. A
   `make`, or a `make<Name>` const such as `makeForTable`, that holds its unit's functions is exempt, and they read the
   state they share (refs, VS Code handles, the unit's dependencies) from it; a long `make` is fine, and a class is
@@ -162,12 +170,14 @@ uses, why, and what else was weighed. Update it in the same commit as a change t
 used.
 
 Every dependency version lives once, in `pnpm-workspace.yaml`'s `catalog:`; each `package.json` names it as `"catalog:"`
-(workspace packages stay `workspace:*`). Change versions only there or with `pnpm add` / `pnpm remove`:
-`catalogMode: strict` makes `pnpm add` write the catalog entry, and `cleanupUnusedCatalogs` drops entries nothing uses.
-Nothing lints a version typed by hand, so add and change dependencies through `pnpm add`. `@types/vscode` is the
-exception: vsce reads its version to check `engines.vscode` and fails on `catalog:`, so it stays a version in
-`apps/extension` and `packages/vscode`. It also sets the minimum VS Code: change `engines.vscode` to `^` and the same
-version with it.
+(workspace packages stay `workspace:*`). To know a version, read the `package.json` and its catalog entry
+(`apps/pty/Cargo.toml` and `rust-toolchain.toml` for Rust): no Markdown file states one, since a copy there goes stale
+without anything failing. A version stays only where it is the fact itself: the minimum tmux, and what a tool the user
+runs did in the version tested. Change versions only there or with `pnpm add` / `pnpm remove`: `catalogMode: strict`
+makes `pnpm add` write the catalog entry, and `cleanupUnusedCatalogs` drops entries nothing uses. Nothing lints a
+version typed by hand, so add and change dependencies through `pnpm add`. `@types/vscode` is the exception: vsce reads
+its version to check `engines.vscode` and fails on `catalog:`, so it stays a version in `apps/extension` and
+`packages/vscode`. It also sets the minimum VS Code: change `engines.vscode` to `^` and the same version with it.
 
 ## Commands
 

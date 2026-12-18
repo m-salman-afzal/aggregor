@@ -18,6 +18,7 @@ import {
 import {VSCODE_LOOK} from "@pkg/constants/src/settings.constant.ts";
 import {TRACE_SPAN_OPTIONS} from "@pkg/constants/src/tracing.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -54,6 +55,7 @@ export class SessionsView extends Context.Service<SessionsView>()(
   "aggregor-app/presentation/views/sessions/sessions.view/SessionsView",
   {
     make: Effect.fn("SessionsView.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const sessionController = yield* SessionController;
       const sessionProcessController = yield* SessionProcessController;
       const skillController = yield* SkillController;
@@ -263,11 +265,8 @@ export class SessionsView extends Context.Service<SessionsView>()(
           SubscriptionRef.changes(openDropdownSessionIds)
         );
 
-        yield* sessionProcessReadings.pipe(
-          Stream.runForEach((sessionProcesses) =>
-            Effect.withTracerEnabled(redrawSessionProcesses(sessionProcesses), false)
-          ),
-          Effect.forkScoped
+        yield* streamListenerUtils.startStreamListener(sessionProcessReadings, (sessionProcesses) =>
+          Effect.withTracerEnabled(redrawSessionProcesses(sessionProcesses), false)
         );
       });
 
@@ -283,18 +282,9 @@ export class SessionsView extends Context.Service<SessionsView>()(
         ]);
         const vsCodeLookChanges = yield* watchVsCodeLookChanges();
 
-        yield* appearanceChanges.pipe(
-          Stream.runForEach(() => redrawAppearance()),
-          Effect.forkScoped
-        );
-        yield* agentSettingChanges.pipe(
-          Stream.runForEach(() => redrawAgents()),
-          Effect.forkScoped
-        );
-        yield* vsCodeLookChanges.pipe(
-          Stream.runForEach(() => redrawVsCodeLook()),
-          Effect.forkScoped
-        );
+        yield* streamListenerUtils.startStreamListener(appearanceChanges, () => redrawAppearance());
+        yield* streamListenerUtils.startStreamListener(agentSettingChanges, () => redrawAgents());
+        yield* streamListenerUtils.startStreamListener(vsCodeLookChanges, () => redrawVsCodeLook());
       });
 
       yield* registerWebviewViewProvider();
@@ -302,32 +292,17 @@ export class SessionsView extends Context.Service<SessionsView>()(
       const viewedSessionIds = yield* sessionController.watchViewedSessionIdsForSessionsView;
 
       // The counts read every stored session's status after each change, so they go untraced.
-      yield* sessionListChanges.pipe(
-        Stream.runForEach((sessionListChange) =>
-          Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
-        ),
-        Effect.forkScoped
+      yield* streamListenerUtils.startStreamListener(sessionListChanges, (sessionListChange) =>
+        Effect.andThen(redrawChange(sessionListChange), Effect.withTracerEnabled(updateWaitingCounts(), false))
       );
       const agentSkillInstalls = yield* skillController.watchAgentSkillInstallsForSessionsView;
 
-      yield* viewedSessionIds.pipe(
-        Stream.runForEach(() => redrawViewedSession()),
-        Effect.forkScoped
-      );
-      yield* agentSkillInstalls.pipe(
-        Stream.runForEach(() => redrawAgents()),
-        Effect.forkScoped
-      );
+      yield* streamListenerUtils.startStreamListener(viewedSessionIds, () => redrawViewedSession());
+      yield* streamListenerUtils.startStreamListener(agentSkillInstalls, () => redrawAgents());
       const whatsNewRequests = yield* whatsNewController.watchWhatsNewRequestsForSessionsView;
       const availableVersions = yield* whatsNewController.watchAvailableVersionForSessionsView;
-      yield* whatsNewRequests.pipe(
-        Stream.runForEach(() => sessionsDrawingUtils.showWhatsNew),
-        Effect.forkScoped
-      );
-      yield* availableVersions.pipe(
-        Stream.runForEach(() => redrawAppUpdate()),
-        Effect.forkScoped
-      );
+      yield* streamListenerUtils.startStreamListener(whatsNewRequests, () => sessionsDrawingUtils.showWhatsNew);
+      yield* streamListenerUtils.startStreamListener(availableVersions, () => redrawAppUpdate());
       yield* startSessionProcessRedraws();
       yield* startSettingRedraws();
 

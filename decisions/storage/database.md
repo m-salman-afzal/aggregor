@@ -7,10 +7,10 @@ The SQLite tables, their rows and how they are read.
 - **Problem:** `aggregor-pty` (harness-foundation 2) must write each session's status from outside VS Code, and the data
   has relations: a project has many sessions.
 - **Decision:** `~/.aggregor/data/aggregor.db` (`AGGREGOR_HOME` moves the Aggregor folder; see its entry), opened with
-  `@effect/sql-sqlite-node` on Node's built-in `node:sqlite` (VS Code 1.145's Electron has Node 24.22 and SQLite
-  3.53.4), in WAL mode with foreign keys on. The tables are `projects` and `sessions`, every name camelCase, defined and
-  migrated through Drizzle (see its entry). Both SQL modules are unstable Effect APIs, allowed by name in
-  `tsconfig.base.json`. A file any process can write, real relations, and no native module to ship.
+  `@effect/sql-sqlite-node` on Node's built-in `node:sqlite`, in WAL mode with foreign keys on. The tables are
+  `projects` and `sessions`, every name camelCase, defined and migrated through Drizzle (see its entry). Both SQL
+  modules are unstable Effect APIs, allowed by name in `tsconfig.base.json`. A file any process can write, real
+  relations, and no native module to ship.
 - **Alternatives considered:** `globalState`: one JSON value per key, read-modify-written by every window, out of reach
   of other processes. A native SQLite module, which needs a build per Electron version.
 
@@ -81,8 +81,8 @@ The SQLite tables, their rows and how they are read.
 
 - **Problem:** the tables must be created and later changed, and the user wanted Effect's ecosystem to do that work
   rather than hand-written SQL.
-- **Decision:** `drizzle-orm` 1.0.0-rc.5, pinned, through its own Effect 4 driver `drizzle-orm/effect-sqlite-node`,
-  which runs on the same `@effect/sql-sqlite-node` client; `drizzle-kit` 1.0.0-rc.5 for development.
+- **Decision:** `drizzle-orm`, pinned, through its own Effect 4 driver `drizzle-orm/effect-sqlite-node`, which runs on
+  the same `@effect/sql-sqlite-node` client; `drizzle-kit` for development.
   - Each `infrastructure/database/models/<table>.model.ts` is a `sqliteTable` (`ProjectTableModel`...) spreading
     `BASE_COLUMNS` from `base.model.ts`.
   - `pnpm db:generate` (`drizzle-kit generate`, configured in `apps/extension/drizzle.config.ts`) writes the migrations

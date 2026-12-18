@@ -63,21 +63,23 @@ export class SourceControlInfraService extends Context.Service<SourceControlInfr
         });
       });
 
-      const openAndLoadRepository = Effect.fn("SourceControlInfraService.openAndLoadRepository")(function* (
-        gitApi: API,
-        projectPath: ProjectPathValueObject
-      ) {
-        const repository = yield* Effect.tryPromise({
-          catch: (cause) => SourceControlInfraServiceErrors.GitRepositoryOpenFailedError.make({cause}),
-          try: () => gitApi.openRepository(vsCodeApi.Uri.file(projectPath))
-        });
-        if (repository === null) return;
+      const openAndLoadRepository = Effect.fn("SourceControlInfraService.openAndLoadRepository")(
+        function* (gitApi: API, projectPath: ProjectPathValueObject) {
+          const openedRepository = yield* Effect.tryPromise({
+            catch: (cause) => SourceControlInfraServiceErrors.GitRepositoryOpenFailedError.make({cause}),
+            try: () => gitApi.openRepository(vsCodeApi.Uri.file(projectPath))
+          });
+          const repository = yield* Result.fromNullishOr(openedRepository, () =>
+            ISourceControlInfraServiceErrors.GitRepositoryUnavailableError.make()
+          ).pipe(Effect.fromResult);
 
-        yield* Effect.tryPromise({
-          catch: (cause) => SourceControlInfraServiceErrors.GitRepositoryOpenFailedError.make({cause}),
-          try: () => repository.status()
-        });
-      });
+          yield* Effect.tryPromise({
+            catch: (cause) => SourceControlInfraServiceErrors.GitRepositoryOpenFailedError.make({cause}),
+            try: () => repository.status()
+          });
+        },
+        Effect.catchTag("GitRepositoryUnavailableError", () => Effect.void)
+      );
 
       // Waits for the repository's first status, so Source Control can show its changes at once.
       const openInSourceControl = Effect.fn("SourceControlInfraService.openInSourceControl")(

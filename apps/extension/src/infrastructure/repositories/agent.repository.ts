@@ -7,6 +7,7 @@ import {IAgentRepository, IAgentRepositoryErrors} from "@/entities/agent/agent.r
 import {EnvironmentVariablesValueObjectSchema} from "@/valueObjects/environmentVariables.valueObject.ts";
 import {AGENT_ICON, AGENT_SETTINGS, AGENTS_SETTING_ID} from "@pkg/constants/src/agent.constant.ts";
 import {SETTINGS_SECTION} from "@pkg/constants/src/app.constant.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -31,6 +32,7 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
   "aggregor-app/infrastructure/repositories/agent.repository/AgentRepository",
   {
     make: Effect.fn("AgentRepository.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const path = yield* Path;
@@ -93,7 +95,7 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
           settingsChange.affectsConfiguration(AGENTS_SETTING_ID)
         );
 
-        yield* Stream.runForEach(agentSettingChanges, () =>
+        yield* streamListenerUtils.startStreamListener(agentSettingChanges, () =>
           Effect.flatMap(readAgents(), (changedAgents) => Ref.set(agents, changedAgents))
         );
       });
@@ -107,7 +109,7 @@ export class AgentRepository extends Context.Service<AgentRepository>()(
         );
       });
 
-      yield* Effect.forkScoped(watchAgentSettings());
+      yield* watchAgentSettings();
 
       return {
         findAll: Ref.get(agents),

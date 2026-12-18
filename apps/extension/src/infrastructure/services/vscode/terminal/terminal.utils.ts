@@ -23,13 +23,18 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
       const decodeEntityId = Schema.decodeUnknownEffect(EntityIdValueObjectSchema);
 
       const readTerminalEnvironmentVariable = Effect.fn("TerminalUtils.readTerminalEnvironmentVariable")(function* (
-        terminal: Terminal | undefined,
+        terminal: Terminal,
         variableName: string
       ) {
-        if (terminal === undefined) return undefined;
+        const untrackedTerminalError = TerminalUtilsErrors.UntrackedTerminalError.make();
         const environmentVariables = "env" in terminal.creationOptions ? terminal.creationOptions.env : undefined;
 
-        return environmentVariables === undefined ? undefined : environmentVariables[variableName];
+        return yield* Result.fromNullishOr(environmentVariables, () => untrackedTerminalError).pipe(
+          Result.flatMap((definedVariables) =>
+            Result.fromNullishOr(definedVariables[variableName], () => untrackedTerminalError)
+          ),
+          Effect.fromResult
+        );
       });
 
       const readTerminalProcessId = Effect.fn("TerminalUtils.readTerminalProcessId")(function* (terminal: Terminal) {
@@ -87,36 +92,38 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
         );
       });
 
-      const nameActiveSessionTab = Effect.fn("TerminalUtils.nameActiveSessionTab")(function* (
-        sessionId: EntityIdValueObject,
-        tabName: string
-      ) {
-        const openTerminals = yield* SubscriptionRef.get(sessionTerminals);
-        const sessionTerminal = openTerminals.get(sessionId);
-        if (
-          sessionTerminal === undefined ||
-          vsCodeApi.window.activeTerminal !== sessionTerminal ||
-          sessionTerminal.name === tabName
-        )
-          return;
+      const nameActiveSessionTab = Effect.fn("TerminalUtils.nameActiveSessionTab")(
+        function* (sessionId: EntityIdValueObject, tabName: string) {
+          const openTerminals = yield* SubscriptionRef.get(sessionTerminals);
+          const sessionTerminal = yield* Result.fromNullishOr(openTerminals.get(sessionId), () =>
+            TerminalUtilsErrors.UntrackedTerminalError.make()
+          ).pipe(Effect.fromResult);
+          if (vsCodeApi.window.activeTerminal !== sessionTerminal || sessionTerminal.name === tabName) return;
 
-        yield* Effect.withTracerEnabled(renameActiveTerminal(tabName), true);
-      });
+          yield* Effect.withTracerEnabled(renameActiveTerminal(tabName), true);
+        },
+        Effect.catchTag("UntrackedTerminalError", () => Effect.void)
+      );
 
       // A tab does not say which terminal it holds, so the active terminal and its name on the tab stand in for that.
       const findSessionTabInFront = Effect.fn("TerminalUtils.findSessionTabInFront")(function* (
         sessionTerminal: Terminal
       ) {
-        const activeTab = vsCodeApi.window.tabGroups.activeTabGroup.activeTab;
-        if (
-          activeTab === undefined ||
-          !(activeTab.input instanceof vsCodeApi.TabInputTerminal) ||
-          activeTab.label !== sessionTerminal.name ||
-          vsCodeApi.window.activeTerminal !== sessionTerminal
-        )
-          return yield* TerminalUtilsErrors.SessionTabNotInFrontError.make();
+        const sessionTabNotInFrontError = TerminalUtilsErrors.SessionTabNotInFrontError.make();
 
-        return activeTab;
+        return yield* Result.fromNullishOr(
+          vsCodeApi.window.tabGroups.activeTabGroup.activeTab,
+          () => sessionTabNotInFrontError
+        ).pipe(
+          Result.filterOrFail(
+            (activeTab) =>
+              activeTab.input instanceof vsCodeApi.TabInputTerminal &&
+              activeTab.label === sessionTerminal.name &&
+              vsCodeApi.window.activeTerminal === sessionTerminal,
+            () => sessionTabNotInFrontError
+          ),
+          Effect.fromResult
+        );
       });
 
       // VS Code pins only the tab in front, which a tab becomes a moment after it is shown.
@@ -138,7 +145,6 @@ export class TerminalUtils extends Context.Service<TerminalUtils>()(
         findTrackedSessionId,
         nameActiveSessionTab,
         pinSessionTab,
-        readTerminalEnvironmentVariable,
         readTerminalProcessId,
         sessionTerminals
       };

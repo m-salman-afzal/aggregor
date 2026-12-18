@@ -11,6 +11,7 @@ import {AGENT_ICON} from "@pkg/constants/src/agent.constant.ts";
 import {SETUP_TERMINAL} from "@pkg/constants/src/requiredTools.constant.ts";
 import {SESSION_ID_ENV, VIEWED_SESSION_SETTLE_INTERVAL} from "@pkg/constants/src/terminal.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -30,6 +31,7 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
   "aggregor-app/infrastructure/services/vscode/terminal/terminal.infraService/TerminalInfraService",
   {
     make: Effect.fn("TerminalInfraService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const terminalUtils = yield* TerminalUtils;
@@ -209,24 +211,26 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
 
       const forgetClosedTerminals = Effect.fn("TerminalInfraService.forgetClosedTerminals")(function* () {
         const closedTerminals = yield* vscodeUtils.streamVsCodeEvent(vsCodeApi.window.onDidCloseTerminal);
-        yield* closedTerminals.pipe(
-          Stream.runForEach((closedTerminal) => forgetClosedTerminal(closedTerminal)),
-          Effect.forkScoped
-        );
+
+        yield* streamListenerUtils.startStreamListener(closedTerminals, forgetClosedTerminal);
       });
 
       // A tab does not say which terminal it holds, so the active terminal fills that in.
       const readViewedSessionId = Effect.fn("TerminalInfraService.readViewedSessionId")(function* () {
         if (!vsCodeApi.window.state.focused) return yield* TerminalInfraServiceErrors.WindowUnfocusedError.make();
-        if (
-          vsCodeApi.window.tabGroups.activeTabGroup.activeTab === undefined ||
-          !(vsCodeApi.window.tabGroups.activeTabGroup.activeTab.input instanceof vsCodeApi.TabInputTerminal)
-        )
-          return yield* TerminalInfraServiceErrors.NotATerminalTabError.make();
-        if (vsCodeApi.window.activeTerminal === undefined)
-          return yield* TerminalInfraServiceErrors.NoActiveTerminalError.make();
+        const notATerminalTabError = TerminalInfraServiceErrors.NotATerminalTabError.make();
+        yield* Result.fromNullishOr(
+          vsCodeApi.window.tabGroups.activeTabGroup.activeTab,
+          () => notATerminalTabError
+        ).pipe(
+          Result.filterOrFail(
+            (activeTab) => activeTab.input instanceof vsCodeApi.TabInputTerminal,
+            () => notATerminalTabError
+          ),
+          Effect.fromResult
+        );
 
-        return yield* terminalUtils.findTrackedSessionId(vsCodeApi.window.activeTerminal);
+        return yield* findActiveTerminalSessionId(vsCodeApi.window.activeTerminal);
       });
 
       const findViewedSessionId = Effect.fn("TerminalInfraService.findViewedSessionId")(
@@ -283,10 +287,8 @@ export class TerminalInfraService extends Context.Service<TerminalInfraService>(
 
       const trackViewedSessionId = Effect.fn("TerminalInfraService.trackViewedSessionId")(function* () {
         const focusChanges = yield* watchFocusChanges();
-        yield* focusChanges.pipe(
-          Stream.runForEach(() => updateViewedSessionId()),
-          Effect.forkScoped
-        );
+
+        yield* streamListenerUtils.startStreamListener(focusChanges, () => updateViewedSessionId());
       });
 
       const watchClosedSetupTerminals = Effect.fn("TerminalInfraService.watchClosedSetupTerminals")(function* () {

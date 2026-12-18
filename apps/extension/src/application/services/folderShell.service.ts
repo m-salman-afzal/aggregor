@@ -1,4 +1,4 @@
-import {Context, Effect, Layer, Result, Stream, SubscriptionRef} from "effect";
+import {Array, Context, Effect, Layer, Result, Stream, SubscriptionRef} from "effect";
 import {Path} from "effect/Path";
 
 import {ProfileTerminalDtoSchema} from "@/dtos/folderShell.dto.ts";
@@ -11,6 +11,7 @@ import {ProjectService} from "@/services/project.service.ts";
 import {SessionService} from "@/services/session.service.ts";
 import {FOLDER_SHELL_STATUS_LABEL} from "@pkg/constants/src/terminal.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 
 import type {OpenProjectTerminalRequestDto, OpenSessionFolderTerminalRequestDto} from "@/dtos/folderShell.dto.ts";
 import type {SessionEntity} from "@/entities/session/session.entity.ts";
@@ -25,6 +26,7 @@ export class FolderShellService extends Context.Service<FolderShellService>()(
   "aggregor-app/application/services/folderShell.service/FolderShellService",
   {
     make: Effect.fn("FolderShellService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const sessionRepository = yield* ISessionRepository;
       const terminalInfraService = yield* ITerminalInfraService;
       const tmuxInfraService = yield* ITmuxInfraService;
@@ -122,25 +124,21 @@ export class FolderShellService extends Context.Service<FolderShellService>()(
       );
 
       const startFolderShellFollow = Effect.fn("FolderShellService.startFolderShellFollow")(function* () {
-        yield* Effect.forkScoped(
-          terminalInfraService.viewedSessionId.pipe(
-            SubscriptionRef.changes,
-            Stream.buffer({capacity: 1, strategy: "sliding"}),
-            Stream.runForEach((viewedSessionIdResult) =>
-              Result.match(viewedSessionIdResult, {
-                onFailure: () => Effect.void,
-                onSuccess: showViewedSessionFolderShell
-              })
-            )
-          )
+        const latestViewedSessionIds = terminalInfraService.viewedSessionId.pipe(
+          SubscriptionRef.changes,
+          Stream.buffer({capacity: 1, strategy: "sliding"})
+        );
+
+        yield* streamListenerUtils.startStreamListener(latestViewedSessionIds, (viewedSessionIdResult) =>
+          Result.match(viewedSessionIdResult, {onFailure: () => Effect.void, onSuccess: showViewedSessionFolderShell})
         );
       });
 
       const startFolderShellEndOnTerminalClose = Effect.fn("FolderShellService.startFolderShellEndOnTerminalClose")(
         function* () {
-          yield* terminalInfraService.folderShellPathsClosedByUser.pipe(
-            Stream.runForEach((closedFolderShellPath) => tmuxInfraService.endFolderShell(closedFolderShellPath)),
-            Effect.forkScoped
+          yield* streamListenerUtils.startStreamListener(
+            terminalInfraService.folderShellPathsClosedByUser,
+            (closedFolderShellPath) => tmuxInfraService.endFolderShell(closedFolderShellPath)
           );
         }
       );
@@ -148,8 +146,10 @@ export class FolderShellService extends Context.Service<FolderShellService>()(
       const prepareShownFolderShellRequest = Effect.fn("FolderShellService.prepareShownFolderShellRequest")(
         function* () {
           const workspaceFolderProjects = yield* workspaceInfraService.listWorkspaceFolderProjects;
-          const [shownFolder] = workspaceFolderProjects;
-          if (shownFolder === undefined) return yield* FolderShellServiceErrors.NoShownFolderError.make();
+          const shownFolder = yield* Array.head(workspaceFolderProjects).pipe(
+            Result.fromOption(() => FolderShellServiceErrors.NoShownFolderError.make()),
+            Effect.fromResult
+          );
           const [worktreeSession] = yield* sessionBaseService.findEntities({worktreePath: shownFolder.path});
           if (worktreeSession !== undefined) return yield* prepareSessionFolderShellRequest(worktreeSession);
           const shownProject = yield* projectService.findProjectListItem(shownFolder.path);

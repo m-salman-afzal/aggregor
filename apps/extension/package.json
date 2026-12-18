@@ -1,7 +1,7 @@
 {
   "name": "aggregor-app",
   "displayName": "Aggregor App",
-  "version": "0.0.34",
+  "version": "0.0.35",
   "private": true,
   "description": "Combines multiple coding agents.",
   "categories": [
@@ -34,6 +34,7 @@
     "@octokit/core": "catalog:",
     "@pkg/constants": "workspace:*",
     "@pkg/errors": "workspace:*",
+    "@pkg/streams": "workspace:*",
     "@pkg/typings": "workspace:*",
     "@pkg/vscode": "workspace:*",
     "drizzle-orm": "catalog:",

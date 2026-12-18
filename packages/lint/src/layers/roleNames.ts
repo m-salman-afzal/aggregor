@@ -11,6 +11,15 @@ export const ROLE_NAMES = {
   ],
   "**/*.entity.ts": [{format: ["PascalCase"], selector: "class", suffix: ["Entity"]}],
   "**/*.errorMessage.ts": UNIT_CLASS_NAME("ErrorMessage"),
+  "**/*.httpApi.ts": [
+    ...UNIT_CLASS_NAME("Middleware"),
+    {
+      format: ["PascalCase"],
+      modifiers: ["exported"],
+      selector: "variable",
+      suffix: ["HttpApi", "HttpApiGroup", "EndpointOptions"]
+    }
+  ],
   "**/*.infraService.ts": UNIT_CLASS_NAME("InfraService"),
   "**/*.interface.ts": [
     {filter: {match: false, regex: "Errors$"}, format: ["PascalCase"], prefix: ["I"], selector: "class"}

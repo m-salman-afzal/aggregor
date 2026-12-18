@@ -1,4 +1,4 @@
-import {Array, Context, Effect, Layer, Match, Ref, Schema, Stream, String} from "effect";
+import {Array, Context, Effect, Layer, Match, Ref, Result, Schema, Stream, String} from "effect";
 
 import {ReviewCommentController} from "@/controllers/reviewComment.controller.ts";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@pkg/constants/src/reviewComment.constant.ts";
 import {VS_CODE_COMMANDS} from "@pkg/constants/src/vscode.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -40,7 +41,9 @@ interface ShownReviewComment {
 type ShownReviewComments = Ref.Ref<ReadonlyMap<ReviewCommentDto["reviewCommentId"], ShownReviewComment>>;
 
 class ReviewCommentsViewErrors extends TaggedErrors({
+  CommentThreadWithoutLinesError: {},
   FileVersionDocumentNotReadError: {cause: Schema.Unknown, fileVersionDocumentUri: Schema.String},
+  NotAFileVersionError: {},
   ReviewCommentCommandFailedError: {cause: Schema.Unknown, commandId: Schema.String},
   ReviewCommentThreadNotShownError: {reviewCommentId: Schema.String}
 }) {}
@@ -51,6 +54,7 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
   "aggregor-app/presentation/views/reviewComments/reviewComments.view/ReviewCommentsView",
   {
     make: Effect.fn("ReviewCommentsView.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const reviewCommentController = yield* ReviewCommentController;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
@@ -84,11 +88,18 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         reviewCommentId: ReviewCommentDto["reviewCommentId"]
       ) {
         const shownReviewCommentsById = yield* Ref.get(shownReviewComments);
-        const shownReviewComment = shownReviewCommentsById.get(reviewCommentId);
-        if (shownReviewComment === undefined)
-          return yield* ReviewCommentsViewErrors.ReviewCommentThreadNotShownError.make({reviewCommentId});
+        const shownReviewComment = yield* Result.fromNullishOr(shownReviewCommentsById.get(reviewCommentId), () =>
+          ReviewCommentsViewErrors.ReviewCommentThreadNotShownError.make({reviewCommentId})
+        ).pipe(Effect.fromResult);
 
         return shownReviewComment.thread;
+      });
+
+      // VS Code gives no range to a comment made on a whole file.
+      const readThreadRange = Effect.fn("ReviewCommentsView.readThreadRange")(function* (commentThread: CommentThread) {
+        return yield* Result.fromNullishOr(commentThread.range, () =>
+          ReviewCommentsViewErrors.CommentThreadWithoutLinesError.make()
+        ).pipe(Effect.fromResult);
       });
 
       const rememberDrawnReviewComment = Effect.fn("ReviewCommentsView.rememberDrawnReviewComment")(function* (
@@ -218,19 +229,18 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         }
       );
 
-      const moveShownThread = Effect.fn("ReviewCommentsView.moveShownThread")(function* (
-        shownThread: CommentThread,
-        contentChanges: readonly TextDocumentContentChangeEvent[]
-      ) {
-        const shownRange = shownThread.range;
-        if (shownRange === undefined) return;
-        const movedRange = yield* shiftLineRangeWithContentChanges(shownRange, contentChanges);
-        if (movedRange.isEqual(shownRange)) return;
+      const moveShownThread = Effect.fn("ReviewCommentsView.moveShownThread")(
+        function* (shownThread: CommentThread, contentChanges: readonly TextDocumentContentChangeEvent[]) {
+          const shownRange = yield* readThreadRange(shownThread);
+          const movedRange = yield* shiftLineRangeWithContentChanges(shownRange, contentChanges);
+          if (movedRange.isEqual(shownRange)) return;
 
-        yield* Effect.sync(() => {
-          shownThread.range = movedRange;
-        });
-      });
+          yield* Effect.sync(() => {
+            shownThread.range = movedRange;
+          });
+        },
+        Effect.catchTag("CommentThreadWithoutLinesError", () => Effect.void)
+      );
 
       // VS Code moves a thread's mark in the gutter with its file's edits, but leaves the thread's range on the old lines.
       const moveShownThreadsWithDocumentChange = Effect.fn("ReviewCommentsView.moveShownThreadsWithDocumentChange")(
@@ -250,27 +260,26 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         }
       );
 
-      const eraseReviewComment = Effect.fn("ReviewCommentsView.eraseReviewComment")(function* (
-        reviewCommentId: ReviewCommentDto["reviewCommentId"]
-      ) {
-        const shownReviewCommentsById = yield* Ref.get(shownReviewComments);
-        const shownReviewComment = shownReviewCommentsById.get(reviewCommentId);
-        if (shownReviewComment === undefined) return;
+      const eraseReviewComment = Effect.fn("ReviewCommentsView.eraseReviewComment")(
+        function* (reviewCommentId: ReviewCommentDto["reviewCommentId"]) {
+          const shownThread = yield* findShownReviewCommentThread(reviewCommentId);
 
-        yield* Effect.sync(() => {
-          shownReviewComment.thread.dispose();
-        });
-        yield* Ref.update(
-          shownReviewComments,
-          (shownReviewCommentsByIdNow) =>
-            new Map(
-              Array.filter(
-                [...shownReviewCommentsByIdNow],
-                ([shownReviewCommentId]) => shownReviewCommentId !== reviewCommentId
+          yield* Effect.sync(() => {
+            shownThread.dispose();
+          });
+          yield* Ref.update(
+            shownReviewComments,
+            (shownReviewCommentsById) =>
+              new Map(
+                Array.filter(
+                  [...shownReviewCommentsById],
+                  ([shownReviewCommentId]) => shownReviewCommentId !== reviewCommentId
+                )
               )
-            )
-        );
-      });
+          );
+        },
+        Effect.catchTag("ReviewCommentThreadNotShownError", () => Effect.void)
+      );
 
       const drawReviewCommentChange = Effect.fn("ReviewCommentsView.drawReviewCommentChange")(function* (
         reviewCommentChange: ReviewCommentChangeDto
@@ -335,22 +344,22 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         );
       });
 
-      const readFileVersionFields = Effect.fn("ReviewCommentsView.readFileVersionFields")(function* (
-        draftThread: CommentThread,
-        draftRange: Range
-      ) {
-        if (draftThread.uri.scheme !== REVIEW_COMMENTS_VIEW.GIT_URI_SCHEME) return {};
-        const fileVersionName = yield* decodeFileVersionName(draftThread.uri);
-        const fileVersionLinesText = yield* readFileVersionLinesText(draftThread.uri, draftRange);
+      const readFileVersionFields = Effect.fn("ReviewCommentsView.readFileVersionFields")(
+        function* (draftThread: CommentThread, draftRange: Range) {
+          if (draftThread.uri.scheme !== REVIEW_COMMENTS_VIEW.GIT_URI_SCHEME)
+            return yield* ReviewCommentsViewErrors.NotAFileVersionError.make();
+          const fileVersionName = yield* decodeFileVersionName(draftThread.uri);
+          const fileVersionLinesText = yield* readFileVersionLinesText(draftThread.uri, draftRange);
 
-        return {fileVersionDocumentUri: draftThread.uri.toString(), fileVersionLinesText, fileVersionName};
-      });
+          return {fileVersionDocumentUri: draftThread.uri.toString(), fileVersionLinesText, fileVersionName};
+        },
+        Effect.catchTag("NotAFileVersionError", () => Effect.succeed({}))
+      );
 
       // The reply box is VS Code's own draft thread, and disposing it drops the focus it held, so the editor gets it back.
       const submitReviewCommentDraft = Effect.fn("ReviewCommentsView.submitReviewCommentDraft")(
         function* (commentReply: CommentReply) {
-          const draftRange = commentReply.thread.range;
-          if (draftRange === undefined) return;
+          const draftRange = yield* readThreadRange(commentReply.thread);
           const fileVersionFields = yield* readFileVersionFields(commentReply.thread, draftRange);
 
           yield* runReviewCommentCommand(REVIEW_COMMENT_COMMANDS.ADD, {
@@ -391,18 +400,17 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
         Effect.catch((gestureError) => Effect.logWarning("Could not cancel editing the review comment", gestureError))
       );
 
-      const saveShownThreadMove = Effect.fn("ReviewCommentsView.saveShownThreadMove")(function* (
-        reviewCommentId: ReviewCommentDto["reviewCommentId"],
-        shownReviewComment: ShownReviewComment
-      ) {
-        const shownRange = shownReviewComment.thread.range;
-        if (shownRange === undefined) return;
-        const startLine = shownRange.start.line + 1;
-        const endLine = shownRange.end.line + 1;
-        if (startLine === shownReviewComment.savedStartLine && endLine === shownReviewComment.savedEndLine) return;
+      const saveShownThreadMove = Effect.fn("ReviewCommentsView.saveShownThreadMove")(
+        function* (reviewCommentId: ReviewCommentDto["reviewCommentId"], shownReviewComment: ShownReviewComment) {
+          const shownRange = yield* readThreadRange(shownReviewComment.thread);
+          const startLine = shownRange.start.line + 1;
+          const endLine = shownRange.end.line + 1;
+          if (startLine === shownReviewComment.savedStartLine && endLine === shownReviewComment.savedEndLine) return;
 
-        yield* runReviewCommentCommand(REVIEW_COMMENT_COMMANDS.MOVE, {endLine, reviewCommentId, startLine});
-      });
+          yield* runReviewCommentCommand(REVIEW_COMMENT_COMMANDS.MOVE, {endLine, reviewCommentId, startLine});
+        },
+        Effect.catchTag("CommentThreadWithoutLinesError", () => Effect.void)
+      );
 
       const saveShownThreadMoves = Effect.fn("ReviewCommentsView.saveShownThreadMoves")(
         function* () {
@@ -429,10 +437,9 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
           Effect.withTracerEnabled(moveShownThreadsWithDocumentChange(documentChange), false)
         );
 
-        yield* movedDocumentChanges.pipe(
-          Stream.debounce(REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY),
-          Stream.runForEach(() => Effect.withTracerEnabled(saveShownThreadMoves(), false)),
-          Effect.forkScoped
+        yield* streamListenerUtils.startStreamListener(
+          Stream.debounce(movedDocumentChanges, REVIEW_COMMENTS_VIEW.MOVED_LINES_SAVE_DELAY),
+          () => Effect.withTracerEnabled(saveShownThreadMoves(), false)
         );
       });
 
@@ -464,10 +471,7 @@ export class ReviewCommentsView extends Context.Service<ReviewCommentsView>()(
       yield* startShownThreadMoves();
       const reviewCommentChanges = yield* reviewCommentController.watchReviewCommentChangesForReviewCommentsView;
 
-      yield* reviewCommentChanges.pipe(
-        Stream.runForEach((reviewCommentChange) => drawReviewCommentChange(reviewCommentChange)),
-        Effect.forkScoped
-      );
+      yield* streamListenerUtils.startStreamListener(reviewCommentChanges, drawReviewCommentChange);
       yield* drawPendingReviewComments();
 
       return {};

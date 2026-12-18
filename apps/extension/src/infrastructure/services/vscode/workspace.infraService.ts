@@ -38,6 +38,7 @@ import {
   WORKSPACE_FOLDERS_CHANGE
 } from "@pkg/constants/src/workspace.constant.ts";
 import {TaggedErrors} from "@pkg/errors/src/taggedErrors.utils.ts";
+import {StreamListenerUtils} from "@pkg/streams/src/streamListener.utils.ts";
 import {VsCodeApi} from "@pkg/vscode/src/vscode.api.ts";
 import {VscodeUtils} from "@pkg/vscode/src/vscode.utils.ts";
 
@@ -74,7 +75,9 @@ class WorkspaceInfraServiceErrors extends TaggedErrors({
   NoCopiedProjectSettingsError: {},
   NoIncomingProjectSettingsError: {},
   NoSavedWorkspaceFileError: {},
+  NoSingleProjectShownError: {},
   SettingsFileEditRejectedError: {settingsFilePath: Schema.String},
+  SettingsFileNotFoundError: {settingsFilePath: Schema.String},
   SettingsFileNotOpenedError: {cause: Schema.Unknown, settingsFilePath: Schema.String},
   SettingsFileNotSavedError: {settingsFilePath: Schema.String},
   SettingsFileUnreadableError: {settingsFilePath: Schema.String},
@@ -120,6 +123,7 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
   "aggregor-app/infrastructure/services/vscode/workspace.infraService/WorkspaceInfraService",
   {
     make: Effect.fn("WorkspaceInfraService.make")(function* () {
+      const streamListenerUtils = yield* StreamListenerUtils;
       const vsCodeApi = yield* VsCodeApi;
       const vscodeUtils = yield* VscodeUtils;
       const fileSystem = yield* FileSystem;
@@ -252,15 +256,17 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         return yield* Schema.decodeUnknownEffect(FolderSettingsSchema)(parsedSettings);
       });
 
-      const readProjectSettings = Effect.fn("WorkspaceInfraService.readProjectSettings")(function* (
-        projectPath: string
-      ) {
-        const settingsFilePath = yield* findProjectSettingsFilePath(projectPath);
-        if (!(yield* fileSystem.exists(settingsFilePath))) return {};
-        const settingsText = yield* fileSystem.readFileString(settingsFilePath);
+      const readProjectSettings = Effect.fn("WorkspaceInfraService.readProjectSettings")(
+        function* (projectPath: string) {
+          const settingsFilePath = yield* findProjectSettingsFilePath(projectPath);
+          if (!(yield* fileSystem.exists(settingsFilePath)))
+            return yield* WorkspaceInfraServiceErrors.SettingsFileNotFoundError.make({settingsFilePath});
+          const settingsText = yield* fileSystem.readFileString(settingsFilePath);
 
-        return yield* parseSettingsText(settingsText, settingsFilePath);
-      });
+          return yield* parseSettingsText(settingsText, settingsFilePath);
+        },
+        Effect.catchTag("SettingsFileNotFoundError", () => Effect.succeed({}))
+      );
 
       const readWorkspaceFileSettings = Effect.fn("WorkspaceInfraService.readWorkspaceFileSettings")(function* () {
         const workspaceFileText = yield* fileSystem.readFileString(aggregorWorkspaceFilePath);
@@ -629,11 +635,19 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         function* () {
           if (!(yield* isAggregorWorkspaceOpen())) return;
           const workspaceFolderProjects = yield* listWorkspaceFolderProjects();
-          const [shownProject] = workspaceFolderProjects;
-          if (workspaceFolderProjects.length !== 1 || shownProject === undefined) return;
+          const noSingleProjectShownError = WorkspaceInfraServiceErrors.NoSingleProjectShownError.make();
+          const shownProject = yield* Array.head(workspaceFolderProjects).pipe(
+            Result.fromOption(() => noSingleProjectShownError),
+            Result.filterOrFail(
+              () => workspaceFolderProjects.length === 1,
+              () => noSingleProjectShownError
+            ),
+            Effect.fromResult
+          );
 
           yield* syncProjectSettings(shownProject.path);
         },
+        Effect.catchTag("NoSingleProjectShownError", () => Effect.void),
         Effect.ignore({log: "Warn", message: "Could not sync the project's settings with Aggregor's workspace"})
       );
 
@@ -691,7 +705,7 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
         );
 
         yield* syncShownProjectSettingsInTurn();
-        yield* Stream.runForEach(syncTriggers, () => syncShownProjectSettingsInTurn());
+        yield* streamListenerUtils.startStreamListener(syncTriggers, () => syncShownProjectSettingsInTurn());
       });
 
       // Edits an earlier window left in the workspace file reach their project before the file is written anew.
@@ -742,11 +756,16 @@ export class WorkspaceInfraService extends Context.Service<WorkspaceInfraService
       });
 
       const findSavedWorkspaceFilePath = Effect.fn("WorkspaceInfraService.findSavedWorkspaceFilePath")(function* () {
-        const workspaceFile = vsCodeApi.workspace.workspaceFile;
-        if (workspaceFile === undefined || workspaceFile.scheme !== "file")
-          return yield* WorkspaceInfraServiceErrors.NoSavedWorkspaceFileError.make();
+        const noSavedWorkspaceFileError = WorkspaceInfraServiceErrors.NoSavedWorkspaceFileError.make();
 
-        return workspaceFile.fsPath;
+        return yield* Result.fromNullishOr(vsCodeApi.workspace.workspaceFile, () => noSavedWorkspaceFileError).pipe(
+          Result.filterOrFail(
+            (workspaceFile) => workspaceFile.scheme === "file",
+            () => noSavedWorkspaceFileError
+          ),
+          Result.map((workspaceFile) => workspaceFile.fsPath),
+          Effect.fromResult
+        );
       });
 
       const readWorkspaceFileFolders = Effect.fn("WorkspaceInfraService.readWorkspaceFileFolders")(function* (
