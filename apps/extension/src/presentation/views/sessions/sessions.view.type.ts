@@ -36,6 +36,7 @@ export interface AgentRowData {
 
 export interface SessionAlertNotification {
   readonly headline: string;
+  readonly projectName: string;
   readonly sessionId: string;
   readonly statusMessage?: string | undefined;
 }

@@ -78,8 +78,11 @@ const raisedSessionAlerts = new Map<string, Notification>();
 
 export const raiseSessionAlert = (sessionAlertNotification: SessionAlertNotification) => {
   raisedSessionAlerts.get(sessionAlertNotification.sessionId)?.close();
-  const notification = new Notification(sessionAlertNotification.headline, {
-    body: sessionAlertNotification.statusMessage ?? ""
+  const notification = new Notification(sessionAlertNotification.projectName, {
+    body:
+      sessionAlertNotification.statusMessage === undefined
+        ? sessionAlertNotification.headline
+        : `${sessionAlertNotification.headline}\n${sessionAlertNotification.statusMessage}`
   });
   raisedSessionAlerts.set(sessionAlertNotification.sessionId, notification);
   notification.addEventListener("click", () => {

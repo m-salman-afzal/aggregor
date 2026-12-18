@@ -1,4 +1,5 @@
 import {Context, DateTime, Duration, Effect, Layer, Result, Stream, SubscriptionRef} from "effect";
+import {Path} from "effect/Path";
 
 import {SessionDomainService} from "@/domainServices/session.domainService.ts";
 import {SessionAlertDtoSchema} from "@/dtos/sessionAlert.dto.ts";
@@ -35,6 +36,7 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
       const settingsConfig = yield* ISettingsConfig;
       const terminalInfraService = yield* ITerminalInfraService;
       const sessionDomainService = yield* SessionDomainService;
+      const path = yield* Path;
 
       const isSessionInView = Effect.fn("SessionAlertService.isSessionInView")(function* (
         sessionId: EntityIdValueObject
@@ -125,6 +127,7 @@ export class SessionAlertService extends Context.Service<SessionAlertService>()(
 
         return SessionAlertDtoSchema.make({
           displayName: heldStatusChange.session.displayName,
+          projectName: path.basename(heldStatusChange.session.projectPath),
           sessionId: heldStatusChange.session.id,
           status: alertedStatus,
           statusKind: alertedStatus === AGENT_STATUSES.BLOCKED ? heldStatusChange.session.statusKind : undefined,

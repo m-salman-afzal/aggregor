@@ -6,6 +6,7 @@ import {StatusKindValueObjectSchema} from "@/valueObjects/statusKind.valueObject
 
 export const SessionAlertDtoSchema = Schema.Struct({
   displayName: Schema.String,
+  projectName: Schema.String,
   sessionId: EntityIdValueObjectSchema,
   status: AgentStatusValueObjectSchema,
   statusKind: Schema.optional(StatusKindValueObjectSchema),

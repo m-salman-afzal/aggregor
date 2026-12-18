@@ -25,6 +25,7 @@ const AlertedSessionSchema = Schema.Struct({sessionId: Schema.String});
 
 const RefusedSessionAlertSchema = Schema.Struct({
   headline: Schema.String,
+  projectName: Schema.String,
   sessionId: Schema.String,
   statusMessage: Schema.optional(Schema.String)
 });
@@ -60,8 +61,8 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       ) {
         const alertText =
           sessionAlertNotification.statusMessage === undefined
-            ? sessionAlertNotification.headline
-            : `${sessionAlertNotification.headline} | ${sessionAlertNotification.statusMessage}`;
+            ? `${sessionAlertNotification.projectName}\n${sessionAlertNotification.headline}`
+            : `${sessionAlertNotification.projectName}\n${sessionAlertNotification.headline}\n${sessionAlertNotification.statusMessage}`;
         const pickedAction = yield* Effect.promise(() =>
           vsCodeApi.window.showInformationMessage(alertText, SESSION_ALERT_LABELS.OPEN)
         );
@@ -95,6 +96,7 @@ export class SessionAlertsView extends Context.Service<SessionAlertsView>()(
       ) {
         const sessionAlertNotification = {
           headline: yield* getSessionAlertHeadline(sessionAlert),
+          projectName: sessionAlert.projectName,
           sessionId: sessionAlert.sessionId,
           statusMessage: sessionAlert.statusMessage
         };

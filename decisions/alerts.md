@@ -15,13 +15,13 @@ How a session out of view gets the user's attention: notifications and badge cou
   - `SessionAlertsView` shows each alert: the focused window as its own notification with **Open**, which runs the open
     command; an unfocused one as a desktop notification, which the Sessions view's page raises.
   - The view posts the alert to the page (`SessionsDrawingUtils.drawSessionAlert`, `SessionAlertRaised`), and the page
-    raises it with the web `Notification` API (`raiseSessionAlert` in the webview's `sessions.service.ts`): the headline
-    as its title and the agent's message as its body. The page keeps each session's last notification and closes it
-    (`close()`) before raising the next, so a session shows one at a time. VS Code grants its webviews the
-    `notifications` permission, and Electron hands the notification to the system as VS Code's own: over D-Bus on Linux,
-    under VS Code's desktop entry, and through the notification centres of macOS and Windows. One way for all three,
-    with no process to start, wait on or stop. The page runs in the VS Code window even when the extension runs in WSL
-    or on a remote, so the notification is raised on the machine the user sits at.
+    raises it with the web `Notification` API (`raiseSessionAlert` in the webview's `sessions.service.ts`): the
+    session's project as its title, and the headline and the agent's message as its body. The page keeps each session's
+    last notification and closes it (`close()`) before raising the next, so a session shows one at a time. VS Code
+    grants its webviews the `notifications` permission, and Electron hands the notification to the system as VS Code's
+    own: over D-Bus on Linux, under VS Code's desktop entry, and through the notification centres of macOS and Windows.
+    One way for all three, with no process to start, wait on or stop. The page runs in the VS Code window even when the
+    extension runs in WSL or on a remote, so the notification is raised on the machine the user sits at.
   - A click comes back as the notification's `click` event, to the page that raised it, so it reaches the window that
     sent it. The page runs `aggregorApp.bringAlertedSessionForward` with the session's id, a gesture the view registers
     (`SESSION_ALERTS_VIEW_GESTURES`): the view runs the open command, then opens the session's link
@@ -92,16 +92,25 @@ How a session out of view gets the user's attention: notifications and badge cou
 ## A notification leads with what the session needs
 
 - **Problem:** each notification read as a sentence (`shop-web #1 needs approval: Allow git push?`), so what it asks of
-  the user sat in its middle, after the session's name.
+  the user sat in its middle, after the session's name, and a session's name alone doesn't say which project it works
+  in.
 - **Decision:** its headline starts with one word for what the session needs, then the session's name: `Approval:`,
   `Question:` and `Sign in:` for the waits whose kind the agent reports, `Waiting:` for a wait of no reported kind, and
-  `Done:`, `Error:`, `Exited:`, `Idle:`, `Working:` and `No status:` for the other states. The agent's message follows
-  after a bar in VS Code's notification (`Approval: shop-web #1 | Allow git push?`) and as the body of the desktop one.
+  `Done:`, `Error:`, `Exited:`, `Idle:`, `Working:` and `No status:` for the other states. Every alert names the
+  session's project on the line above the headline, and the agent's message follows on the line below: in VS Code's
+  notification as three lines, which VS Code joins with spaces (it drops a message's newlines), and in the desktop one
+  as its title, then its body.
 - **Solution:** `SESSION_ALERT_HEADLINES` and `SESSION_ALERT_BLOCKED_HEADLINES` in `sessionAlert.constant.ts` hold the
-  texts; `SessionAlertsView.showInWindow` joins the message with `|`, since a colon already follows the word.
+  texts. `SessionAlertService` puts the project folder's name (`path.basename` of the session's project path, as the
+  session rows' `projectName` does) on `SessionAlertDto.projectName`; `SessionAlertsView.showInWindow` joins the lines
+  with a newline, and `raiseSessionAlert` makes the project the title.
 - **Alternatives considered:** the word and the message alone (`Approval: Allow git push?`), which drops which session
   asks; fewer words, such as one `Needs you:` for every wait, which hides whether to approve, answer or sign in; a dash
-  or an arrow (`->`) before the message (built first and second), which looked out of place in the notification.
+  or an arrow (`->`) before the message (built first and second), which looked out of place in the notification; the
+  message after a bar on the headline's line (`Approval: shop-web #1 | Allow git push?`, built third), replaced by a
+  line of its own once the project led the notification; the project only on approvals, where the other states raise the
+  same question of which project; the project header's name (`ProjectService.findProjectListItem`), which follows a
+  workspace folder's own name but adds a dependency and a failure that would drop the alert.
 
 ## Each list's header counts its sessions waiting on you
 
